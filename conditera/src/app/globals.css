@@ -1,0 +1,63 @@
+@import "tailwindcss";
+
+/*
+  Визуальный язык Conditera (ТЗ 10.1):
+  молочно-кремовый фон, графитовая типографика, ягодный акцент,
+  тёплый шоколад, сливочный, бисквитный, мягкий ягодный.
+*/
+@theme {
+  --color-cream-50: #FDFBF7;
+  --color-cream-100: #FAF6EF;
+  --color-cream-200: #F3EADB;
+  --color-cream-300: #EADFC9;
+  --color-biscuit-200: #E9D7B8;
+  --color-biscuit-300: #DCC49D;
+  --color-choco-500: #8A6647;
+  --color-choco-600: #6E4B37;
+  --color-choco-700: #593A29;
+  --color-graphite-400: #6B655E;
+  --color-graphite-600: #45403A;
+  --color-graphite-800: #2B2724;
+  --color-graphite-900: #1D1A17;
+  --color-berry-50: #FDF2F4;
+  --color-berry-100: #FAE1E6;
+  --color-berry-300: #E59AA9;
+  --color-berry-500: #C05268;
+  --color-berry-600: #A63D54;
+  --color-berry-700: #8C3044;
+  --font-sans: -apple-system, "Segoe UI", Roboto, "Inter", "Helvetica Neue", Arial, sans-serif;
+  --radius-card: 14px;
+}
+
+:root {
+  --bg: #FAF6EF;
+  --fg: #2B2724;
+}
+
+html.dark {
+  --bg: #201D1A;
+  --fg: #F3EADB;
+}
+
+body {
+  background: var(--bg);
+  color: var(--fg);
+  font-family: var(--font-sans);
+}
+
+/* Длинные списки (стандарт UI §9) */
+.scroll-list {
+  max-height: 24rem;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-berry-300) transparent;
+}
+.scroll-list::-webkit-scrollbar { width: 8px; }
+.scroll-list::-webkit-scrollbar-thumb { background: var(--color-berry-300); border-radius: 8px; }
+
+/* Тач-цели ≥44px для интерактивных элементов */
+.touch-target { min-height: 44px; min-width: 44px; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}

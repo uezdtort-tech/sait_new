@@ -1,0 +1,92 @@
+# RUNBOOK — развёртывание Conditera с нуля
+
+Время на чистой машине: ≤ 30 минут. Знания вне документа не требуются.
+
+## Вариант A — машина с Docker (целевая, Windows-хост владельца)
+
+```bash
+# 1. Зависимости: Docker Desktop + git + Node.js 20.9+
+git clone <repo> conditera && cd conditera
+cp .env.example .env.local        # заполнить JWT_SECRET (openssl rand -hex 32) и секреты провайдеров
+# 2. Поднять стек (app + chat + worker + supabase-gateway + caddy)
+docker compose up -d --build
+# 3. Миграции и сиды (изнутри контейнера app или с хоста при локальной БД)
+npm install && npm run db:migrate && npm run db:seed
+# 4. Проверка health
+curl http://localhost/api/health   # status: ok | degraded (без настроенных SMTP/SMS)
+```
+
+Caddy терминирует TLS и публикует только 80/443; PostgreSQL, gateway и chat наружу не выходят.
+
+## Вариант B — среда без Docker (проверено в песочнице разработки)
+
+PostgreSQL 17 ставится в каталог проекта как переносимый runtime (полная сборка theseus-rs 17.6 + pgvector 0.8.1, скомпилированный под неё).
+
+```bash
+# 1. Node.js 20.9+ (проверено на 24), зависимости
+npm install
+# 2. .env.local из .env.example, JWT_SECRET обязателен
+# 3. Bootstrap БД: initdb → роли Supabase-контура → БД conditera → расширения (vector, pg_trgm, unaccent, pgcrypto, btree_gin)
+npm run db:bootstrap
+# 4. Миграции (supabase/migrations, порядок нумерации, каждая — транзакция)
+npm run db:migrate
+# 5. Идемпотентные сиды
+npm run db:seed
+# 6. Сборка и запуск всех сервисов (app :3000, chat :3030, outbox-worker)
+npm run build
+node scripts/runtime/services-start.mjs
+# 7. Health
+curl http://127.0.0.1:3000/api/health
+```
+
+Скрипты управления БД: `npm run db:start | db:stop | db:status | db:migrate | db:seed | db:bootstrap`.
+Каталог данных — `runtime/pgdata` (никогда не удаляется скриптами). Unix-сокет — `/tmp/conditera-pgsock` (вне дерева исходников: сканеры файлов падают на special-файлах).
+
+## Env-шаблон
+
+Все ключи — в `.env.local` (в `.gitignore`). `.env.example` содержит имена без значений. Обязательные: `PGHOST/PGPORT/PGDATABASE/PGSUPERUSER`, `JWT_SECRET`. Необязательные (честное «не настроено» в health): `SMTP_*`, `SMS_PROVIDER_*`, `TELEGRAM_BOT_TOKEN`, `YANDEX_*/VK_*/GOOGLE_*`, `YOOKASSA_*` (будущий адаптер, escrow выключен), `EMBEDDING_PROVIDER_API_KEY`, `LLM_PROVIDER_API_KEY`.
+
+## Демо-аккаунты (сид, пароль `Demo1234!`)
+
+| Email | Роль |
+|---|---|
+| anna@conditera.ru | кондитер (Анна) |
+| studio@conditera.ru | кондитер (студия «Сладкий уезд») |
+| client@conditera.ru / client2@conditera.ru | покупатели |
+| admin@conditera.ru | администратор |
+| moderator@conditera.ru | модератор |
+| support@conditera.ru | поддержка |
+| partner@conditera.ru | партнёр лояльности (API-ключ: `runtime/demo-partner-key.txt`) |
+
+## Порядок проверок после запуска
+
+1. `GET /api/health` → `status: degraded` (app ok, database ok, опциональные зависимости not-configured) — это норма без внешних провайдеров.
+2. E2E приёмка: `node scripts/e2e-demo.mjs` → «E2E СЦЕНАРИЙ ПРОЙДЕН ПОЛНОСТЬЮ» (регистрация → заказ → приёмка кондитером → заявление о СБП-переводе → раздельное подтверждение → производство → передача → отзыв; идемпотентность и запрет двойного подтверждения проверяются автоматически).
+3. RAG: `node scripts/rag-index.mjs && node scripts/rag-acceptance.mjs` → отчёт по 36 контрольным проверкам.
+4. Секреты: `grep -rl "JWT_SECRET\|SMTP_PASS" .next/static/` → пусто.
+5. lint/tsc: `npx eslint src/ && npx tsc --noEmit` → 0 ошибок.
+
+## Типовые поломки и диагностика
+
+| Симптом | Причина | Действие |
+|---|---|---|
+| `db:start` пишет «не удалось запустить» | занят порт 5432 или битый каталог | `npm run db:stop`; лог: `runtime/logs/postgres.log` |
+| health `status: fail`, `database: unavailable` | БД не запущена | `npm run db:bootstrap` (идемпотентен) |
+| `CSRF_INVALID` в API-запросах | нет CSRF-cookie у новой сессии | клиент вызывает `GET /api/csrf` перед первым mutating-запросом (api-client делает это автоматически) |
+| Turbopack падает при сборке (os error 6 на socket-файле) | unix-сокет PG внутри дерева проекта | сокет уже вынесен в `/tmp/conditera-pgsock`; не возвращать в проект |
+| 500 в `/catalog` | несоответствие SQL-агрегатов | см. `runtime/logs/next.log` («[api] unhandled: …») |
+| Письма восстановления не приходят | SMTP не настроен (честное состояние) | dev: токен в ответе `/api/auth/recover`; прод: заполнить SMTP_* |
+| Чат «подключение…» | chat-сервис не поднят | `node services/chat/index.mjs`; доступ — только через gateway `/socket.io` |
+| Уведомления не появляются | worker не запущен | `node services/worker/index.mjs` (единственный экземпляр, pid-файл в runtime/logs) |
+
+## Бэкап и восстановление (производственная готовность)
+
+```bash
+# бэкап во внешнее хранилище (НЕ на тот же диск)
+pg_dump -h 127.0.0.1 -U postgres -d conditera -Fc -f /<внешнее-хранилище>/conditera-$(date +%F).dump
+# восстановление на ОТДЕЛЬНОМ PostgreSQL 17 + проверка целостности
+pg_restore -h <отдельный-хост> -U postgres -d conditera --clean --if-exists conditera-YYYY-MM-DD.dump
+psql -h <отдельный-хост> -U postgres -d conditera -c "select count(*) from public.orders;"
+```
+
+Производственная готовность подтверждается только фактическим restore-упражнением на отдельном PostgreSQL 17 (ТЗ §9.10). Локальная копия на том же компьютере внешним бэкапом не считается.

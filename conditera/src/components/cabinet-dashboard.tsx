@@ -1,0 +1,133 @@
+'use client';
+
+import Link from 'next/link';
+import { useQueryClient } from '@tanstack/react-query';
+import { useState } from 'react';
+import { toast } from 'sonner';
+import { apiGet, apiPost } from '@/lib/api-client';
+import { OrderActions } from '@/components/order-actions';
+
+type CabinetUser = { name: string; roles: string[]; activeRole: string; permissions: string[] };
+type Order = { id: string; status: string; total_minor: number; counterparty: string; my_role: string; created_at: string; payment_method_hint: string | null };
+
+const STATUS_LABELS: Record<string, string> = {
+  new: 'Новый', awaiting_payment: 'Ожидает оплаты', payment_reported: 'Заявлен перевод', payment_confirmed: 'Оплата подтверждена',
+  in_progress: 'В производстве', ready: 'Готов', delivering: 'Доставка', completed: 'Завершён', cancelled: 'Отменён', disputed: 'Спор', rejected: 'Отклонён',
+};
+
+const STATUS_STYLES: Record<string, string> = {
+  new: 'bg-cream-200 text-graphite-600', awaiting_payment: 'bg-amber-100 text-amber-800', payment_reported: 'bg-amber-100 text-amber-800',
+  payment_confirmed: 'bg-sky-100 text-sky-800', in_progress: 'bg-sky-100 text-sky-800', ready: 'bg-emerald-100 text-emerald-800',
+  delivering: 'bg-sky-100 text-sky-800', completed: 'bg-emerald-100 text-emerald-800', cancelled: 'bg-stone-200 text-stone-600',
+  disputed: 'bg-red-100 text-red-800', rejected: 'bg-stone-200 text-stone-600',
+};
+
+export function CabinetDashboard({ user, orders, loyaltyPoints, myProductsCount, unreadNotifications }: {
+  user: CabinetUser; orders: Order[]; loyaltyPoints: number; myProductsCount: number; unreadNotifications: number;
+}) {
+  const qc = useQueryClient();
+  const [busyId, setBusyId] = useState<string | null>(null);
+
+  const isConditer = user.roles.includes('conditer') || user.roles.includes('studio');
+  const canConfirmPayment = user.permissions.includes('orders.confirm_payment');
+
+  async function paymentAction(orderId: string, action: 'report' | 'confirm', extra?: unknown) {
+    setBusyId(orderId);
+    const res = action === 'report' ? await apiPost<{ message: string }>(`/api/orders/${orderId}/payment/report`, extra ?? {}) : await apiPost<{ message: string }>(`/api/orders/${orderId}/payment/confirm`, extra ?? {});
+    setBusyId(null);
+    if (res.ok) {
+      toast.success(res.data.message);
+      qc.invalidateQueries();
+    } else {
+      toast.error(res.error.message);
+    }
+  }
+
+  async function statusAction(orderId: string, status: string, note?: string) {
+    setBusyId(orderId);
+    const res = await apiPost<{ message: string }>(`/api/orders/${orderId}/status`, { status, note });
+    setBusyId(null);
+    if (res.ok) {
+      toast.success(res.data.message);
+      qc.invalidateQueries();
+    } else {
+      toast.error(res.error.message);
+    }
+  }
+
+  async function submitReview(orderId: string, review: { rating: number; text: string }) {
+    setBusyId(orderId);
+    const res = await apiPost<{ message: string }>(`/api/orders/${orderId}/review`, review);
+    setBusyId(null);
+    if (res.ok) {
+      toast.success(res.data.message);
+      qc.invalidateQueries();
+    } else {
+      toast.error(res.error.message);
+    }
+  }
+
+  return (
+    <div className="mx-auto max-w-6xl px-4 py-6">
+      <header className="flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-bold text-graphite-800">Личный кабинет</h1>
+          <p className="text-sm text-graphite-600">{user.name} · роли: {user.roles.join(', ')} · активный контекст: {user.activeRole}</p>
+        </div>
+        <div className="flex flex-wrap gap-2 text-sm">
+          {isConditer && (
+            <Link href="/cabinet/catalog" className="rounded-lg bg-berry-600 px-4 py-2 font-medium text-white hover:bg-berry-700 touch-target">Мой каталог ({myProductsCount})</Link>
+          )}
+          <Link href="/loyalty" className="rounded-lg border border-berry-600 px-4 py-2 font-medium text-berry-700 hover:bg-berry-50 touch-target">Бонусы: {loyaltyPoints}</Link>
+          {unreadNotifications > 0 && (
+            <Link href="/cabinet/notifications" className="rounded-lg border border-amber-400 bg-amber-50 px-4 py-2 font-medium text-amber-800 touch-target">
+              Уведомления: {unreadNotifications}
+            </Link>
+          )}
+        </div>
+      </header>
+
+      <section className="mt-8" aria-labelledby="orders-title">
+        <h2 id="orders-title" className="text-xl font-semibold text-graphite-800">Заказы</h2>
+        {orders.length === 0 ? (
+          <div className="mt-4 rounded-xl border border-cream-300 bg-cream-100 p-6 text-sm text-graphite-600">
+            Заказов пока нет. <Link href="/catalog" className="text-berry-600 hover:underline">Найдите изделие в каталоге</Link> или создайте индивидуальный проект.
+          </div>
+        ) : (
+          <div className="mt-4 space-y-4">
+            {orders.map((o) => (
+              <article key={o.id} className="rounded-xl border border-cream-300 bg-cream-100 p-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <p className="font-semibold text-graphite-800">
+                      Заказ <span className="font-mono text-xs text-graphite-400">{o.id.slice(0, 8)}</span> · {o.counterparty}
+                    </p>
+                    <p className="text-sm text-graphite-600">
+                      {new Date(o.created_at).toLocaleString('ru-RU')} · {o.my_role === 'client' ? 'вы покупатель' : 'вы исполнитель'}
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-3">
+                    <span className={`rounded-full px-3 py-1 text-xs font-medium ${STATUS_STYLES[o.status] ?? 'bg-cream-200'}`}>{STATUS_LABELS[o.status] ?? o.status}</span>
+                    <span className="font-bold text-graphite-800">{new Intl.NumberFormat('ru-RU', { style: 'currency', currency: 'RUB', maximumFractionDigits: 0 }).format(o.total_minor / 100)}</span>
+                  </div>
+                </div>
+                <div className="mt-3">
+                  <OrderActions
+                    order={o}
+                    busy={busyId === o.id}
+                    myRole={o.my_role as 'client' | 'conditer'}
+                    canConfirmPayment={canConfirmPayment}
+                    onReportPayment={(comment) => paymentAction(o.id, 'report', { comment })}
+                    onConfirmPayment={(note) => paymentAction(o.id, 'confirm', { note })}
+                    onStatus={(status, note) => statusAction(o.id, status, note)}
+                    onReview={(review) => submitReview(o.id, review)}
+                  />
+                </div>
+              </article>
+            ))}
+          </div>
+        )}
+      </section>
+    </div>
+  );
+}

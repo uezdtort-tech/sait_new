@@ -1,0 +1,89 @@
+// Каталог кондитера: создание карточки (moderation_state=pending), пауза, архив.
+// can('catalog.create') — единая точка проверки.
+import { withTransaction } from '@/lib/db';
+import { apiHandler, currentUser, HTTP, ok } from '@/lib/http';
+import { can, logAudit } from '@/lib/rbac';
+
+export async function GET(req: Request) {
+  return apiHandler(req, {}, async () => {
+    const user = await currentUser();
+    if (!user) return HTTP.unauthorized();
+    const { rows } = await withTransaction(async (c) =>
+      c.query(`select id, slug, title, price_minor, is_active, moderation_state, min_lead_hours, photos, description, weight_g from public.products where conditer_id = $1 order by created_at desc`, [user.id])
+    );
+    return ok({ products: rows });
+  });
+}
+
+export async function POST(req: Request) {
+  return apiHandler(req, { mutate: true }, async () => {
+    const user = await currentUser();
+    if (!user) return HTTP.unauthorized();
+    if (!can(user, 'catalog.create')) return HTTP.forbidden('Нет права создания карточек каталога');
+
+    const body = await req.json().catch(() => null);
+    if (!body || typeof body.title !== 'string' || !body.title.trim()) return HTTP.badRequest('Требуется название');
+    const priceMinor = Math.round(Number(body.price_minor));
+    if (!Number.isFinite(priceMinor) || priceMinor < 0) return HTTP.badRequest('Цена указана в копейках и должна быть ≥ 0');
+    const categoryId = typeof body.category_id === 'string' ? body.category_id : null;
+    if (!categoryId) return HTTP.badRequest('Выберите категорию');
+
+    const slug = `${body.title.toLowerCase().replace(/[^a-zа-я0-9]+/gi, '-').slice(0, 40)}-${Date.now().toString(36)}`;
+    const id = await withTransaction(async (c) => {
+      const res = await c.query<{ id: string }>(
+        `insert into public.products(id, conditer_id, category_id, title, slug, description, price_minor, weight_g, photos, is_active, moderation_state, min_lead_hours)
+         values (gen_random_uuid(), $1, $2, $3, $4, $5, $6, $7, $8::jsonb, false, 'pending', $9) returning id`,
+        [
+          user.id, categoryId, body.title.trim(), slug,
+          typeof body.description === 'string' ? body.description.trim() : '',
+          priceMinor, Number.isFinite(Number(body.weight_g)) ? Math.round(Number(body.weight_g)) : null,
+          JSON.stringify([{ url: '/products/bento-malenkiy.svg', kind: 'illustration', alt: body.title.trim() }]),
+          Number.isFinite(Number(body.min_lead_hours)) ? Math.max(1, Math.round(Number(body.min_lead_hours))) : 48,
+        ]
+      );
+      const pid = res.rows[0]?.id;
+      if (!pid) throw new Error('PRODUCT_INSERT_NO_RESULT');
+      await c.query(`insert into public.audit_log(actor_user_id, action, target_type, target_id) values ($1,'catalog.create','product',$2)`, [user.id, pid]);
+      await c.query(
+        `insert into public.outbox_events(event_type, payload) values ('catalog.product_created', $1::jsonb)`,
+        [JSON.stringify({ product_id: pid, conditer_id: user.id, title: body.title.trim() })]
+      );
+      return pid;
+    });
+
+    return ok({ product_id: id, message: 'Карточка создана и отправлена на модерацию. После одобрения включите её.' }, { status: 201 });
+  });
+}
+
+export async function PATCH(req: Request) {
+  return apiHandler(req, { mutate: true }, async () => {
+    const user = await currentUser();
+    if (!user) return HTTP.unauthorized();
+    const body = await req.json().catch(() => null);
+    if (!body || typeof body.product_id !== 'string' || !body.action) return HTTP.badRequest('Требуются product_id и action');
+
+    const allowed = new Set(['pause', 'activate', 'archive']);
+    if (!allowed.has(body.action)) return HTTP.badRequest('Допустимые действия: pause, activate, archive');
+    if (body.action === 'activate') {
+      if (!can(user, 'catalog.publish')) return HTTP.forbidden('Включение карточки требует права catalog.publish (модерация/владелец)');
+    } else if (!can(user, 'catalog.pause')) {
+      return HTTP.forbidden('Нет права управления своими карточками');
+    }
+
+    await withTransaction(async (c) => {
+      if (body.action === 'pause') {
+        await c.query(`update public.products set is_active = false, updated_at = now() where id = $1 and conditer_id = $2`, [body.product_id, user.id]);
+      } else if (body.action === 'activate') {
+        const r = await c.query<{ moderation_state: string }>(`select moderation_state from public.products where id = $1 and conditer_id = $2 for update`, [body.product_id, user.id]);
+        if (r.rowCount === 0 || !r.rows[0]) throw Object.assign(new Error('NOT_FOUND'), { code: 'NOT_FOUND' });
+        if (r.rows[0].moderation_state !== 'approved') throw Object.assign(new Error('NOT_APPROVED'), { code: 'NOT_APPROVED' });
+        await c.query(`update public.products set is_active = true, updated_at = now() where id = $1 and conditer_id = $2`, [body.product_id, user.id]);
+      } else {
+        await c.query(`update public.products set is_active = false, moderation_state = 'draft', updated_at = now() where id = $1 and conditer_id = $2`, [body.product_id, user.id]);
+      }
+      await c.query(`insert into public.audit_log(actor_user_id, action, target_type, target_id, meta) values ($1,$2,'product',$3,$4::jsonb)`, [user.id, `catalog.${body.action}`, body.product_id, JSON.stringify(body)]);
+    });
+
+    return ok({ message: 'Карточка обновлена' });
+  });
+}
