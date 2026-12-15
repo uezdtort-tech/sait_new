@@ -6,6 +6,7 @@ import { useState } from 'react';
 import { Heart, LogOut, Search, ShoppingCart, UserRound, Sparkles } from 'lucide-react';
 import { useCartStore } from '@/lib/cart-store';
 import { apiPost } from '@/lib/api-client';
+import { AuthModal } from '@/components/auth-modal';
 
 export type HeaderItem = { slug: string; title: string; path: string };
 export type HeaderUser = { name: string; roles: string[]; activeRole: string } | null;
@@ -17,6 +18,7 @@ export function SiteHeader({ items, user }: { items: HeaderItem[]; user: HeaderU
   const cartCount = useCartStore((s) => s.items.reduce((a, i) => a + i.qty, 0));
   const [q, setQ] = useState('');
   const [busy, setBusy] = useState(false);
+  const [authOpen, setAuthOpen] = useState(false);
 
   async function logout() {
     setBusy(true);
@@ -33,6 +35,7 @@ export function SiteHeader({ items, user }: { items: HeaderItem[]; user: HeaderU
   }
 
   return (
+    <>
     <header className="sticky top-0 z-40 bg-milk/95 backdrop-blur border-b border-line">
       <div className="mx-auto flex max-w-7xl items-center gap-4 px-4 py-3">
         {/* Лого: сердце + антиква + «CAKE STUDIO» */}
@@ -112,7 +115,7 @@ export function SiteHeader({ items, user }: { items: HeaderItem[]; user: HeaderU
                   <span className="absolute -right-0.5 -top-0.5 flex h-5 w-5 items-center justify-center rounded-full bg-berry text-[10px] font-bold text-white">{cartCount}</span>
                 )}
               </Link>
-              <Link href="/login" className="btn-primary ml-1">Войти</Link>
+              <button onClick={() => setAuthOpen(true)} className="btn-primary ml-1">Войти</button>
             </>
           )}
         </div>
@@ -131,5 +134,8 @@ export function SiteHeader({ items, user }: { items: HeaderItem[]; user: HeaderU
         ))}
       </div>
     </header>
+    {/* Модалка вне <header>: backdrop-blur шапки создаёт containing block и ломает fixed-оверлей */}
+    <AuthModal open={authOpen} onClose={() => setAuthOpen(false)} />
+    </>
   );
 }

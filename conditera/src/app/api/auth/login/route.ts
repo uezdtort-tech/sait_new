@@ -1,4 +1,4 @@
-import { loginUser } from '@/lib/auth/password';
+import { loginUser, loadUserById } from '@/lib/auth/password';
 import { apiHandler, clientIp, fail, HTTP, ok, rateLimit, setAuthCookies } from '@/lib/http';
 
 export async function POST(req: Request) {
@@ -12,7 +12,10 @@ export async function POST(req: Request) {
       }
       const result = await loginUser(body.email, body.password);
       if (!result.ok) return fail(result.code, result.message, 401);
-      const response = ok({ message: 'Вход выполнен' });
+      // Ролевой редирект: кондитер — в рабочий кабинет каталога, остальные — в личный кабинет.
+      const user = await loadUserById(result.userId);
+      const redirect = user?.permissions.includes('catalog.create') ? '/cabinet/catalog' : '/cabinet';
+      const response = ok({ message: 'Вход выполнен', redirect });
       return setAuthCookies(response, result.accessToken, result.refreshToken);
     }
   );

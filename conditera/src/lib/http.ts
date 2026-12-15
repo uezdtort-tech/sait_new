@@ -108,8 +108,10 @@ export function setAuthCookies(response: NextResponse, accessToken: string, refr
 }
 
 export function clearAuthCookies(response: NextResponse): NextResponse {
-  for (const name of [ACCESS_COOKIE, REFRESH_COOKIE, CSRF_COOKIE]) {
-    response.cookies.set(name, '', { httpOnly: name !== CSRF_COOKIE, path: '/', maxAge: 0 });
+  // CSRF-кука остаётся: она не привязана к сессии, и её удаление ломает double-submit
+  // для следующих запросов страницы (клиент не перевыдаёт токен до перезагрузки).
+  for (const name of [ACCESS_COOKIE, REFRESH_COOKIE]) {
+    response.cookies.set(name, '', { httpOnly: true, path: '/', maxAge: 0 });
   }
   return response;
 }

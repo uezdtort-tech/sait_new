@@ -1,56 +1,51 @@
 'use client';
 
-import { useState } from 'react';
-import { useRouter, useSearchParams } from 'next/navigation';
-import Link from 'next/link';
+// Страница /login: те же вкладки, что и в модальном окне, плюс обработка возвратов OAuth
+// (?oauth_unavailable=… — провайдер не настроен, ?oauth_error=… — отказ провайдера/сессии).
+import { Suspense, useEffect } from 'react';
+import { useSearchParams } from 'next/navigation';
 import { toast } from 'sonner';
-import { apiPost } from '@/lib/api-client';
+import { AuthTabs } from '@/components/auth-modal';
 
-export default function LoginPage() {
-  const router = useRouter();
+function LoginContent() {
   const sp = useSearchParams();
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [busy, setBusy] = useState(false);
 
-  async function submit(e: React.FormEvent) {
-    e.preventDefault();
-    setBusy(true);
-    const res = await apiPost('/api/auth/login', { email, password });
-    setBusy(false);
-    if (res.ok) {
-      router.push(sp.get('next') || '/cabinet');
-      router.refresh();
-    } else {
-      toast.error(res.error.message);
+  // Начальная вкладка — из ?tab=…; вычисляем на первом рендере без эффектов.
+  const initialTab: 'login' | 'register' | 'recover' = sp.get('tab') === 'register' ? 'register' : sp.get('tab') === 'recover' ? 'recover' : 'login';
+  const unavailable = sp.get('oauth_unavailable');
+  const oauthError = sp.get('oauth_error');
+
+  useEffect(() => {
+    // Toast-уведомления о возврате OAuth — одноразово при монтировании страницы.
+    if (unavailable) {
+      toast.error(`Вход через ${unavailable} не настроен в этой среде: секреты провайдера не заданы. Доступен вход по почте.`);
     }
-  }
+    if (oauthError) {
+      toast.error(oauthError);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- параметры читаются только при входе на страницу
+  }, []);
 
   return (
-    <div className="mx-auto max-w-md px-4 py-12">
-      <h1 className="text-2xl font-bold text-graphite">Вход</h1>
-      <form onSubmit={submit} className="mt-6 space-y-4 rounded-2xl border border-line bg-card p-6">
-        <div>
-          <label htmlFor="email" className="text-sm font-medium text-graphite-700">Электронная почта</label>
-          <input id="email" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} className="mt-1 w-full rounded-lg border border-line bg-white p-3 text-sm" />
-        </div>
-        <div>
-          <label htmlFor="password" className="text-sm font-medium text-graphite-700">Пароль</label>
-          <input id="password" type="password" required value={password} onChange={(e) => setPassword(e.target.value)} className="mt-1 w-full rounded-lg border border-line bg-white p-3 text-sm" />
-        </div>
-        <button type="submit" disabled={busy} className="w-full rounded-xl bg-berry px-6 py-3 font-medium text-white hover:bg-berry-deep disabled:opacity-50 touch-target">
-          {busy ? 'Вход…' : 'Войти'}
-        </button>
-        <p className="text-center text-sm text-graphite-soft">
-          Нет аккаунта? <Link href="/register" className="text-berry hover:underline">Зарегистрироваться</Link>
-        </p>
-        <p className="text-center text-sm">
-          <Link href="/forgot" className="text-warmgray hover:text-berry">Забыли пароль?</Link>
-        </p>
-      </form>
+    <div className="mx-auto max-w-md px-4 py-10">
+      <h1 className="font-display text-2xl font-semibold text-graphite">Вход и регистрация</h1>
+      <p className="mt-1 text-sm text-graphite-soft">
+        Персональная учётная запись: один человек — один аккаунт. Вход по почте и через провайдеров (Яндекс, VK, Google).
+      </p>
+      <div className="mt-6 rounded-2xl border border-line bg-card p-6">
+        <AuthTabs initialTab={initialTab} />
+      </div>
       <p className="mt-4 text-xs text-warmgray">
-        OAuth (Yandex ID / VK ID / Google) — сменяемые провайдеры входа; в этой среде их секреты не настроены, доступен вход по почте.
+        Восстановление пароля: одноразовый токен действует 1 час; после смены пароля все сессии завершаются.
       </p>
     </div>
+  );
+}
+
+export default function LoginPage() {
+  return (
+    <Suspense fallback={<div className="mx-auto max-w-md px-4 py-12 text-sm text-warmgray">Загрузка…</div>}>
+      <LoginContent />
+    </Suspense>
   );
 }

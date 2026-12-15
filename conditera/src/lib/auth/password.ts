@@ -85,7 +85,7 @@ export async function registerUser(email: string, password: string, displayName:
   return { ok: true, userId };
 }
 
-export async function loginUser(email: string, password: string): Promise<{ ok: true; accessToken: string; refreshToken: string; sessionId: string } | { ok: false; code: string; message: string }> {
+export async function loginUser(email: string, password: string): Promise<{ ok: true; userId: string; accessToken: string; refreshToken: string; sessionId: string } | { ok: false; code: string; message: string }> {
   const normalized = email.trim().toLowerCase();
   const user = await queryOne<{ id: string; email: string; encrypted_password: string | null; account_state: string }>(
     `select u.id, u.email, u.encrypted_password, p.account_state
@@ -102,7 +102,7 @@ export async function loginUser(email: string, password: string): Promise<{ ok: 
   const session = await createSession(user.id, user.email);
   await query(`update auth.users set last_sign_in_at = now() where id = $1`, [user.id]);
   await query(`insert into public.audit_log(actor_user_id, action, target_type, target_id) values ($1::uuid,'user.login','user',$1::text)`, [user.id]);
-  return { ok: true, ...session };
+  return { ok: true, userId: user.id, ...session };
 }
 
 export async function createSession(userId: string, email: string): Promise<{ accessToken: string; refreshToken: string; sessionId: string }> {

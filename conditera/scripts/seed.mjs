@@ -97,7 +97,7 @@ for (const [slug, description] of PERMISSIONS) {
 // ================= 3. Матрица роль → разрешения =================
 const MATRIX = {
   guest: ['ai.use'],
-  client: ['catalog.create', 'orders.create', 'orders.read_assigned', 'orders.report_payment', 'finance.read_own', 'recipes.purchase', 'reviews.create', 'ai.use', 'chat.use', 'loyalty.redeem'],
+  client: ['orders.create', 'orders.read_assigned', 'orders.report_payment', 'finance.read_own', 'recipes.purchase', 'reviews.create', 'ai.use', 'chat.use', 'loyalty.redeem'],
   conditer: ['catalog.create', 'catalog.pause', 'catalog.delete_own', 'orders.read_assigned', 'orders.accept', 'orders.reject', 'orders.change_stage', 'orders.handoff', 'orders.confirm_payment', 'finance.read_own', 'payout.request', 'recipes.create', 'recipes.publish', 'ai.use', 'chat.use', 'loyalty.redeem'],
   studio: ['catalog.create', 'catalog.publish', 'catalog.pause', 'catalog.delete_own', 'orders.read_assigned', 'orders.accept', 'orders.reject', 'orders.change_stage', 'orders.handoff', 'orders.confirm_payment', 'finance.read_own', 'payout.request', 'recipes.create', 'recipes.publish', 'ai.use', 'chat.use'],
   corporate_client: ['orders.create', 'orders.read_assigned', 'orders.report_payment', 'finance.read_own', 'ai.use', 'chat.use'],
@@ -139,6 +139,15 @@ for (const [roleSlug, perms] of Object.entries(MATRIX)) {
     matrixCount++;
   }
 }
+// Синхронизация матрицы: сид владеет системными правами — строки вне актуального списка удаляются
+// (иначе повторный сид не убирает ошибочно выданные права, например catalog.create у клиента).
+const matrixPairs = Object.entries(MATRIX).flatMap(([r, ps]) => ps.map((p) => [r, p]));
+await up(`delete from public.role_permissions rp
+  using public.roles r, public.permissions p
+  where rp.role_id = r.id and rp.permission_id = p.id
+    and (r.slug, p.slug) not in (select role_slug, perm_slug from unnest($1::text[], $2::text[]) as t(role_slug, perm_slug))`,
+  [matrixPairs.map((x) => x[0]), matrixPairs.map((x) => x[1])]
+);
 
 // ================= 4. Демо-пользователи =================
 const hash = bcrypt.hashSync(DEMO_PASSWORD, 10);
