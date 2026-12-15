@@ -1,38 +1,76 @@
 import Link from 'next/link';
-import { Clock, UserRound } from 'lucide-react';
+import { ShoppingCart } from 'lucide-react';
+import { FavoriteButton } from '@/components/favorite-button';
+import { AddToCartButton } from '@/components/add-to-cart-button';
 
-export function ProductCard({
-  slug, title, priceMinor, photo, conditerName, minLeadHours, rating,
-}: {
-  slug: string; title: string; priceMinor: number; photo: string; conditerName: string; minLeadHours: number; rating?: { avg: number; count: number } | null;
-}) {
+export type ProductCardData = {
+  productId: string;
+  slug: string;
+  title: string;
+  priceMinor: number;
+  photo: string;
+  conditerName: string;
+  conditerId: string;
+  weightG?: number | null;
+  minLeadHours?: number;
+  rating?: { avg: number; count: number } | null;
+  badge?: 'hit' | 'new' | null;
+  favorite?: boolean;
+};
+
+function formatWeight(g: number | null | undefined): string | null {
+  if (!g) return null;
+  return g >= 1000 ? `${(g / 1000).toFixed(1).replace('.', ',')} кг` : `${g} г`;
+}
+
+// Карточка товара по референсу: фото с бейджем и сердцем, название, рейтинг, мета, цена, «В корзину»
+export function ProductCard({ p }: { p: ProductCardData }) {
+  const weight = formatWeight(p.weightG);
   return (
-    <article className="group flex flex-col overflow-hidden rounded-2xl border border-cream-300 bg-cream-100 transition hover:shadow-md">
-      <Link href={`/product/${slug}`} className="block overflow-hidden">
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={photo} alt={title} className="aspect-[4/3] w-full object-cover transition group-hover:scale-[1.02]" loading="lazy" />
-      </Link>
-      <div className="flex flex-1 flex-col gap-1 p-4">
-        <Link href={`/product/${slug}`} className="line-clamp-2 text-sm font-semibold text-graphite-800 hover:text-berry-600">
-          {title}
+    <article className="group flex flex-col overflow-hidden rounded-2xl border border-line bg-card transition hover:shadow-md">
+      <div className="relative">
+        <Link href={`/product/${p.slug}`} className="block overflow-hidden">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={p.photo} alt={p.title} className="aspect-[4/3] w-full object-cover transition group-hover:scale-[1.02]" loading="lazy" />
         </Link>
-        <p className="flex items-center gap-1 text-xs text-graphite-400">
-          <UserRound className="h-3.5 w-3.5" aria-hidden /> {conditerName}
-        </p>
-        <p className="flex items-center gap-1 text-xs text-graphite-400">
-          <Clock className="h-3.5 w-3.5" aria-hidden /> от {minLeadHours} ч
-        </p>
-        {rating && rating.count > 0 && (
-          <p className="text-xs text-berry-600">
-            ★ {rating.avg.toFixed(1)} · {rating.count} подтверждённых
+        {p.badge && (
+          <span className={`absolute left-3 top-3 rounded-full px-3 py-1 text-xs font-semibold ${p.badge === 'hit' ? 'bg-berry text-white' : 'bg-powder text-berry'}`}>
+            {p.badge === 'hit' ? 'Хит' : 'Новинка'}
+          </span>
+        )}
+        <div className="absolute right-3 top-3">
+          <FavoriteButton productId={p.productId} initial={p.favorite ?? false} />
+        </div>
+      </div>
+      <div className="flex flex-1 flex-col gap-1 p-4">
+        <Link href={`/product/${p.slug}`} className="line-clamp-1 text-sm font-semibold text-graphite hover:text-berry">
+          {p.title}
+        </Link>
+        <p className="line-clamp-1 text-xs text-warmgray">{p.conditerName}</p>
+        {p.rating && p.rating.count > 0 ? (
+          <p className="flex items-center gap-1 text-xs text-graphite-soft">
+            <span className="text-berry" aria-hidden>★</span>
+            <span className="font-semibold">{p.rating.avg.toFixed(1)}</span>
+            <span className="text-warmgray">({p.rating.count})</span>
+          </p>
+        ) : (
+          <p className="text-xs text-warmgray">Новый товар</p>
+        )}
+        {(weight || p.minLeadHours) && (
+          <p className="text-xs text-warmgray">
+            {[weight, p.minLeadHours ? `от ${p.minLeadHours} ч` : null].filter(Boolean).join(' • ')}
           </p>
         )}
-        <p className="mt-auto pt-2 text-base font-bold text-graphite-800">{moneyFmt(priceMinor)}</p>
+        <div className="mt-auto flex items-end justify-between pt-3">
+          <p className="text-lg font-bold text-graphite">
+            {new Intl.NumberFormat('ru-RU').format(Math.round(p.priceMinor / 100))}
+            <span className="ml-1 text-sm font-semibold text-warmgray">₽</span>
+          </p>
+        </div>
+        <AddToCartButton
+          product={{ productId: p.productId, slug: p.slug, title: p.title, priceMinor: p.priceMinor, conditerId: p.conditerId, conditerName: p.conditerName }}
+        />
       </div>
     </article>
   );
-}
-
-function moneyFmt(minor: number): string {
-  return new Intl.NumberFormat('ru-RU', { style: 'currency', currency: 'RUB', maximumFractionDigits: 0 }).format(minor / 100);
 }

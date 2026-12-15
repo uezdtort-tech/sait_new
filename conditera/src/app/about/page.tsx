@@ -5,14 +5,14 @@ export const metadata = { title: 'О платформе' };
 export default function AboutPage() {
   return (
     <div className="mx-auto max-w-3xl px-4 py-8">
-      <h1 className="text-3xl font-bold text-graphite-800">О платформе Conditera</h1>
+      <h1 className="text-3xl font-bold text-graphite">О платформе Conditera</h1>
       <p className="mt-4 text-graphite-700">
         «Уездный кондитер» — многосторонний маркетплейс локального праздничного рынка. Мы соединяем людей, которые заказывают праздник,
         с теми, кто его создаёт: домашними и профессиональными кондитерами, студиями, поставщиками, курьерами и исполнителями услуг.
       </p>
 
       <section id="payments" className="mt-8">
-        <h2 className="text-xl font-semibold text-graphite-800">Оплата и защита покупателя</h2>
+        <h2 className="text-xl font-semibold text-graphite">Оплата и защита покупателя</h2>
         <p className="mt-3 text-graphite-700">
           Первая платёжная модель — <strong>прямой расчёт покупателя с кондитером</strong> (СБП, карта, наличные). Conditera не удерживает
           деньги: покупатель переводит средства напрямую исполнителю по согласованным реквизитам, заявляет о переводе в кабинете,
@@ -27,7 +27,7 @@ export default function AboutPage() {
       </section>
 
       <section id="suppliers" className="mt-8">
-        <h2 className="text-xl font-semibold text-graphite-800">Поставщикам и производителям</h2>
+        <h2 className="text-xl font-semibold text-graphite">Поставщикам и производителям</h2>
         <p className="mt-3 text-graphite-700">
           Каталог ингредиентов, инвентаря, декора и упаковки, бренд-страницы и оптовые условия развиваются по этапам B2B-линии
           полного ТЗ. Рекламные размещения всегда маркируются и не подменяют органический рейтинг.
@@ -35,7 +35,7 @@ export default function AboutPage() {
       </section>
 
       <section id="partners" className="mt-8">
-        <h2 className="text-xl font-semibold text-graphite-800">Партнёрам лояльности</h2>
+        <h2 className="text-xl font-semibold text-graphite">Партнёрам лояльности</h2>
         <p className="mt-3 text-graphite-700">
           Баллы начисляются за регистрацию и оплаченные заказы, списываются у партнёров по согласованному API с идемпотентными
           транзакциями. Начисления за фиктивные аккаунты и отменённые заказы не проводятся.
@@ -43,11 +43,11 @@ export default function AboutPage() {
       </section>
 
       <section id="contact" className="mt-8">
-        <h2 className="text-xl font-semibold text-graphite-800">Контакты</h2>
+        <h2 className="text-xl font-semibold text-graphite">Контакты</h2>
         <p className="mt-3 text-graphite-700">
           Чат поддержки — раздел «Поддержка», ежедневно 9:00–21:00. AI-помощник отвечает круглосуточно и передаёт сложные случаи человеку.
         </p>
-        <Link href="/support" className="mt-4 inline-block rounded-xl bg-berry-600 px-6 py-3 font-medium text-white hover:bg-berry-700">
+        <Link href="/support" className="mt-4 inline-block rounded-xl bg-berry px-6 py-3 font-medium text-white hover:bg-berry-deep">
           Написать в поддержку
         </Link>
       </section>

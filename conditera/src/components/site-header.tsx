@@ -1,23 +1,21 @@
 'use client';
 
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { useState } from 'react';
-import { Cake, LogOut, Search, ShoppingCart, UserRound, Sparkles, MessageCircleHeart } from 'lucide-react';
+import { Heart, LogOut, Search, ShoppingCart, UserRound, Sparkles } from 'lucide-react';
 import { useCartStore } from '@/lib/cart-store';
 import { apiPost } from '@/lib/api-client';
 
 export type HeaderItem = { slug: string; title: string; path: string };
 export type HeaderUser = { name: string; roles: string[]; activeRole: string } | null;
 
-const ROLE_TITLES: Record<string, string> = {
-  client: 'Покупатель', conditer: 'Кондитер', admin: 'Администратор', moderator: 'Модератор',
-  support: 'Поддержка', partner: 'Партнёр лояльности', studio: 'Студия',
-};
-
+// Шапка по референсу: лого-антиква с сердцем, активная пилюля «Каталог», поиск, иконки пользователя/избранного/корзины
 export function SiteHeader({ items, user }: { items: HeaderItem[]; user: HeaderUser }) {
   const router = useRouter();
+  const pathname = usePathname();
   const cartCount = useCartStore((s) => s.items.reduce((a, i) => a + i.qty, 0));
+  const [q, setQ] = useState('');
   const [busy, setBusy] = useState(false);
 
   async function logout() {
@@ -28,75 +26,110 @@ export function SiteHeader({ items, user }: { items: HeaderItem[]; user: HeaderU
     router.refresh();
   }
 
+  function isActive(item: HeaderItem): boolean {
+    const base = item.path.split('?')[0]?.split('#')[0] ?? '/';
+    if (base === '/catalog') return pathname.startsWith('/catalog') || pathname.startsWith('/product');
+    return pathname.startsWith(base) && base !== '/';
+  }
+
   return (
-    <header className="sticky top-0 z-40 border-b border-cream-300 bg-cream-100/95 backdrop-blur">
-      <div className="mx-auto flex max-w-6xl items-center gap-3 px-4 py-3">
-        <Link href="/" className="flex items-center gap-2 shrink-0">
-          <Cake className="h-7 w-7 text-berry-600" aria-hidden />
-          <span className="text-lg font-bold tracking-tight text-graphite-800">
-            Кондитера<span className="text-berry-600">.ру</span>
-          </span>
+    <header className="sticky top-0 z-40 bg-milk/95 backdrop-blur border-b border-line">
+      <div className="mx-auto flex max-w-7xl items-center gap-4 px-4 py-3">
+        {/* Лого: сердце + антиква + «CAKE STUDIO» */}
+        <Link href="/" className="flex flex-col items-center shrink-0 leading-none" aria-label="Conditera — на главную">
+          <Heart className="h-4 w-4 fill-berry text-berry -mb-0.5" aria-hidden />
+          <span className="font-display text-2xl font-semibold text-berry">Conditera</span>
+          <span className="text-[9px] font-semibold tracking-[0.35em] text-warmgray uppercase">Cake Studio</span>
         </Link>
-        <nav aria-label="Основная навигация" className="hidden md:flex md:items-center md:gap-1 flex-1 min-w-0">
-          {items.slice(0, 8).map((m) => (
+
+        {/* Навигация из menu_items, активный пункт — ягодная пилюля */}
+        <nav aria-label="Основная навигация" className="hidden lg:flex items-center gap-1 min-w-0">
+          {items.slice(0, 7).map((m) => (
             <Link
               key={m.slug}
               href={m.path}
-              className="rounded-lg px-3 py-2 text-sm text-graphite-600 hover:bg-cream-200 hover:text-graphite-800 touch-target"
+              className={
+                isActive(m)
+                  ? 'inline-flex items-center gap-1.5 rounded-full bg-berry px-4 py-2 text-sm font-semibold text-white touch-target'
+                  : 'rounded-full px-3 py-2 text-sm text-graphite-soft hover:text-graphite hover:bg-powder-soft touch-target'
+              }
             >
               {m.title}
             </Link>
           ))}
         </nav>
+
+        {/* Поиск */}
+        <form
+          role="search"
+          onSubmit={(e) => { e.preventDefault(); router.push(q.trim() ? `/catalog?q=${encodeURIComponent(q.trim())}` : '/catalog'); }}
+          className="hidden md:flex flex-1 max-w-64 items-center"
+        >
+          <div className="relative w-full">
+            <input
+              type="search"
+              value={q}
+              onChange={(e) => setQ(e.target.value)}
+              placeholder="Поиск тортов..."
+              aria-label="Поиск изделий"
+              className="input-base !rounded-full pr-4 pl-10 py-2"
+            />
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-warmgray" aria-hidden />
+          </div>
+        </form>
+
         <div className="ml-auto flex items-center gap-1">
-          <Link href="/assistant" className="rounded-lg p-2 text-graphite-600 hover:bg-cream-200 touch-target" title="AI-помощник (голос и чат)" aria-label="AI-помощник">
-            <Sparkles className="h-5 w-5 text-berry-600" />
-          </Link>
-          <Link href="/support" className="rounded-lg p-2 text-graphite-600 hover:bg-cream-200 touch-target" title="Чат поддержки" aria-label="Поддержка">
-            <MessageCircleHeart className="h-5 w-5" />
-          </Link>
-          <Link href="/cabinet" className="rounded-lg p-2 text-graphite-600 hover:bg-cream-200 touch-target" title="Корзина и кабинет" aria-label="Корзина">
-            <span className="relative inline-block">
-              <ShoppingCart className="h-5 w-5" />
-              {cartCount > 0 && (
-                <span className="absolute -right-2 -top-2 rounded-full bg-berry-600 px-1.5 text-[10px] font-semibold text-white">{cartCount}</span>
-              )}
-            </span>
+          <Link href="/assistant" className="rounded-full p-2.5 text-graphite-soft hover:bg-powder-soft touch-target" title="AI-помощник" aria-label="AI-помощник">
+            <Sparkles className="h-5 w-5 text-berry" />
           </Link>
           {user ? (
-            <div className="flex items-center gap-1">
-              <Link href="/cabinet" className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm hover:bg-cream-200 touch-target">
-                <UserRound className="h-4 w-4" />
-                <span className="hidden sm:inline max-w-32 truncate">{user.name}</span>
-                <span className="rounded-full bg-berry-100 px-2 py-0.5 text-[11px] text-berry-700">{ROLE_TITLES[user.activeRole] ?? user.activeRole}</span>
+            <>
+              <Link href="/cabinet" className="rounded-full p-2.5 text-graphite-soft hover:bg-powder-soft touch-target" title="Личный кабинет" aria-label="Кабинет">
+                <UserRound className="h-5 w-5" />
               </Link>
-              <button onClick={logout} disabled={busy} className="rounded-lg p-2 text-graphite-600 hover:bg-cream-200 touch-target" title="Выйти" aria-label="Выйти">
+              <Link href="/cabinet/favorites" className="rounded-full p-2.5 text-graphite-soft hover:bg-powder-soft touch-target" title="Избранное" aria-label="Избранное">
+                <Heart className="h-5 w-5" />
+              </Link>
+              <Link href="/checkout" className="relative rounded-full p-2.5 text-graphite-soft hover:bg-powder-soft touch-target" title="Корзина" aria-label="Корзина">
+                <ShoppingCart className="h-5 w-5" />
+                {cartCount > 0 && (
+                  <span className="absolute -right-0.5 -top-0.5 flex h-5 w-5 items-center justify-center rounded-full bg-berry text-[10px] font-bold text-white">{cartCount}</span>
+                )}
+              </Link>
+              <span className="mx-1 hidden max-w-36 truncate text-sm text-graphite-soft xl:inline">{user.name}</span>
+              <button onClick={logout} disabled={busy} className="rounded-full p-2.5 text-graphite-soft hover:bg-powder-soft touch-target" title="Выйти" aria-label="Выйти">
                 <LogOut className="h-5 w-5" />
               </button>
-            </div>
+            </>
           ) : (
-            <Link href="/login" className="rounded-lg bg-berry-600 px-4 py-2 text-sm font-medium text-white hover:bg-berry-700 touch-target">
-              Войти
-            </Link>
+            <>
+              <Link href="/cabinet/favorites" className="rounded-full p-2.5 text-graphite-soft hover:bg-powder-soft touch-target" title="Избранное" aria-label="Избранное">
+                <Heart className="h-5 w-5" />
+              </Link>
+              <Link href="/checkout" className="relative rounded-full p-2.5 text-graphite-soft hover:bg-powder-soft touch-target" title="Корзина" aria-label="Корзина">
+                <ShoppingCart className="h-5 w-5" />
+                {cartCount > 0 && (
+                  <span className="absolute -right-0.5 -top-0.5 flex h-5 w-5 items-center justify-center rounded-full bg-berry text-[10px] font-bold text-white">{cartCount}</span>
+                )}
+              </Link>
+              <Link href="/login" className="btn-primary ml-1">Войти</Link>
+            </>
           )}
         </div>
       </div>
-      <div className="md:hidden border-t border-cream-300 px-4 py-2 flex gap-1 overflow-x-auto">
-        {items.slice(0, 6).map((m) => (
-          <Link key={m.slug} href={m.path} className="whitespace-nowrap rounded-lg px-3 py-1.5 text-sm text-graphite-600 hover:bg-cream-200">
+
+      {/* Мобильная строка навигации */}
+      <div className="lg:hidden border-t border-line px-4 py-2 flex gap-1 overflow-x-auto">
+        {items.slice(0, 7).map((m) => (
+          <Link
+            key={m.slug}
+            href={m.path}
+            className={`whitespace-nowrap rounded-full px-3 py-1.5 text-sm ${isActive(m) ? 'bg-berry text-white font-semibold' : 'text-graphite-soft hover:bg-powder-soft'}`}
+          >
             {m.title}
           </Link>
         ))}
       </div>
     </header>
-  );
-}
-
-export function SearchHint() {
-  return (
-    <span className="inline-flex items-center gap-1 text-sm text-graphite-400">
-      <Search className="h-4 w-4" />
-      «торт без орехов на 12 человек к субботе»
-    </span>
   );
 }

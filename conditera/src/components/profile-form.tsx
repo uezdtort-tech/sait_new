@@ -50,30 +50,30 @@ export function ProfileForm({ initial, ownedRoles, allRoleSlugs }: {
 
   return (
     <div className="mx-auto max-w-2xl px-4 py-6">
-      <h1 className="text-2xl font-bold text-graphite-800">Профиль и роли</h1>
-      <form onSubmit={save} className="mt-6 space-y-4 rounded-2xl border border-cream-300 bg-cream-100 p-6">
+      <h1 className="text-2xl font-bold text-graphite">Профиль и роли</h1>
+      <form onSubmit={save} className="mt-6 space-y-4 rounded-2xl border border-line bg-card p-6">
         <div>
           <label htmlFor="dn" className="text-sm font-medium text-graphite-700">Имя</label>
-          <input id="dn" value={form.display_name} onChange={(e) => setForm({ ...form, display_name: e.target.value })} className="mt-1 w-full rounded-lg border border-cream-300 bg-white p-3 text-sm" />
+          <input id="dn" value={form.display_name} onChange={(e) => setForm({ ...form, display_name: e.target.value })} className="mt-1 w-full rounded-lg border border-line bg-white p-3 text-sm" />
         </div>
         <div className="grid gap-4 sm:grid-cols-2">
           <div>
             <label htmlFor="city" className="text-sm font-medium text-graphite-700">Город</label>
-            <input id="city" value={form.city ?? ''} onChange={(e) => setForm({ ...form, city: e.target.value })} className="mt-1 w-full rounded-lg border border-cream-300 bg-white p-3 text-sm" />
+            <input id="city" value={form.city ?? ''} onChange={(e) => setForm({ ...form, city: e.target.value })} className="mt-1 w-full rounded-lg border border-line bg-white p-3 text-sm" />
           </div>
           <div>
             <label htmlFor="phone" className="text-sm font-medium text-graphite-700">Телефон</label>
-            <input id="phone" value={form.phone ?? ''} onChange={(e) => setForm({ ...form, phone: e.target.value })} className="mt-1 w-full rounded-lg border border-cream-300 bg-white p-3 text-sm" />
+            <input id="phone" value={form.phone ?? ''} onChange={(e) => setForm({ ...form, phone: e.target.value })} className="mt-1 w-full rounded-lg border border-line bg-white p-3 text-sm" />
           </div>
         </div>
-        <button type="submit" disabled={busy} className="rounded-xl bg-berry-600 px-6 py-3 font-medium text-white hover:bg-berry-700 disabled:opacity-50 touch-target">
+        <button type="submit" disabled={busy} className="rounded-xl bg-berry px-6 py-3 font-medium text-white hover:bg-berry-deep disabled:opacity-50 touch-target">
           {busy ? 'Сохраняем…' : 'Сохранить'}
         </button>
       </form>
 
-      <section className="mt-8 rounded-2xl border border-cream-300 bg-cream-100 p-6">
-        <h2 className="text-lg font-semibold text-graphite-800">Рабочие контексты</h2>
-        <p className="mt-1 text-sm text-graphite-600">
+      <section className="mt-8 rounded-2xl border border-line bg-card p-6">
+        <h2 className="text-lg font-semibold text-graphite">Рабочие контексты</h2>
+        <p className="mt-1 text-sm text-graphite-soft">
           Один человек может иметь несколько ролей и переключать рабочий контекст. Полномочия всегда проверяются сервером;
           назначение новых ролей — только администратором платформы.
         </p>
@@ -83,13 +83,13 @@ export function ProfileForm({ initial, ownedRoles, allRoleSlugs }: {
               key={r}
               onClick={() => switchRole(r)}
               disabled={busy}
-              className={`rounded-lg px-4 py-2 text-sm touch-target ${form.active_role_context === r ? 'bg-berry-600 text-white' : 'border border-cream-300 bg-white text-graphite-700 hover:bg-cream-200'}`}
+              className={`rounded-lg px-4 py-2 text-sm touch-target ${form.active_role_context === r ? 'bg-berry text-white' : 'border border-line bg-white text-graphite-700 hover:bg-milk-deep'}`}
             >
               {ROLE_TITLES[r] ?? r}
             </button>
           ))}
         </div>
-        <p className="mt-3 text-xs text-graphite-400">
+        <p className="mt-3 text-xs text-warmgray">
           Полный перечень ролей платформы: {allRoleSlugs.length}. Назначенные вам: {ownedRoles.join(', ')}.
         </p>
       </section>

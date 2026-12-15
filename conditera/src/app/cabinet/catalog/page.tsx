@@ -12,8 +12,8 @@ export default async function CabinetCatalogPage() {
   if (!user.permissions.includes('catalog.create')) {
     return (
       <div className="mx-auto max-w-2xl px-4 py-12 text-center">
-        <h1 className="text-xl font-bold text-graphite-800">Каталог доступен кондитерам</h1>
-        <p className="mt-2 text-graphite-600">Ваш активный контекст — «{user.active_role_context}». Роль кондитера назначает администратор платформы.</p>
+        <h1 className="text-xl font-bold text-graphite">Каталог доступен кондитерам</h1>
+        <p className="mt-2 text-graphite-soft">Ваш активный контекст — «{user.active_role_context}». Роль кондитера назначает администратор платформы.</p>
       </div>
     );
   }

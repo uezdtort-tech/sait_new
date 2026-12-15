@@ -111,32 +111,32 @@ export default function AssistantPage() {
   return (
     <div className="mx-auto flex h-[calc(100vh-8rem)] max-w-3xl flex-col px-4 py-6">
       <header className="flex flex-wrap items-center justify-between gap-2">
-        <h1 className="flex items-center gap-2 text-2xl font-bold text-graphite-800">
-          <Sparkles className="h-6 w-6 text-berry-600" aria-hidden /> AI-помощник
+        <h1 className="flex items-center gap-2 text-2xl font-bold text-graphite">
+          <Sparkles className="h-6 w-6 text-berry" aria-hidden /> AI-помощник
         </h1>
         <div className="flex items-center gap-3 text-sm">
-          <label className="flex items-center gap-2 text-graphite-600">
+          <label className="flex items-center gap-2 text-graphite-soft">
             <input type="checkbox" checked={ttsEnabled} onChange={(e) => setTtsEnabled(e.target.checked)} className="h-5 w-5" />
             Озвучивать ответы
           </label>
         </div>
       </header>
-      <p className="mt-1 text-xs text-graphite-400">
+      <p className="mt-1 text-xs text-warmgray">
         Голос — тот же ассистент, тот же контекст: {micSupported ? 'микрофон доступен (Web Speech API)' : 'в этом браузере STT недоступен, работает текст'}. Аудио по умолчанию не хранится.
       </p>
 
-      <section className="mt-4 flex-1 space-y-3 overflow-y-auto rounded-2xl border border-cream-300 bg-cream-100 p-4 scroll-list" aria-live="polite" aria-label="Диалог с ассистентом">
+      <section className="mt-4 flex-1 space-y-3 overflow-y-auto rounded-2xl border border-line bg-card p-4 scroll-list" aria-live="polite" aria-label="Диалог с ассистентом">
         {messages.map((m, i) => (
-          <div key={i} className={`max-w-[88%] whitespace-pre-wrap rounded-xl p-3 text-sm ${m.role === 'user' ? 'ml-auto bg-berry-600 text-white' : 'bg-white text-graphite-800'}`}>
+          <div key={i} className={`max-w-[88%] whitespace-pre-wrap rounded-xl p-3 text-sm ${m.role === 'user' ? 'ml-auto bg-berry text-white' : 'bg-white text-graphite'}`}>
             {m.text}
             {m.sources && m.sources.length > 0 && (
-              <p className="mt-2 border-t border-cream-200 pt-2 text-[11px] text-graphite-400">
+              <p className="mt-2 border-t border-milk-deep pt-2 text-[11px] text-warmgray">
                 Источники: {m.sources.map((s) => `${s.title} (релевантность ${s.score.toFixed(2)})`).join('; ')}
               </p>
             )}
           </div>
         ))}
-        {busy && <p className="text-sm text-graphite-400">Ассистент печатает…</p>}
+        {busy && <p className="text-sm text-warmgray">Ассистент печатает…</p>}
         <div ref={endRef} />
       </section>
 
@@ -146,7 +146,7 @@ export default function AssistantPage() {
         <button
           onClick={listening ? stopVoice : startVoice}
           disabled={busy}
-          className={`rounded-xl p-3 touch-target ${listening ? 'bg-red-600 text-white animate-pulse' : micSupported ? 'bg-cream-200 text-graphite-700 hover:bg-cream-300' : 'bg-stone-100 text-stone-400'}`}
+          className={`rounded-xl p-3 touch-target ${listening ? 'bg-red-600 text-white animate-pulse' : micSupported ? 'bg-milk-deep text-graphite-700 hover:bg-line' : 'bg-stone-100 text-stone-400'}`}
           aria-label={listening ? 'Остановить запись' : 'Говорить'}
           title={listening ? 'Остановить запись' : 'Голосовой запрос (ru-RU)'}
         >
@@ -158,12 +158,12 @@ export default function AssistantPage() {
           onKeyDown={(e) => { if (e.key === 'Enter' && input.trim() && !busy) { void ask(input.trim()); setInput(''); } }}
           placeholder={listening ? 'Слушаю вас…' : 'Например: где мой заказ? или найди торт без орехов'}
           aria-label="Сообщение ассистенту"
-          className="flex-1 rounded-xl border border-cream-300 bg-white p-3 text-sm"
+          className="flex-1 rounded-xl border border-line bg-white p-3 text-sm"
         />
         <button
           onClick={() => { if (input.trim()) { void ask(input.trim()); setInput(''); } }}
           disabled={busy || !input.trim()}
-          className="rounded-xl bg-berry-600 p-3 text-white hover:bg-berry-700 disabled:opacity-50 touch-target"
+          className="rounded-xl bg-berry p-3 text-white hover:bg-berry-deep disabled:opacity-50 touch-target"
           aria-label="Отправить"
         >
           <SendHorizontal className="h-5 w-5" />

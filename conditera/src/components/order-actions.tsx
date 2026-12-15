@@ -20,7 +20,7 @@ export function OrderActions({
   const [rating, setRating] = useState(5);
   const [reviewText, setReviewText] = useState('');
 
-  if (busy) return <p className="text-sm text-graphite-400">Обработка…</p>;
+  if (busy) return <p className="text-sm text-warmgray">Обработка…</p>;
 
   if (order.status === 'new' && myRole === 'conditer') {
     return (
@@ -42,13 +42,13 @@ export function OrderActions({
           value={comment}
           onChange={(e) => setComment(e.target.value)}
           placeholder="Когда и как перевели: банк, время, сумма"
-          className="flex-1 rounded-lg border border-cream-300 bg-white p-2 text-sm"
+          className="flex-1 rounded-lg border border-line bg-white p-2 text-sm"
           aria-label="Комментарий к переводу"
         />
         <button
           onClick={() => onReportPayment(comment)}
           disabled={!comment.trim()}
-          className="rounded-lg bg-berry-600 px-4 py-2 text-sm font-medium text-white hover:bg-berry-700 disabled:opacity-50 touch-target"
+          className="rounded-lg bg-berry px-4 py-2 text-sm font-medium text-white hover:bg-berry-deep disabled:opacity-50 touch-target"
         >
           Я оплатил (заявление о переводе)
         </button>
@@ -63,7 +63,7 @@ export function OrderActions({
   if (order.status === 'payment_reported' && myRole === 'conditer' && canConfirmPayment) {
     return (
       <div className="flex flex-col gap-2 sm:flex-row">
-        <p className="flex-1 text-sm text-graphite-600">Покупатель заявил о переводе. Проверьте поступление денег на своих реквизитах, затем подтвердите — только после этого начнётся производство.</p>
+        <p className="flex-1 text-sm text-graphite-soft">Покупатель заявил о переводе. Проверьте поступление денег на своих реквизитах, затем подтвердите — только после этого начнётся производство.</p>
         <button onClick={() => onConfirmPayment('')} className="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-700 touch-target">
           Подтверждаю получение оплаты
         </button>
@@ -73,7 +73,7 @@ export function OrderActions({
 
   if (order.status === 'payment_confirmed' && myRole === 'conditer') {
     return (
-      <button onClick={() => onStatus('in_progress')} className="rounded-lg bg-berry-600 px-4 py-2 text-sm font-medium text-white hover:bg-berry-700 touch-target">
+      <button onClick={() => onStatus('in_progress')} className="rounded-lg bg-berry px-4 py-2 text-sm font-medium text-white hover:bg-berry-deep touch-target">
         Начать производство
       </button>
     );
@@ -90,7 +90,7 @@ export function OrderActions({
   if (order.status === 'ready' && myRole === 'conditer') {
     return (
       <div className="flex flex-wrap gap-2">
-        <button onClick={() => onStatus('delivering')} className="rounded-lg bg-berry-600 px-4 py-2 text-sm font-medium text-white hover:bg-berry-700 touch-target">
+        <button onClick={() => onStatus('delivering')} className="rounded-lg bg-berry px-4 py-2 text-sm font-medium text-white hover:bg-berry-deep touch-target">
           Передать в доставку
         </button>
         <button onClick={() => onStatus('completed', 'Самовывоз, передача покупателю')} className="rounded-lg border border-emerald-600 px-4 py-2 text-sm text-emerald-700 hover:bg-emerald-50 touch-target">
@@ -111,11 +111,11 @@ export function OrderActions({
   if (order.status === 'completed' && myRole === 'client') {
     return (
       <>
-        <button onClick={() => setShowReview((v) => !v)} className="rounded-lg border border-berry-600 px-4 py-2 text-sm font-medium text-berry-700 hover:bg-berry-50 touch-target">
+        <button onClick={() => setShowReview((v) => !v)} className="rounded-lg border border-berry px-4 py-2 text-sm font-medium text-berry-deep hover:bg-berry-tint touch-target">
           {showReview ? 'Скрыть форму отзыва' : 'Оставить отзыв'}
         </button>
         {showReview && (
-          <div className="mt-3 rounded-xl border border-cream-300 bg-white p-4">
+          <div className="mt-3 rounded-xl border border-line bg-white p-4">
             <div className="flex items-center gap-1" role="radiogroup" aria-label="Оценка">
               {[1, 2, 3, 4, 5].map((n) => (
                 <button
@@ -134,14 +134,14 @@ export function OrderActions({
               value={reviewText}
               onChange={(e) => setReviewText(e.target.value)}
               placeholder="Вкус, внешний вид, коммуникация, срок"
-              className="mt-2 w-full rounded-lg border border-cream-300 bg-cream-50 p-2 text-sm"
+              className="mt-2 w-full rounded-lg border border-line bg-milk p-2 text-sm"
               rows={3}
               aria-label="Текст отзыва"
             />
             <button
               onClick={() => { onReview({ rating, text: reviewText }); setShowReview(false); }}
               disabled={!reviewText.trim()}
-              className="mt-2 rounded-lg bg-berry-600 px-4 py-2 text-sm font-medium text-white hover:bg-berry-700 disabled:opacity-50 touch-target"
+              className="mt-2 rounded-lg bg-berry px-4 py-2 text-sm font-medium text-white hover:bg-berry-deep disabled:opacity-50 touch-target"
             >
               Опубликовать отзыв
             </button>

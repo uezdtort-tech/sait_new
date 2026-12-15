@@ -1,9 +1,11 @@
 import { notFound } from 'next/navigation';
 import Link from 'next/link';
 import { query, queryOne } from '@/lib/db';
-import { money } from '@/lib/http';
+import { currentUser } from '@/lib/http';
 import { AddToCart } from '@/components/add-to-cart';
-import { ShieldCheck, Truck } from 'lucide-react';
+import { FavoriteButton } from '@/components/favorite-button';
+import { ProductTabs } from '@/components/product-tabs';
+import { Clock, Store, Truck, ShieldCheck } from 'lucide-react';
 
 export const dynamic = 'force-dynamic';
 
@@ -17,6 +19,7 @@ type Review = { text: string; rating: number; taste_rating: number | null; autho
 
 export default async function ProductPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
+  const user = await currentUser().catch(() => null);
   const product = await queryOne<Product>(
     `select p.id, p.slug, p.title, p.description, p.price_minor, p.weight_g, p.photos, p.allergens, p.composition_note,
             p.min_lead_hours, p.availability_note, p.conditer_id, pr.display_name as conditer_name, pr.city as conditer_city,
@@ -29,78 +32,138 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
   );
   if (!product) notFound();
 
-  const reviews = await query<Review>(
-    `select r.text, r.rating, r.taste_rating, pr.display_name as author, r.created_at
-     from public.reviews r join public.profiles pr on pr.id = r.author_id
-     where r.product_id = $1 and r.moderation_state = 'approved'
-     order by r.created_at desc limit 10`,
-    [product.id]
-  );
+  const [reviews, favoriteRow] = await Promise.all([
+    query<Review>(
+      `select r.text, r.rating, r.taste_rating, pr.display_name as author, r.created_at
+       from public.reviews r join public.profiles pr on pr.id = r.author_id
+       where r.product_id = $1 and r.moderation_state = 'approved'
+       order by r.created_at desc limit 10`,
+      [product.id]
+    ),
+    user
+      ? queryOne(`select 1 as ok from public.favorites where user_id = $1 and product_id = $2`, [user.id, product.id])
+      : Promise.resolve(null),
+  ]);
   const ratingRow = await queryOne<{ avg: string | null; count: string }>(
     `select avg(rating)::numeric(3,2) as avg, count(*) as count from public.reviews where product_id = $1 and moderation_state = 'approved'`,
     [product.id]
   );
 
+  const photos = product.photos.length > 0 ? product.photos : [{ url: '/products/bento-malenkiy.svg', alt: product.title }];
+  const weightLabel = product.weight_g
+    ? product.weight_g >= 1000
+      ? `${(product.weight_g / 1000).toFixed(1).replace('.', ',')} кг`
+      : `${product.weight_g} г`
+    : null;
+
   return (
-    <div className="mx-auto max-w-5xl px-4 py-6">
-      <nav aria-label="Навигация по каталогу" className="text-sm text-graphite-400">
-        <Link href="/catalog" className="hover:text-berry-600">Каталог</Link> / {product.category_title}
+    <div className="mx-auto max-w-7xl px-4 py-6">
+      <nav aria-label="Навигация по каталогу" className="text-sm text-warmgray">
+        <Link href="/catalog" className="hover:text-berry">Каталог</Link> <span aria-hidden>›</span> {product.category_title}
       </nav>
-      <div className="mt-4 grid gap-8 md:grid-cols-2">
+
+      <div className="mt-4 grid gap-8 lg:grid-cols-[1.1fr_1fr]">
+        {/* Галерея: главное фото + миниатюры */}
         <div>
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={product.photos[0]?.url ?? '/products/bento-malenkiy.svg'} alt={product.title} className="aspect-square w-full rounded-2xl object-cover" />
-          <p className="mt-2 text-xs text-graphite-400">Изображение — иллюстрация dev-каталога; фактическая фотография изделия прикладывается к заказу.</p>
+          <div className="overflow-hidden rounded-3xl border border-line bg-card">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={photos[0]?.url} alt={product.title} className="aspect-square w-full object-cover" />
+          </div>
+          {photos.length > 1 && (
+            <div className="mt-3 flex gap-3">
+              {photos.slice(0, 4).map((ph, i) => (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img key={i} src={ph.url} alt={ph.alt ?? product.title} className={`h-20 w-20 rounded-xl object-cover border ${i === 0 ? 'border-berry' : 'border-line'}`} />
+              ))}
+            </div>
+          )}
         </div>
+
+        {/* Правая колонка */}
         <div className="flex flex-col gap-4">
-          <h1 className="text-2xl font-bold text-graphite-800">{product.title}</h1>
-          <p className="text-2xl font-bold text-berry-600">{money(product.price_minor)}</p>
-          <p className="text-sm text-graphite-600">
-            Исполнитель: <Link href={`/conditer/${product.conditer_id}`} className="font-medium text-berry-600 hover:underline">{product.conditer_name}</Link>
+          <h1 className="font-display text-3xl font-semibold text-graphite">{product.title}</h1>
+          <p className="text-sm text-warmgray">
+            Кондитер: <Link href={`/conditer/${product.conditer_id}`} className="font-semibold text-berry hover:underline">{product.conditer_name}</Link>
             {product.conditer_city && <> · {product.conditer_city}</>}
+            {ratingRow && Number(ratingRow.count) > 0 && (
+              <> · <span className="text-berry" aria-hidden>★</span> <strong>{Number(ratingRow.avg).toFixed(1)}</strong> ({ratingRow.count} подтверждённых)</>
+            )}
           </p>
-          <p className="text-graphite-700">{product.description}</p>
-          {product.composition_note && (
-            <p className="text-sm text-graphite-600"><strong>Состав:</strong> {product.composition_note}</p>
-          )}
-          {product.allergens.length > 0 && (
-            <p className="rounded-lg bg-berry-50 p-3 text-sm text-graphite-700">
-              <strong>Аллергены:</strong> {product.allergens.join(', ')}
-            </p>
-          )}
-          <ul className="space-y-1 text-sm text-graphite-600">
-            <li className="flex items-center gap-2"><Truck className="h-4 w-4 text-berry-600" aria-hidden /> Срок изготовления: от {product.min_lead_hours} ч</li>
-            {product.weight_g ? <li>Вес: {product.weight_g} г</li> : null}
-            {product.availability_note && <li>Доступность: {product.availability_note}</li>}
+          <p className="font-display text-4xl font-bold text-graphite">
+            {new Intl.NumberFormat('ru-RU').format(Math.round(product.price_minor / 100))}
+            <span className="ml-1 text-xl text-warmgray">₽</span>
+          </p>
+
+          {/* Мета-чипы */}
+          <div className="flex flex-wrap gap-2">
+            {weightLabel && <span className="chip">{weightLabel}</span>}
+            <span className="chip">от {product.min_lead_hours} ч</span>
+            {product.allergens.length > 0 && <span className="chip">аллергены: {product.allergens.join(', ')}</span>}
+          </div>
+
+          <div className="flex items-center gap-3">
+            <div className="flex-1"><AddToCart product={{ productId: product.id, slug: product.slug, title: product.title, priceMinor: product.price_minor, conditerId: product.conditer_id, conditerName: product.conditer_name }} /></div>
+            <FavoriteButton productId={product.id} initial={Boolean(favoriteRow)} size="page" />
+          </div>
+
+          <ul className="grid gap-3 rounded-2xl border border-line bg-card p-4 text-sm sm:grid-cols-3">
+            <li className="flex items-start gap-2 text-graphite-soft">
+              <Clock className="mt-0.5 h-5 w-5 shrink-0 text-berry" aria-hidden />
+              <span>На заказ<br />от {product.min_lead_hours} ч</span>
+            </li>
+            <li className="flex items-start gap-2 text-graphite-soft">
+              <Truck className="mt-0.5 h-5 w-5 shrink-0 text-berry" aria-hidden />
+              <span>Доставка<br />по договорённости</span>
+            </li>
+            <li className="flex items-start gap-2 text-graphite-soft">
+              <Store className="mt-0.5 h-5 w-5 shrink-0 text-berry" aria-hidden />
+              <span>Самовывоз<br />бесплатно</span>
+            </li>
           </ul>
-          <AddToCart
-            product={{ productId: product.id, slug: product.slug, title: product.title, priceMinor: product.price_minor, conditerId: product.conditer_id, conditerName: product.conditer_name }}
-          />
-          <p className="flex items-start gap-2 rounded-xl border border-cream-300 bg-cream-100 p-3 text-sm text-graphite-600">
-            <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-berry-600" aria-hidden />
-            Оплата проходит напрямую кондитеру (СБП/карта). После вашего заявления о переводе кондитер проверяет поступление и подтверждает — только тогда заказ идёт в производство.
+
+          <p className="flex items-start gap-2 rounded-xl bg-berry-tint p-3 text-sm text-graphite-soft">
+            <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-berry" aria-hidden />
+            Оплата напрямую кондитеру (СБП/карта). Кондитер подтверждает получение денег — только после этого заказ идёт в производство.
           </p>
         </div>
       </div>
 
-      <section className="mt-10" aria-labelledby="rev-title">
-        <h2 id="rev-title" className="text-xl font-semibold text-graphite-800">
-          Отзывы {ratingRow?.count ? `(средний ${Number(ratingRow.avg).toFixed(1)} ★ из ${ratingRow.count})` : ''}
-        </h2>
-        {reviews.length === 0 ? (
-          <p className="mt-3 text-sm text-graphite-400">Пока нет отзывов по подтверждённым заказам.</p>
-        ) : (
-          <div className="mt-4 space-y-3">
-            {reviews.map((r, i) => (
-              <blockquote key={i} className="rounded-xl border border-cream-300 bg-cream-100 p-4">
-                <p className="text-sm text-graphite-700">«{r.text}»</p>
-                <footer className="mt-2 text-xs text-graphite-400">
-                  {r.author} · {'★'.repeat(r.rating)} · вкус {r.taste_rating ?? '—'}/5
-                </footer>
-              </blockquote>
-            ))}
-          </div>
-        )}
+      {/* Табы: Описание / Состав / Отзывы */}
+      <section className="mt-10 card p-6" aria-label="Описание товара">
+        <ProductTabs
+          tabs={[
+            { id: 'desc', label: 'Описание', content: <p>{product.description}{product.availability_note ? ` ${product.availability_note}` : ''}</p> },
+            {
+              id: 'comp',
+              label: 'Состав',
+              content: (
+                <div className="space-y-2">
+                  <p>{product.composition_note ?? 'Полный состав указывает кондитер при согласовании заказа.'}</p>
+                  {product.allergens.length > 0 && <p><strong className="text-graphite">Аллергены:</strong> {product.allergens.join(', ')}</p>}
+                </div>
+              ),
+            },
+            {
+              id: 'reviews',
+              label: `Отзывы${ratingRow && Number(ratingRow.count) > 0 ? ` (${ratingRow.count})` : ''}`,
+              content: reviews.length === 0 ? (
+                <p>Пока нет отзывов по подтверждённым заказам.</p>
+              ) : (
+                <ul className="space-y-3">
+                  {reviews.map((r, i) => (
+                    <li key={i} className="rounded-xl bg-milk-deep p-4">
+                      <p className="text-graphite">«{r.text}»</p>
+                      <p className="mt-2 text-xs text-warmgray">
+                        {r.author} · <span className="text-berry" aria-hidden>★</span> {r.rating}/5
+                        {r.taste_rating ? ` · вкус ${r.taste_rating}/5` : ''} · {new Date(r.created_at).toLocaleDateString('ru-RU')}
+                      </p>
+                    </li>
+                  ))}
+                </ul>
+              ),
+            },
+          ]}
+        />
       </section>
     </div>
   );

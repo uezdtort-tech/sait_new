@@ -16,7 +16,7 @@ const STATUS_LABELS: Record<string, string> = {
 };
 
 const STATUS_STYLES: Record<string, string> = {
-  new: 'bg-cream-200 text-graphite-600', awaiting_payment: 'bg-amber-100 text-amber-800', payment_reported: 'bg-amber-100 text-amber-800',
+  new: 'bg-milk-deep text-graphite-soft', awaiting_payment: 'bg-amber-100 text-amber-800', payment_reported: 'bg-amber-100 text-amber-800',
   payment_confirmed: 'bg-sky-100 text-sky-800', in_progress: 'bg-sky-100 text-sky-800', ready: 'bg-emerald-100 text-emerald-800',
   delivering: 'bg-sky-100 text-sky-800', completed: 'bg-emerald-100 text-emerald-800', cancelled: 'bg-stone-200 text-stone-600',
   disputed: 'bg-red-100 text-red-800', rejected: 'bg-stone-200 text-stone-600',
@@ -71,14 +71,14 @@ export function CabinetDashboard({ user, orders, loyaltyPoints, myProductsCount,
     <div className="mx-auto max-w-6xl px-4 py-6">
       <header className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-graphite-800">Личный кабинет</h1>
-          <p className="text-sm text-graphite-600">{user.name} · роли: {user.roles.join(', ')} · активный контекст: {user.activeRole}</p>
+          <h1 className="text-2xl font-bold text-graphite">Личный кабинет</h1>
+          <p className="text-sm text-graphite-soft">{user.name} · роли: {user.roles.join(', ')} · активный контекст: {user.activeRole}</p>
         </div>
         <div className="flex flex-wrap gap-2 text-sm">
           {isConditer && (
-            <Link href="/cabinet/catalog" className="rounded-lg bg-berry-600 px-4 py-2 font-medium text-white hover:bg-berry-700 touch-target">Мой каталог ({myProductsCount})</Link>
+            <Link href="/cabinet/catalog" className="rounded-lg bg-berry px-4 py-2 font-medium text-white hover:bg-berry-deep touch-target">Мой каталог ({myProductsCount})</Link>
           )}
-          <Link href="/loyalty" className="rounded-lg border border-berry-600 px-4 py-2 font-medium text-berry-700 hover:bg-berry-50 touch-target">Бонусы: {loyaltyPoints}</Link>
+          <Link href="/loyalty" className="rounded-lg border border-berry px-4 py-2 font-medium text-berry-deep hover:bg-berry-tint touch-target">Бонусы: {loyaltyPoints}</Link>
           {unreadNotifications > 0 && (
             <Link href="/cabinet/notifications" className="rounded-lg border border-amber-400 bg-amber-50 px-4 py-2 font-medium text-amber-800 touch-target">
               Уведомления: {unreadNotifications}
@@ -88,27 +88,27 @@ export function CabinetDashboard({ user, orders, loyaltyPoints, myProductsCount,
       </header>
 
       <section className="mt-8" aria-labelledby="orders-title">
-        <h2 id="orders-title" className="text-xl font-semibold text-graphite-800">Заказы</h2>
+        <h2 id="orders-title" className="text-xl font-semibold text-graphite">Заказы</h2>
         {orders.length === 0 ? (
-          <div className="mt-4 rounded-xl border border-cream-300 bg-cream-100 p-6 text-sm text-graphite-600">
-            Заказов пока нет. <Link href="/catalog" className="text-berry-600 hover:underline">Найдите изделие в каталоге</Link> или создайте индивидуальный проект.
+          <div className="mt-4 rounded-xl border border-line bg-card p-6 text-sm text-graphite-soft">
+            Заказов пока нет. <Link href="/catalog" className="text-berry hover:underline">Найдите изделие в каталоге</Link> или создайте индивидуальный проект.
           </div>
         ) : (
           <div className="mt-4 space-y-4">
             {orders.map((o) => (
-              <article key={o.id} className="rounded-xl border border-cream-300 bg-cream-100 p-4">
+              <article key={o.id} className="rounded-xl border border-line bg-card p-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
-                    <p className="font-semibold text-graphite-800">
-                      Заказ <span className="font-mono text-xs text-graphite-400">{o.id.slice(0, 8)}</span> · {o.counterparty}
+                    <p className="font-semibold text-graphite">
+                      Заказ <span className="font-mono text-xs text-warmgray">{o.id.slice(0, 8)}</span> · {o.counterparty}
                     </p>
-                    <p className="text-sm text-graphite-600">
+                    <p className="text-sm text-graphite-soft">
                       {new Date(o.created_at).toLocaleString('ru-RU')} · {o.my_role === 'client' ? 'вы покупатель' : 'вы исполнитель'}
                     </p>
                   </div>
                   <div className="flex items-center gap-3">
-                    <span className={`rounded-full px-3 py-1 text-xs font-medium ${STATUS_STYLES[o.status] ?? 'bg-cream-200'}`}>{STATUS_LABELS[o.status] ?? o.status}</span>
-                    <span className="font-bold text-graphite-800">{new Intl.NumberFormat('ru-RU', { style: 'currency', currency: 'RUB', maximumFractionDigits: 0 }).format(o.total_minor / 100)}</span>
+                    <span className={`rounded-full px-3 py-1 text-xs font-medium ${STATUS_STYLES[o.status] ?? 'bg-milk-deep'}`}>{STATUS_LABELS[o.status] ?? o.status}</span>
+                    <span className="font-bold text-graphite">{new Intl.NumberFormat('ru-RU', { style: 'currency', currency: 'RUB', maximumFractionDigits: 0 }).format(o.total_minor / 100)}</span>
                   </div>
                 </div>
                 <div className="mt-3">

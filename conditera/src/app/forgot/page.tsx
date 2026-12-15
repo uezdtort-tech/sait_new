@@ -27,17 +27,17 @@ export default function ForgotPage() {
 
   return (
     <div className="mx-auto max-w-md px-4 py-12">
-      <h1 className="text-2xl font-bold text-graphite-800">Восстановление пароля</h1>
-      <p className="mt-1 text-sm text-graphite-600">Одноразовая ссылка/токен отправляется через настроенный SMTP. Токен действует 1 час, после смены пароля все сессии завершаются.</p>
-      <form onSubmit={submit} className="mt-6 space-y-4 rounded-2xl border border-cream-300 bg-cream-100 p-6">
+      <h1 className="text-2xl font-bold text-graphite">Восстановление пароля</h1>
+      <p className="mt-1 text-sm text-graphite-soft">Одноразовая ссылка/токен отправляется через настроенный SMTP. Токен действует 1 час, после смены пароля все сессии завершаются.</p>
+      <form onSubmit={submit} className="mt-6 space-y-4 rounded-2xl border border-line bg-card p-6">
         <div>
           <label htmlFor="email" className="text-sm font-medium text-graphite-700">Электронная почта</label>
-          <input id="email" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} className="mt-1 w-full rounded-lg border border-cream-300 bg-white p-3 text-sm" />
+          <input id="email" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} className="mt-1 w-full rounded-lg border border-line bg-white p-3 text-sm" />
         </div>
-        <button type="submit" disabled={busy} className="w-full rounded-xl bg-berry-600 px-6 py-3 font-medium text-white hover:bg-berry-700 disabled:opacity-50 touch-target">
+        <button type="submit" disabled={busy} className="w-full rounded-xl bg-berry px-6 py-3 font-medium text-white hover:bg-berry-deep disabled:opacity-50 touch-target">
           {busy ? 'Отправляем…' : 'Запросить восстановление'}
         </button>
-        <p className="text-center text-sm"><Link href="/login" className="text-berry-600 hover:underline">Вернуться к входу</Link></p>
+        <p className="text-center text-sm"><Link href="/login" className="text-berry hover:underline">Вернуться к входу</Link></p>
       </form>
       {devToken && (
         <div className="mt-4 rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm">

@@ -53,39 +53,39 @@ export function ConditerCatalog({ products, categories }: { products: Product[];
   return (
     <div className="mx-auto max-w-5xl px-4 py-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-bold text-graphite-800">Мой каталог</h1>
-        <button onClick={() => setShowForm((v) => !v)} className="rounded-lg bg-berry-600 px-4 py-2 font-medium text-white hover:bg-berry-700 touch-target">
+        <h1 className="text-2xl font-bold text-graphite">Мой каталог</h1>
+        <button onClick={() => setShowForm((v) => !v)} className="rounded-lg bg-berry px-4 py-2 font-medium text-white hover:bg-berry-deep touch-target">
           {showForm ? 'Отмена' : '+ Новая карточка'}
         </button>
       </div>
 
       {showForm && (
-        <form onSubmit={createProduct} className="mt-4 grid gap-3 rounded-2xl border border-cream-300 bg-cream-100 p-5 sm:grid-cols-2">
+        <form onSubmit={createProduct} className="mt-4 grid gap-3 rounded-2xl border border-line bg-card p-5 sm:grid-cols-2">
           <div className="sm:col-span-2">
             <label className="text-sm text-graphite-700">Название</label>
-            <input required value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} className="mt-1 w-full rounded-lg border border-cream-300 bg-white p-2 text-sm" />
+            <input required value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} className="mt-1 w-full rounded-lg border border-line bg-white p-2 text-sm" />
           </div>
           <div>
             <label className="text-sm text-graphite-700">Категория</label>
-            <select required value={form.category_id} onChange={(e) => setForm({ ...form, category_id: e.target.value })} className="mt-1 w-full rounded-lg border border-cream-300 bg-white p-2 text-sm">
+            <select required value={form.category_id} onChange={(e) => setForm({ ...form, category_id: e.target.value })} className="mt-1 w-full rounded-lg border border-line bg-white p-2 text-sm">
               {categories.map((c) => <option key={c.id} value={c.id}>{c.title}</option>)}
             </select>
           </div>
           <div>
             <label className="text-sm text-graphite-700">Цена, ₽</label>
-            <input required type="number" min="0" step="50" value={form.priceRub} onChange={(e) => setForm({ ...form, priceRub: e.target.value })} className="mt-1 w-full rounded-lg border border-cream-300 bg-white p-2 text-sm" />
+            <input required type="number" min="0" step="50" value={form.priceRub} onChange={(e) => setForm({ ...form, priceRub: e.target.value })} className="mt-1 w-full rounded-lg border border-line bg-white p-2 text-sm" />
           </div>
           <div>
             <label className="text-sm text-graphite-700">Вес, г (необязательно)</label>
-            <input type="number" min="0" value={form.weight_g} onChange={(e) => setForm({ ...form, weight_g: e.target.value })} className="mt-1 w-full rounded-lg border border-cream-300 bg-white p-2 text-sm" />
+            <input type="number" min="0" value={form.weight_g} onChange={(e) => setForm({ ...form, weight_g: e.target.value })} className="mt-1 w-full rounded-lg border border-line bg-white p-2 text-sm" />
           </div>
           <div>
             <label className="text-sm text-graphite-700">Срок изготовления, ч</label>
-            <input required type="number" min="1" value={form.min_lead_hours} onChange={(e) => setForm({ ...form, min_lead_hours: e.target.value })} className="mt-1 w-full rounded-lg border border-cream-300 bg-white p-2 text-sm" />
+            <input required type="number" min="1" value={form.min_lead_hours} onChange={(e) => setForm({ ...form, min_lead_hours: e.target.value })} className="mt-1 w-full rounded-lg border border-line bg-white p-2 text-sm" />
           </div>
           <div className="sm:col-span-2">
             <label className="text-sm text-graphite-700">Описание, состав и аллергены</label>
-            <textarea value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} rows={3} className="mt-1 w-full rounded-lg border border-cream-300 bg-white p-2 text-sm" />
+            <textarea value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} rows={3} className="mt-1 w-full rounded-lg border border-line bg-white p-2 text-sm" />
           </div>
           <button type="submit" disabled={busy} className="rounded-lg bg-emerald-600 px-4 py-2 font-medium text-white hover:bg-emerald-700 disabled:opacity-50 sm:col-span-2 touch-target">
             {busy ? 'Сохраняем…' : 'Создать карточку (на модерацию)'}
@@ -95,13 +95,13 @@ export function ConditerCatalog({ products, categories }: { products: Product[];
 
       <div className="mt-6 space-y-3">
         {products.length === 0 ? (
-          <p className="rounded-xl border border-cream-300 bg-cream-100 p-6 text-sm text-graphite-600">Карточек пока нет. Создайте первую — она отправится на модерацию.</p>
+          <p className="rounded-xl border border-line bg-card p-6 text-sm text-graphite-soft">Карточек пока нет. Создайте первую — она отправится на модерацию.</p>
         ) : (
           products.map((p) => (
-            <article key={p.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-cream-300 bg-cream-100 p-4">
+            <article key={p.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-card p-4">
               <div>
-                <p className="font-semibold text-graphite-800">{p.title}</p>
-                <p className="text-sm text-graphite-600">
+                <p className="font-semibold text-graphite">{p.title}</p>
+                <p className="text-sm text-graphite-soft">
                   {new Intl.NumberFormat('ru-RU', { style: 'currency', currency: 'RUB', maximumFractionDigits: 0 }).format(p.price_minor / 100)} · от {p.min_lead_hours} ч · {MOD_LABEL[p.moderation_state] ?? p.moderation_state} · {p.is_active ? 'в продаже' : 'на паузе'}
                 </p>
               </div>

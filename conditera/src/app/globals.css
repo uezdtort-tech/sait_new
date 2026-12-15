@@ -1,42 +1,39 @@
 @import "tailwindcss";
 
 /*
-  Визуальный язык Conditera (ТЗ 10.1):
-  молочно-кремовый фон, графитовая типографика, ягодный акцент,
-  тёплый шоколад, сливочный, бисквитный, мягкий ягодный.
+  Дизайн-система Conditera по референсу (декабрь 2026):
+  Молочный #FAF7F2 · Графит #292725 · Ягодный #A52E50 · Пудровый #EAD9D9 · Тёплый серый #9C9580
+  Заголовки — антиква Playfair Display, текст — Manrope.
 */
 @theme {
-  --color-cream-50: #FDFBF7;
-  --color-cream-100: #FAF6EF;
-  --color-cream-200: #F3EADB;
-  --color-cream-300: #EADFC9;
-  --color-biscuit-200: #E9D7B8;
-  --color-biscuit-300: #DCC49D;
-  --color-choco-500: #8A6647;
-  --color-choco-600: #6E4B37;
-  --color-choco-700: #593A29;
-  --color-graphite-400: #6B655E;
-  --color-graphite-600: #45403A;
-  --color-graphite-800: #2B2724;
-  --color-graphite-900: #1D1A17;
-  --color-berry-50: #FDF2F4;
-  --color-berry-100: #FAE1E6;
-  --color-berry-300: #E59AA9;
-  --color-berry-500: #C05268;
-  --color-berry-600: #A63D54;
-  --color-berry-700: #8C3044;
-  --font-sans: -apple-system, "Segoe UI", Roboto, "Inter", "Helvetica Neue", Arial, sans-serif;
-  --radius-card: 14px;
+  --color-milk: #FAF7F2;
+  --color-milk-deep: #F4EFE8;
+  --color-card: #FFFFFF;
+  --color-graphite: #292725;
+  --color-graphite-soft: #5A554F;
+  --color-berry: #A52E50;
+  --color-berry-deep: #8C2543;
+  --color-berry-tint: #F7E9EE;
+  --color-powder: #EAD9D9;
+  --color-powder-soft: #F6ECEC;
+  --color-warmgray: #9C9580;
+  --color-line: #EFE7DF;
+
+  --font-sans: var(--font-manrope), -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+  --font-serif: var(--font-playfair), "Playfair Display", Georgia, serif;
+
+  --radius-card: 16px;
+  --radius-pill: 999px;
 }
 
 :root {
-  --bg: #FAF6EF;
-  --fg: #2B2724;
+  --bg: #FAF7F2;
+  --fg: #292725;
 }
 
 html.dark {
-  --bg: #201D1A;
-  --fg: #F3EADB;
+  --bg: #201D1B;
+  --fg: #F4EFE8;
 }
 
 body {
@@ -45,17 +42,108 @@ body {
   font-family: var(--font-sans);
 }
 
-/* Длинные списки (стандарт UI §9) */
+/* Типографика референса: заголовки — антиква */
+.font-display {
+  font-family: var(--font-serif);
+  letter-spacing: -0.01em;
+}
+
+/* ---------- Компоненты референса ---------- */
+
+/* Основная кнопка: ягодная, скруглённая */
+.btn-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  background: var(--color-berry);
+  color: #fff;
+  border-radius: 12px;
+  padding: 10px 20px;
+  font-weight: 600;
+  font-size: 14px;
+  min-height: 44px;
+  transition: background 0.15s ease;
+}
+.btn-primary:hover { background: var(--color-berry-deep); }
+.btn-primary:disabled { opacity: 0.5; }
+
+/* Вторичная кнопка: контур ягодная */
+.btn-secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  background: transparent;
+  color: var(--color-berry);
+  border: 1.5px solid var(--color-berry);
+  border-radius: 12px;
+  padding: 9px 18px;
+  font-weight: 600;
+  font-size: 14px;
+  min-height: 44px;
+  transition: background 0.15s ease;
+}
+.btn-secondary:hover { background: var(--color-berry-tint); }
+
+/* Текстовая ссылка-действие */
+.link-action {
+  color: var(--color-berry);
+  font-weight: 600;
+  font-size: 14px;
+}
+.link-action:hover { text-decoration: underline; }
+
+/* Чип/фильтр */
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: var(--color-milk-deep);
+  color: var(--color-graphite);
+  border-radius: var(--radius-pill);
+  padding: 6px 14px;
+  font-size: 13px;
+  font-weight: 500;
+}
+.chip-active {
+  background: var(--color-berry);
+  color: #fff;
+}
+
+/* Поля ввода */
+.input-base {
+  width: 100%;
+  background: var(--color-card);
+  border: 1px solid var(--color-line);
+  border-radius: 12px;
+  padding: 10px 14px;
+  font-size: 14px;
+  color: var(--color-graphite);
+  outline: none;
+  transition: border-color 0.15s ease;
+}
+.input-base:focus { border-color: var(--color-berry); }
+.input-base::placeholder { color: var(--color-warmgray); }
+
+/* Карточка */
+.card {
+  background: var(--color-card);
+  border-radius: var(--radius-card);
+  border: 1px solid var(--color-line);
+}
+
+/* Длинные списки */
 .scroll-list {
   max-height: 24rem;
   overflow-y: auto;
   scrollbar-width: thin;
-  scrollbar-color: var(--color-berry-300) transparent;
+  scrollbar-color: var(--color-powder) transparent;
 }
 .scroll-list::-webkit-scrollbar { width: 8px; }
-.scroll-list::-webkit-scrollbar-thumb { background: var(--color-berry-300); border-radius: 8px; }
+.scroll-list::-webkit-scrollbar-thumb { background: var(--color-powder); border-radius: 8px; }
 
-/* Тач-цели ≥44px для интерактивных элементов */
+/* Тач-цели ≥44px */
 .touch-target { min-height: 44px; min-width: 44px; }
 
 @media (prefers-reduced-motion: reduce) {

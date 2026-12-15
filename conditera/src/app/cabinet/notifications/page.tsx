@@ -37,7 +37,7 @@ export default function NotificationsPage() {
     }
   }
 
-  if (isLoading) return <p className="mx-auto max-w-3xl px-4 py-6 text-sm text-graphite-400">Загрузка…</p>;
+  if (isLoading) return <p className="mx-auto max-w-3xl px-4 py-6 text-sm text-warmgray">Загрузка…</p>;
   if (error || !data?.ok) return <p className="mx-auto max-w-3xl px-4 py-6 text-sm text-red-600">Ошибка загрузки уведомлений</p>;
 
   const payload = data.data;
@@ -47,8 +47,8 @@ export default function NotificationsPage() {
   return (
     <div className="mx-auto max-w-3xl px-4 py-6">
       <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-bold text-graphite-800">Уведомления</h1>
-        <button onClick={readAll} className="rounded-lg border border-berry-600 px-4 py-2 text-sm text-berry-700 hover:bg-berry-50 touch-target">
+        <h1 className="text-2xl font-bold text-graphite">Уведомления</h1>
+        <button onClick={readAll} className="rounded-lg border border-berry px-4 py-2 text-sm text-berry-deep hover:bg-berry-tint touch-target">
           Прочитать все
         </button>
       </div>
@@ -56,13 +56,13 @@ export default function NotificationsPage() {
       <section className="mt-6" aria-label="Центр уведомлений">
         <div className="scroll-list space-y-2 pr-2">
           {payload.notifications.length === 0 ? (
-            <p className="rounded-xl border border-cream-300 bg-cream-100 p-6 text-sm text-graphite-600">Уведомлений нет. Здесь появятся события по вашим заказам.</p>
+            <p className="rounded-xl border border-line bg-card p-6 text-sm text-graphite-soft">Уведомлений нет. Здесь появятся события по вашим заказам.</p>
           ) : (
             payload.notifications.map((n) => (
-              <article key={n.id} className={`rounded-xl border p-4 ${n.read_at ? 'border-cream-300 bg-cream-100' : 'border-berry-300 bg-berry-50'}`}>
-                <p className="font-semibold text-graphite-800">{n.title}</p>
-                <p className="mt-1 text-sm text-graphite-600">{n.body}</p>
-                <p className="mt-1 text-xs text-graphite-400">{new Date(n.created_at).toLocaleString('ru-RU')}</p>
+              <article key={n.id} className={`rounded-xl border p-4 ${n.read_at ? 'border-line bg-card' : 'border-powder bg-berry-tint'}`}>
+                <p className="font-semibold text-graphite">{n.title}</p>
+                <p className="mt-1 text-sm text-graphite-soft">{n.body}</p>
+                <p className="mt-1 text-xs text-warmgray">{new Date(n.created_at).toLocaleString('ru-RU')}</p>
               </article>
             ))
           )}
@@ -70,8 +70,8 @@ export default function NotificationsPage() {
       </section>
 
       <section className="mt-8" aria-label="Предпочтения">
-        <h2 className="text-lg font-semibold text-graphite-800">Предпочтения по каналам</h2>
-        <p className="mt-1 text-sm text-graphite-400">Критические security-уведомления не отключаются.</p>
+        <h2 className="text-lg font-semibold text-graphite">Предпочтения по каналам</h2>
+        <p className="mt-1 text-sm text-warmgray">Критические security-уведомления не отключаются.</p>
         <div className="mt-3 overflow-x-auto">
           <table className="w-full min-w-96 border-collapse text-sm">
             <thead>
@@ -82,7 +82,7 @@ export default function NotificationsPage() {
             </thead>
             <tbody>
               {cats.map((cat) => (
-                <tr key={cat} className="border-t border-cream-300">
+                <tr key={cat} className="border-t border-line">
                   <td className="p-2 font-medium text-graphite-700">{CAT_LABEL[cat]}</td>
                   {channels.map((ch) => {
                     const pref = payload.preferences.find((p) => p.category === cat && p.channel === ch);

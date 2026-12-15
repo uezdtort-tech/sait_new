@@ -4,14 +4,29 @@ import { SiteFooter } from '@/components/site-footer';
 import { currentUser } from '@/lib/http';
 import type { Metadata } from 'next';
 import { Providers } from '@/components/providers';
+import { Playfair_Display, Manrope } from 'next/font/google';
 import './globals.css';
+
+// Шрифты референса: антиква для заголовков и логотипа, гротеск для текста (self-hosted на сборке)
+const playfair = Playfair_Display({
+  subsets: ['cyrillic', 'latin'],
+  weight: ['500', '600', '700'],
+  variable: '--font-playfair',
+  display: 'swap',
+});
+const manrope = Manrope({
+  subsets: ['cyrillic', 'latin'],
+  weight: ['400', '500', '600', '700'],
+  variable: '--font-manrope',
+  display: 'swap',
+});
 
 export const metadata: Metadata = {
   title: {
-    default: 'Conditera — всё сладкое для вашего праздника',
+    default: 'Conditera — торты, которые создают настроение',
     template: '%s | Conditera',
   },
-  description: 'Маркетплейс авторских десертов и тортов: кондитеры, сладкие столы, услуги праздника, рецепты. Прямой расчёт с исполнителем.',
+  description: 'Авторские десерты от лучших кондитеров: торты, капкейки, десерты и услуги праздника. Прямой расчёт с исполнителем.',
 };
 
 export const dynamic = 'force-dynamic';
@@ -30,8 +45,8 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const footer = menuItems.filter((m) => m.location === 'footer');
 
   return (
-    <html lang="ru" suppressHydrationWarning>
-      <body className="min-h-screen flex flex-col bg-cream-50 text-graphite-800 antialiased">
+    <html lang="ru" suppressHydrationWarning className={`${playfair.variable} ${manrope.variable}`}>
+      <body className="min-h-screen flex flex-col bg-milk text-graphite antialiased">
         <Providers>
           <SiteHeader items={header} user={user ? { name: user.display_name, roles: user.roles, activeRole: user.active_role_context } : null} />
           <main className="flex-1 w-full">{children}</main>

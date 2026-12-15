@@ -3,11 +3,11 @@ export const metadata = { title: 'Правила платформы' };
 export default function TermsPage() {
   return (
     <div className="mx-auto max-w-3xl px-4 py-8">
-      <h1 className="text-3xl font-bold text-graphite-800">Правила платформы</h1>
-      <p className="mt-4 text-sm text-graphite-400">Редакция 1.0 · 13 декабря 2026 · рабочая среда разработки</p>
+      <h1 className="text-3xl font-bold text-graphite">Правила платформы</h1>
+      <p className="mt-4 text-sm text-warmgray">Редакция 1.0 · 13 декабря 2026 · рабочая среда разработки</p>
 
       <section className="mt-6">
-        <h2 className="text-xl font-semibold text-graphite-800">1. Учётные записи</h2>
+        <h2 className="text-xl font-semibold text-graphite">1. Учётные записи</h2>
         <p className="mt-2 text-graphite-700">
           Один человек — одна персональная учётная запись. Общие логины запрещены; в организации сотрудники работают под собственными
           записями и персональными полномочиями. Роли (кондитер, студия, поддержка и другие) назначаются администратором платформы
@@ -15,7 +15,7 @@ export default function TermsPage() {
         </p>
       </section>
       <section className="mt-6">
-        <h2 className="text-xl font-semibold text-graphite-800">2. Заказы и прямой расчёт</h2>
+        <h2 className="text-xl font-semibold text-graphite">2. Заказы и прямой расчёт</h2>
         <p className="mt-2 text-graphite-700">
           Согласованная цена неизменна в пределах принятого предложения. Оплата проходит напрямую исполнителю; заявление покупателя
           о переводе — не факт оплаты. Кондитер подтверждает получение после проверки поступления. Спор открывается по конкретному
@@ -23,7 +23,7 @@ export default function TermsPage() {
         </p>
       </section>
       <section className="mt-6">
-        <h2 className="text-xl font-semibold text-graphite-800">3. Контент и модерация</h2>
+        <h2 className="text-xl font-semibold text-graphite">3. Контент и модерация</h2>
         <p className="mt-2 text-graphite-700">
           Карточки и отзывы проходят модерацию. Статусы «проверен», «сертифицирован» показываются только при наличии проверяемого
           подтверждения. Рекламные размещения маркируются. Запрещены подделка отзывов, накрутка рейтинга и перенос сделки за пределы
@@ -31,7 +31,7 @@ export default function TermsPage() {
         </p>
       </section>
       <section className="mt-6">
-        <h2 className="text-xl font-semibold text-graphite-800">4. AI-ассистент</h2>
+        <h2 className="text-xl font-semibold text-graphite">4. AI-ассистент</h2>
         <p className="mt-2 text-graphite-700">
           Ассистент помогает искать, сравнивать и объяснять правила, но не подтверждает оплату, не меняет цены и статусы заказов,
           не выносит юридически значимых решений. Критические действия требуют явного подтверждения пользователя.

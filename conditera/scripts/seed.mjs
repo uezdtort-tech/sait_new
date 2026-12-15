@@ -217,27 +217,25 @@ for (const [name, allergens, factor] of FILLINGS) {
     [name, allergens, factor]);
 }
 
-// ================= 7. Меню (26 пунктов) =================
+// ================= 7. Меню (header/footer по референсу дизайна) =================
 const MENU = [
-  ['menu-catalog', 'Каталог', '/catalog', 'header', 1], ['menu-cakes', 'Торты', '/catalog?cat=cakes', 'header', 2],
-  ['menu-bento', 'Бенто', '/catalog?cat=bento', 'header', 3], ['menu-desserts', 'Десерты', '/catalog?cat=desserts', 'header', 4],
-  ['menu-services', 'Услуги праздника', '/catalog?cat=celebration-services', 'header', 5],
-  ['menu-recipes', 'Рецепты', '/recipes', 'header', 6], ['menu-loyalty', 'Бонусы', '/loyalty', 'header', 7],
-  ['menu-support', 'Поддержка', '/support', 'header', 8],
-  ['menu-cabinet', 'Личный кабинет', '/cabinet', 'header', 9],
-  ['foot-about', 'О платформе', '/about', 'footer', 1], ['foot-terms', 'Правила платформы', '/terms', 'footer', 2],
-  ['foot-privacy', 'Конфиденциальность', '/privacy', 'footer', 3], ['foot-payments', 'Оплата и защита покупателя', '/about#payments', 'footer', 4],
-  ['foot-suppliers', 'Поставщикам', '/about#suppliers', 'footer', 5], ['foot-partners', 'Партнёрам лояльности', '/about#partners', 'footer', 6],
-  ['foot-contact', 'Контакты', '/about#contact', 'footer', 7], ['foot-help', 'Помощь', '/support', 'footer', 8],
-  ['cab-orders', 'Мои заказы', '/cabinet', 'cabinet', 1], ['cab-notifications', 'Уведомления', '/cabinet/notifications', 'cabinet', 2],
-  ['cab-messages', 'Сообщения', '/support', 'cabinet', 3], ['cab-loyalty', 'Бонусные баллы', '/loyalty', 'cabinet', 4],
-  ['cab-catalog', 'Мой каталог', '/cabinet/catalog', 'cabinet', 5], ['cab-profile', 'Профиль и роли', '/cabinet/profile', 'cabinet', 6],
-  ['cab-support-kb', 'База знаний и поддержка', '/support', 'cabinet', 7], ['cab-ai', 'AI-помощник', '/assistant', 'cabinet', 8],
+  ['menu-catalog', 'Каталог', '/catalog', 'header', 1], ['menu-conditers', 'Кондитеры', '/conditers', 'header', 2],
+  ['menu-recipes', 'Рецепты', '/recipes', 'header', 3], ['menu-loyalty', 'Бонусы', '/loyalty', 'header', 4],
+  ['menu-delivery', 'Доставка', '/delivery', 'header', 5], ['menu-payment', 'Оплата', '/payment', 'header', 6],
+  ['menu-support', 'Поддержка', '/support', 'header', 7],
+  ['foot-delivery', 'Доставка', '/delivery', 'footer', 1], ['foot-payment', 'Оплата', '/payment', 'footer', 2],
+  ['foot-return', 'Возврат', '/terms', 'footer', 3], ['foot-faq', 'FAQ', '/support', 'footer', 4],
+  ['foot-about', 'О нас', '/about', 'footer', 5], ['foot-contact', 'Контакты', '/about#contact', 'footer', 6],
+  ['foot-terms', 'Правила платформы', '/terms', 'footer', 7], ['foot-privacy', 'Конфиденциальность', '/privacy', 'footer', 8],
 ];
 for (const [slug, title, path, location, order] of MENU) {
   await up(`insert into public.menu_items(slug, title, path, location, sort_order, is_visible)
-    values ($1,$2,$3,$4,$5,true) on conflict (slug) do update set title = excluded.title, path = excluded.path, sort_order = excluded.sort_order`,
+    values ($1,$2,$3,$4,$5,true) on conflict (slug) do update set title = excluded.title, path = excluded.path, location = excluded.location, sort_order = excluded.sort_order, is_visible = true`,
     [slug, title, path, location, order]);
+}
+// Пункты прежнего меню, не вошедшие в референс, скрываются (не удаляются — навигация хранится в БД)
+for (const old of ['menu-cakes', 'menu-bento', 'menu-desserts', 'menu-services', 'menu-cabinet', 'foot-payments', 'foot-suppliers', 'foot-partners', 'foot-help', 'cab-support-kb']) {
+  await up(`update public.menu_items set is_visible = false where slug = $1`, [old]);
 }
 
 // ================= 8. Витринные товары (12) =================
@@ -257,18 +255,39 @@ const PRODUCTS = [
 ];
 
 const productIds = {}; // slug → uuid
+const PHOTO_BY_SLUG = {
+  'tor-medovik-uezdnyy': '/images/p-tor-medovik.jpg',
+  'det-tort-fairytale': '/images/p-det-tort.jpg',
+  'svad-dvuh-yarus': '/images/p-svad-dvuh-yarus.jpg',
+  'bento-malenkiy': '/images/p-bento.jpg',
+  'makaroni-12': '/images/p-makaroni.jpg',
+  'kapkeyki-yagoda-9': '/images/p-kapkeyki.jpg',
+  'zeffir-15': '/images/p-zeffir.jpg',
+  'sweet-stol-20': '/images/p-sweet-stol.jpg',
+  'pryaniki-10': '/images/p-pryaniki.jpg',
+  'konfety-16': '/images/p-konfety.jpg',
+  'vyezd-konditer-3h': '/images/p-vyezd-konditer.jpg',
+  'mk-kapkeyki': '/images/p-mk.jpg',
+};
+// Разброс дат создания для витринных меток «Новинка» (seed владеет демо-товарами)
+const CREATED_OFFSETS_HOURS = { 'bento-malenkiy': 36, 'kapkeyki-yagoda-9': 60, 'konfety-16': 80 };
 let prodCount = 0;
 for (const [i, [email, cat, title, slug, price, weight, desc, allergens]] of PRODUCTS.entries()) {
   const pid = 'b0000000-0000-4000-8000-' + String(i + 1).padStart(12, '0');
   productIds[slug] = pid;
   const userId = DEMO_USERS.find(u => u[1] === email)?.[0];
   const catId = (await up(`select id from public.categories where slug=$1`, [cat])).rows[0]?.id;
-  const photos = JSON.stringify([{ url: `/products/${slug}.svg`, kind: 'illustration', alt: title }]);
+  const mainPhoto = PHOTO_BY_SLUG[slug] ?? `/products/${slug}.svg`;
+  const photos = JSON.stringify([{ url: mainPhoto, kind: 'photo', alt: title }]);
+  const offsetHours = CREATED_OFFSETS_HOURS[slug];
   await up(`insert into public.products(id, conditer_id, category_id, title, slug, description, price_minor, weight_g, photos, allergens, is_active, moderation_state, min_lead_hours)
     values ($1,$2,$3,$4,$5,$6,$7,$8,$9::jsonb,$10::text[],true,'approved',$11)
     on conflict (slug) do update set title = excluded.title, description = excluded.description, price_minor = excluded.price_minor,
       photos = excluded.photos, allergens = excluded.allergens, category_id = excluded.category_id`,
     [pid, userId, catId, title, slug, desc, price, weight, photos, allergens, 24 + i]);
+  if (offsetHours) {
+    await up(`update public.products set created_at = now() - ($1 || ' hours')::interval where id = $2`, [String(offsetHours), pid]);
+  }
   prodCount++;
 }
 
@@ -297,6 +316,26 @@ await up(`insert into public.direct_settlements(order_id, payer_id, payee_id, am
 await up(`insert into public.reviews(order_id, author_id, product_id, conditer_id, rating, text, taste_rating, appearance_rating, communication_rating, delivery_rating)
   values ('a1b2c3d4-0000-4000-8000-000000000001','33333333-3333-4333-8333-333333333333',$1,'11111111-1111-4111-8111-111111111111',5,'Медовик — лучшее, что я пробовала в Туле. Крем воздушный, оформление точь-в-точь по проекту.',5,5,5,5)
   on conflict (order_id) do nothing`, [productIds['tor-medovik-uezdnyy']]);
+
+// Дополнительные завершённые демо-заказы с отзывами — для рейтингов витрины (идемпотентно по фиксированным UUID)
+const EXTRA_ORDERS = [
+  ['a1b2c3d4-0000-4000-8000-000000000002', '44444444-4444-4444-8444-444444444444', '11111111-1111-4111-8111-111111111111', 'kapkeyki-yagoda-9', 129000, 'Капкейки «Ягодный луг» (9 шт.)', 5, 'Ягодные капкейки — чудо! Свежие ягоды, нежный крем, дети в восторге.', 3],
+  ['a1b2c3d4-0000-4000-8000-000000000003', '44444444-4444-4444-8444-444444444444', '22222222-2222-4222-8222-222222222222', 'bento-malenkiy', 99000, 'Бенто-торт «Маленький праздник»', 5, 'Бенто-торт с надписью точно в срок, подруга была в восторге.', 10],
+  ['a1b2c3d4-0000-4000-8000-000000000004', '33333333-3333-4333-8333-333333333333', '22222222-2222-4222-8222-222222222222', 'svad-dvuh-yarus', 890000, 'Свадебный двухъярусный «Сливочный сад»', 4, 'Красивейший свадебный торт, муссовые слои — гости были впечатлены. Минус звезда за ожидание доставки на 40 минут.', 20],
+];
+for (const [oid, clientId, conditerId, slug, total, titleSnap, rating, reviewText, daysAgo] of EXTRA_ORDERS) {
+  await up(`insert into public.orders(id, client_id, conditer_id, status, total_minor, delivery_method, delivery_address, contact_name, contact_phone, payment_method_hint, payment_reported_at, payment_confirmed_at, completed_at)
+    values ($1,$2,$3,'completed',$4,'courier',$5::jsonb,'Демо-клиент','+7-900-000-00-02','sbp', now() - ($6 || ' days')::interval, now() - ($6 || ' days')::interval + interval '2 hours', now() - ($6 || ' days')::interval + interval '2 days')
+    on conflict (id) do nothing`,
+    [oid, clientId, conditerId, total, JSON.stringify({ city: 'Тула', street: 'ул. Демо, д. 1' }), String(daysAgo)]);
+  await up(`insert into public.order_items(order_id, product_id, kind, title_snapshot, unit_price_minor, qty, total_minor)
+    values ($1,$2,'product',$3,$4,1,$4) on conflict do nothing`, [oid, productIds[slug], titleSnap, total]);
+  await up(`insert into public.direct_settlements(order_id, payer_id, payee_id, amount_minor, method, status, evidence, confirmed_by, confirmed_at)
+    values ($1,$2,$3,$4,'sbp','confirmed','{"comment": "Перевод по СБП подтверждён кондитером"}'::jsonb,$3, now() - ($5 || ' days')::interval)
+    on conflict (order_id) do nothing`, [oid, clientId, conditerId, total, String(daysAgo)]);
+  await up(`insert into public.reviews(order_id, author_id, product_id, conditer_id, rating, text)
+    values ($1,$2,$3,$4,$5,$6) on conflict (order_id) do nothing`, [oid, clientId, productIds[slug], conditerId, rating, reviewText]);
+}
 
 for (const uid of ['33333333-3333-4333-8333-333333333333', '44444444-4444-4444-8444-444444444444']) {
   await up(`insert into public.loyalty_accounts(user_id, points) values ($1, 0) on conflict (user_id) do nothing`, [uid]);

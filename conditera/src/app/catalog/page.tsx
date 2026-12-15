@@ -1,130 +1,199 @@
 import Link from 'next/link';
 import { query } from '@/lib/db';
-import { ProductCard } from '@/components/product-card';
+import { currentUser } from '@/lib/http';
+import { ProductCard, type ProductCardData } from '@/components/product-card';
 import { SearchInput } from '@/components/search-input';
-import { catalogSearch, type CatalogRow } from '@/lib/catalog-search';
+import { catalogSearch, categoryCounts, conditerOptions, type CatalogRow } from '@/lib/catalog-search';
+import { SlidersHorizontal } from 'lucide-react';
 
 export const dynamic = 'force-dynamic';
 
 export const metadata = { title: 'Каталог' };
 
-type ProductRow = {
-  slug: string; title: string; price_minor: number; photos: { url: string; alt?: string }[];
-  conditer_name: string; min_lead_hours: number; rating_avg: string | null; rating_count: string;
-};
+// Допустимые значения «Особенности» — реальные аллергены из данных (честные фильтры)
+const FEATURES = [
+  { key: 'орехи', label: 'Без орехов' },
+  { key: 'глютен', label: 'Без глютена' },
+  { key: 'молоко', label: 'Без молока' },
+  { key: 'яйца', label: 'Без яиц' },
+];
 
-type Category = { id: string; slug: string; title: string; parent_id: string | null };
+type SearchParams = { q?: string; cat?: string; filling?: string; min?: string; max?: string; conditer?: string; rating?: string; feature?: string | string[]; sort?: string };
 
-export default async function CatalogPage({ searchParams }: { searchParams: Promise<{ q?: string; cat?: string; filling?: string; max?: string; sort?: string }> }) {
+export default async function CatalogPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
   const sp = await searchParams;
+  const user = await currentUser().catch(() => null);
   const q = sp.q?.trim() || '';
   const catSlug = sp.cat || '';
   const fillingId = sp.filling || '';
+  const minPrice = sp.min ? Math.round(Number(sp.min) * 100) : null;
   const maxPrice = sp.max ? Math.round(Number(sp.max) * 100) : null;
+  const conditerId = sp.conditer || '';
+  const minRating = sp.rating ? Number(sp.rating) : null;
+  const features = Array.isArray(sp.feature) ? sp.feature : sp.feature ? [sp.feature] : [];
   const sort = sp.sort || 'relevant';
 
-  const cats = await query<{ id: string; slug: string; title: string; parent_id: string | null }>(
-    `select id, slug, title, parent_id from public.categories where is_active = true order by parent_id nulls first, sort_order`
-  );
-  const fillings = await query<{ id: string; name: string; allergens: string[] }>(
-    `select id, name, allergens from public.fillings order by name`
-  );
+  const [cats, fillings, counts, conditers, products] = await Promise.all([
+    query<{ id: string; slug: string; title: string; parent_id: string | null }>(
+      `select id, slug, title, parent_id from public.categories where is_active = true order by parent_id nulls first, sort_order`
+    ),
+    query<{ id: string; name: string }>(`select id, name from public.fillings order by name`),
+    categoryCounts(),
+    conditerOptions(),
+    catalogSearch({ q, catSlug, fillingId, minPriceMinor: minPrice, maxPriceMinor: maxPrice, conditerId, minRating, excludeAllergens: features, sort }, user?.id ?? null),
+  ]);
 
-  const products = await catalogSearch({ q, catSlug, fillingId, maxPriceMinor: maxPrice, sort }) as CatalogRow[];
   const activeCat = cats.find((c) => c.slug === catSlug);
-  const topCats = cats.filter((c) => c.parent_id === null);
   const subCats = catSlug ? cats.filter((c) => c.parent_id && cats.find((p) => p.slug === catSlug && p.id === c.parent_id)) : [];
 
-  // Объяснение соответствия (ТЗ 3.4: результат объясняет, почему подходит)
+  const cards: ProductCardData[] = (products as CatalogRow[]).map((p) => ({
+    productId: p.product_id,
+    slug: p.slug,
+    title: p.title,
+    priceMinor: Number(p.price_minor),
+    photo: p.photos[0]?.url ?? '/products/bento-malenkiy.svg',
+    conditerName: p.conditer_name,
+    conditerId: p.conditer_id,
+    weightG: p.weight_g,
+    minLeadHours: p.min_lead_hours,
+    rating: p.rating_count ? { avg: Number(p.rating_avg ?? 0), count: Number(p.rating_count) } : null,
+    badge: p.badge,
+    favorite: p.favorite,
+  }));
+
   const hint = q
-    ? `Запрос интерпретирован как поиск по названиям, описаниям, начинкам и категориям: «${q}». Фильтры ниже позволяют уточнить результат вручную.`
+    ? `Запрос интерпретирован как поиск по названиям, описаниям, начинкам и категориям: «${q}». Фильтры слева позволяют уточнить результат вручную.`
     : null;
 
   return (
-    <div className="mx-auto max-w-6xl px-4 py-6">
-      <h1 className="text-2xl font-bold text-graphite-800">{activeCat ? activeCat.title : 'Каталог'}</h1>
-      <div className="mt-4"><SearchInput initialQuery={q} /></div>
-      {hint && <p className="mt-3 rounded-xl border border-cream-300 bg-cream-100 p-3 text-sm text-graphite-600">{hint}</p>}
+    <div className="mx-auto max-w-7xl px-4 py-6">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="font-display text-3xl font-semibold text-graphite">{activeCat ? activeCat.title : 'Каталог'}</h1>
+          <p className="mt-1 text-sm text-warmgray">{products.length} изделий</p>
+        </div>
+        <div className="w-full max-w-md"><SearchInput initialQuery={q} /></div>
+      </div>
+      {hint && <p className="mt-3 rounded-xl border border-line bg-card p-3 text-sm text-graphite-soft">{hint}</p>}
 
-      <div className="mt-6 grid gap-6 lg:grid-cols-[240px_1fr]">
-        <aside aria-label="Фильтры">
-          <div className="rounded-xl border border-cream-300 bg-cream-100 p-4">
-            <h2 className="text-sm font-semibold text-graphite-800">Категории</h2>
-            <ul className="mt-2 space-y-1 text-sm scroll-list">
-              <li><Link href="/catalog" className={!catSlug ? 'font-semibold text-berry-600' : 'text-graphite-600 hover:text-berry-600'}>Все категории</Link></li>
-              {topCats.map((c) => (
-                <li key={c.slug}>
-                  <Link href={`/catalog?cat=${c.slug}`} className={catSlug === c.slug ? 'font-semibold text-berry-600' : 'text-graphite-600 hover:text-berry-600'}>{c.title}</Link>
+      <div className="mt-6 grid gap-6 lg:grid-cols-[260px_1fr]">
+        {/* Сайдбар фильтров по референсу */}
+        <aside aria-label="Фильтры каталога">
+          <form action="/catalog" method="get" className="space-y-5">
+            {q && <input type="hidden" name="q" value={q} />}
+
+            <div className="card p-4">
+              <p className="flex items-center gap-2 text-sm font-bold text-graphite"><SlidersHorizontal className="h-4 w-4 text-berry" aria-hidden /> Категории</p>
+              <ul className="mt-2 space-y-1.5 text-sm scroll-list pr-1">
+                <li>
+                  <label className="flex items-center justify-between gap-2">
+                    <input type="radio" name="cat" value="" defaultChecked={!catSlug} className="accent-berry" />
+                    <span className="flex-1 text-graphite-soft">Все</span>
+                  </label>
                 </li>
-              ))}
-            </ul>
-            {subCats.length > 0 && (
-              <>
-                <h3 className="mt-4 text-sm font-semibold text-graphite-800">Подкатегории</h3>
-                <ul className="mt-2 space-y-1 text-sm scroll-list">
+                {counts.map((c) => (
+                  <li key={c.slug}>
+                    <label className="flex items-center justify-between gap-2">
+                      <input type="radio" name="cat" value={c.slug} defaultChecked={catSlug === c.slug} className="accent-berry" />
+                      <span className="flex-1 text-graphite-soft">{c.title}</span>
+                      <span className="text-xs text-warmgray">{c.count}</span>
+                    </label>
+                  </li>
+                ))}
+              </ul>
+              {subCats.length > 0 && (
+                <ul className="mt-2 space-y-1.5 border-t border-line pt-2 text-sm">
                   {subCats.map((c) => (
                     <li key={c.slug}>
-                      <Link href={`/catalog?cat=${c.slug}`} className="text-graphite-600 hover:text-berry-600">{c.title}</Link>
+                      <label className="flex items-center gap-2">
+                        <input type="radio" name="cat" value={c.slug} defaultChecked={catSlug === c.slug} className="accent-berry" />
+                        <span className="text-graphite-soft">{c.title}</span>
+                      </label>
                     </li>
                   ))}
                 </ul>
-              </>
-            )}
-          </div>
+              )}
+            </div>
 
-          <form className="mt-4 rounded-xl border border-cream-300 bg-cream-100 p-4" action="/catalog" method="get">
-            {catSlug && <input type="hidden" name="cat" value={catSlug} />}
-            {q && <input type="hidden" name="q" value={q} />}
-            <h2 className="text-sm font-semibold text-graphite-800">Начинки</h2>
-            <select name="filling" defaultValue={fillingId} className="mt-2 w-full rounded-lg border border-cream-300 bg-white p-2 text-sm" aria-label="Начинка">
-              <option value="">Любая</option>
-              {fillings.map((f) => (
-                <option key={f.id} value={f.id}>{f.name}</option>
-              ))}
-            </select>
-            <h2 className="mt-4 text-sm font-semibold text-graphite-800">Цена до (₽)</h2>
-            <input name="max" type="number" min="0" step="100" defaultValue={sp.max || ''} className="mt-2 w-full rounded-lg border border-cream-300 bg-white p-2 text-sm" aria-label="Максимальная цена" />
-            <h2 className="mt-4 text-sm font-semibold text-graphite-800">Сортировка</h2>
-            <select name="sort" defaultValue={sort} className="mt-2 w-full rounded-lg border border-cream-300 bg-white p-2 text-sm" aria-label="Сортировка">
-              <option value="relevant">Релевантность</option>
-              <option value="price_asc">Цена ↑</option>
-              <option value="price_desc">Цена ↓</option>
-              <option value="rating">Рейтинг</option>
-              <option value="lead">Скорость изготовления</option>
-            </select>
-            <button type="submit" className="mt-4 w-full rounded-lg bg-berry-600 px-4 py-2 text-sm font-medium text-white hover:bg-berry-700 touch-target">
-              Применить
-            </button>
+            <div className="card p-4">
+              <p className="text-sm font-bold text-graphite">Цена, ₽</p>
+              <div className="mt-2 flex items-center gap-2">
+                <input name="min" type="number" min="0" step="100" defaultValue={sp.min || ''} placeholder="от" aria-label="Цена от" className="input-base !py-2 text-sm" />
+                <span className="text-warmgray">—</span>
+                <input name="max" type="number" min="0" step="100" defaultValue={sp.max || ''} placeholder="до" aria-label="Цена до" className="input-base !py-2 text-sm" />
+              </div>
+            </div>
+
+            <div className="card p-4">
+              <p className="text-sm font-bold text-graphite">Кондитер</p>
+              <select name="conditer" defaultValue={conditerId} aria-label="Исполнитель" className="input-base mt-2 text-sm">
+                <option value="">Любой</option>
+                {conditers.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+              </select>
+            </div>
+
+            <div className="card p-4">
+              <p className="text-sm font-bold text-graphite">Рейтинг</p>
+              <div className="mt-2 space-y-1.5 text-sm">
+                {['', '4.5', '4', '3'].map((v) => (
+                  <label key={v || 'any'} className="flex items-center gap-2">
+                    <input type="radio" name="rating" value={v} defaultChecked={(sp.rating ?? '') === v} className="accent-berry" />
+                    <span className="text-graphite-soft">{v ? `${v} и выше` : 'Любой'}</span>
+                  </label>
+                ))}
+              </div>
+            </div>
+
+            <div className="card p-4">
+              <p className="text-sm font-bold text-graphite">Начинка</p>
+              <select name="filling" defaultValue={fillingId} aria-label="Начинка" className="input-base mt-2 text-sm">
+                <option value="">Любая</option>
+                {fillings.map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}
+              </select>
+            </div>
+
+            <div className="card p-4">
+              <p className="text-sm font-bold text-graphite">Особенности</p>
+              <div className="mt-2 space-y-1.5 text-sm">
+                {FEATURES.map((f) => (
+                  <label key={f.key} className="flex items-center gap-2">
+                    <input type="checkbox" name="feature" value={f.key} defaultChecked={features.includes(f.key)} className="accent-berry" />
+                    <span className="text-graphite-soft">{f.label}</span>
+                  </label>
+                ))}
+              </div>
+            </div>
+
+            <div className="card p-4">
+              <p className="text-sm font-bold text-graphite">Сортировка</p>
+              <select name="sort" defaultValue={sort} aria-label="Сортировка" className="input-base mt-2 text-sm">
+                <option value="relevant">По новизне</option>
+                <option value="price_asc">Цена ↑</option>
+                <option value="price_desc">Цена ↓</option>
+                <option value="rating">Рейтинг</option>
+                <option value="lead">Скорость изготовления</option>
+              </select>
+            </div>
+
+            <button type="submit" className="btn-primary w-full">Применить</button>
+            <Link href="/catalog" className="btn-secondary w-full">Сбросить</Link>
           </form>
         </aside>
 
+        {/* Сетка товаров */}
         <section aria-label="Результаты поиска">
-          {products.length === 0 ? (
-            <div className="rounded-xl border border-cream-300 bg-cream-100 p-8 text-center">
-              <p className="font-semibold text-graphite-800">Ничего не найдено</p>
-              <p className="mt-2 text-sm text-graphite-600">
+          {cards.length === 0 ? (
+            <div className="card p-8 text-center">
+              <p className="font-semibold text-graphite">Ничего не найдено</p>
+              <p className="mt-2 text-sm text-graphite-soft">
                 Попробуйте убрать часть фильтров, поискать другую категорию или
-                <Link href="/catalog?custom=1" className="text-berry-600 hover:underline"> создать индивидуальный проект</Link> — кондитеры пришлют предложения.
+                <Link href="/catalog?custom=1" className="link-action"> создать индивидуальный проект</Link> — кондитеры пришлют предложения.
               </p>
             </div>
           ) : (
-            <>
-              <p className="mb-4 text-sm text-graphite-400">Найдено: {products.length}</p>
-              <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-                {products.map((p) => (
-                  <ProductCard
-                    key={p.slug}
-                    slug={p.slug}
-                    title={p.title}
-                    priceMinor={Number(p.price_minor)}
-                    photo={p.photos[0]?.url ?? '/products/bento-malenkiy.svg'}
-                    conditerName={p.conditer_name}
-                    minLeadHours={p.min_lead_hours}
-                    rating={p.rating_count ? { avg: Number(p.rating_avg ?? 0), count: Number(p.rating_count) } : null}
-                  />
-                ))}
-              </div>
-            </>
+            <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+              {cards.map((p) => <ProductCard key={p.slug} p={p} />)}
+            </div>
           )}
         </section>
       </div>
