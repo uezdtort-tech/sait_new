@@ -31,7 +31,7 @@ export async function apiFetch<T>(path: string, init?: RequestInit): Promise<Api
   const headers: Record<string, string> = {
     ...(init?.headers as Record<string, string> | undefined),
   };
-  if (init?.body) headers['content-type'] = 'application/json';
+  if (init?.body && !(init.body instanceof FormData)) headers['content-type'] = 'application/json';
   if (!['GET', 'HEAD', 'OPTIONS'].includes(method)) headers['x-csrf-token'] = getCsrfToken();
   const res = await fetch(path, { ...init, headers, credentials: 'same-origin' });
   let json: unknown;
@@ -51,6 +51,11 @@ export function apiGet<T>(path: string): Promise<ApiResult<T>> {
 
 export function apiPost<T>(path: string, body: unknown): Promise<ApiResult<T>> {
   return apiFetch<T>(path, { method: 'POST', body: JSON.stringify(body) });
+}
+
+// Multipart-загрузка файла (FormData): content-type с boundary ставит браузер.
+export function apiUpload<T>(path: string, form: FormData): Promise<ApiResult<T>> {
+  return apiFetch<T>(path, { method: 'POST', body: form });
 }
 
 export function apiPatch<T>(path: string, body: unknown): Promise<ApiResult<T>> {

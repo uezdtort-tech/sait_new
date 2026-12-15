@@ -5,23 +5,25 @@ import { currentUser } from '@/lib/http';
 import { AddToCart } from '@/components/add-to-cart';
 import { FavoriteButton } from '@/components/favorite-button';
 import { ProductTabs } from '@/components/product-tabs';
+import { ProductGallery } from '@/components/product-gallery';
 import { Clock, Store, Truck, ShieldCheck } from 'lucide-react';
 
 export const dynamic = 'force-dynamic';
 
 type Product = {
   id: string; slug: string; title: string; description: string; price_minor: number; weight_g: number | null;
-  photos: { url: string; alt?: string }[]; allergens: string[]; composition_note: string | null;
+  photos: { url: string; alt?: string }[]; allergens: string[]; sugar_substitutes: string[]; composition_note: string | null;
   min_lead_hours: number; availability_note: string | null; conditer_id: string; conditer_name: string; conditer_city: string | null;
   category_title: string;
 };
 type Review = { text: string; rating: number; taste_rating: number | null; author: string; created_at: string };
 
 export default async function ProductPage({ params }: { params: Promise<{ slug: string }> }) {
-  const { slug } = await params;
+  const { slug: rawSlug } = await params;
+  const slug = decodeURIComponent(rawSlug); // кириллические slug приходят percent-encoded
   const user = await currentUser().catch(() => null);
   const product = await queryOne<Product>(
-    `select p.id, p.slug, p.title, p.description, p.price_minor, p.weight_g, p.photos, p.allergens, p.composition_note,
+    `select p.id, p.slug, p.title, p.description, p.price_minor, p.weight_g, p.photos, p.allergens, p.sugar_substitutes, p.composition_note,
             p.min_lead_hours, p.availability_note, p.conditer_id, pr.display_name as conditer_name, pr.city as conditer_city,
             c.title as category_title
      from public.products p
@@ -63,20 +65,9 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
       </nav>
 
       <div className="mt-4 grid gap-8 lg:grid-cols-[1.1fr_1fr]">
-        {/* Галерея: главное фото + миниатюры */}
+        {/* Галерея: главное фото = первое загруженное, миниатюры ниже, клик меняет главное */}
         <div>
-          <div className="overflow-hidden rounded-3xl border border-line bg-card">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={photos[0]?.url} alt={product.title} className="aspect-square w-full object-cover" />
-          </div>
-          {photos.length > 1 && (
-            <div className="mt-3 flex gap-3">
-              {photos.slice(0, 4).map((ph, i) => (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img key={i} src={ph.url} alt={ph.alt ?? product.title} className={`h-20 w-20 rounded-xl object-cover border ${i === 0 ? 'border-berry' : 'border-line'}`} />
-              ))}
-            </div>
-          )}
+          <ProductGallery photos={photos} title={product.title} />
         </div>
 
         {/* Правая колонка */}
@@ -94,11 +85,12 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
             <span className="ml-1 text-xl text-warmgray">₽</span>
           </p>
 
-          {/* Мета-чипы */}
+          {/* Мета-чипы: аллергены и сахарозаменители — если кондитер указал их при заполнении */}
           <div className="flex flex-wrap gap-2">
             {weightLabel && <span className="chip">{weightLabel}</span>}
             <span className="chip">от {product.min_lead_hours} ч</span>
             {product.allergens.length > 0 && <span className="chip">аллергены: {product.allergens.join(', ')}</span>}
+            {product.sugar_substitutes.length > 0 && <span className="chip">сахарозаменители: {product.sugar_substitutes.join(', ')}</span>}
           </div>
 
           <div className="flex items-center gap-3">
@@ -140,6 +132,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
                 <div className="space-y-2">
                   <p>{product.composition_note ?? 'Полный состав указывает кондитер при согласовании заказа.'}</p>
                   {product.allergens.length > 0 && <p><strong className="text-graphite">Аллергены:</strong> {product.allergens.join(', ')}</p>}
+                  {product.sugar_substitutes.length > 0 && <p><strong className="text-graphite">Сахарозаменители:</strong> {product.sugar_substitutes.join(', ')}</p>}
                 </div>
               ),
             },

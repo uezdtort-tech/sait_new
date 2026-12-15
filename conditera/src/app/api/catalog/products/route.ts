@@ -2,6 +2,30 @@
 // can('catalog.create') — единая точка проверки.
 import { withTransaction } from '@/lib/db';
 import { apiHandler, currentUser, HTTP, ok } from '@/lib/http';
+
+// Аллергены/сахарозаменители — опциональные списки (кондитер указывает по готовности).
+function cleanStringArray(v: unknown, maxItems = 15, maxLen = 60): string[] {
+  if (!Array.isArray(v)) return [];
+  const items = v
+    .filter((x): x is string => typeof x === 'string')
+    .map((s) => s.trim())
+    .filter(Boolean)
+    .slice(0, maxItems);
+  return [...new Set(items.map((s) => s.slice(0, maxLen)))];
+}
+
+// Фото карточки: максимум 6, главное — первое. Разрешаем только свои загрузки и статику платформы.
+function cleanPhotos(v: unknown): { url: string; kind: string; alt: string }[] {
+  if (!Array.isArray(v)) return [];
+  const out: { url: string; kind: string; alt: string }[] = [];
+  for (const p of v.slice(0, 6)) {
+    const raw = typeof p === 'string' ? p : typeof (p as { url?: unknown })?.url === 'string' ? ((p as { url: string }).url) : '';
+    const alt = typeof (p as { alt?: unknown })?.alt === 'string' ? ((p as { alt: string }).alt) : '';
+    if (!raw || (!raw.startsWith('/api/media/') && !raw.startsWith('/products/') && !/^https?:\/\//.test(raw))) continue;
+    out.push({ url: raw.slice(0, 500), kind: 'real', alt: alt.slice(0, 120) });
+  }
+  return out;
+}
 import { can, logAudit } from '@/lib/rbac';
 
 export async function GET(req: Request) {
@@ -28,16 +52,23 @@ export async function POST(req: Request) {
     const categoryId = typeof body.category_id === 'string' ? body.category_id : null;
     if (!categoryId) return HTTP.badRequest('Выберите категорию');
 
-    const slug = `${body.title.toLowerCase().replace(/[^a-zа-я0-9]+/gi, '-').slice(0, 40)}-${Date.now().toString(36)}`;
+    // Slug — латиницей (транслит), чтобы ссылки на карточку были URL-дружелюбными.
+    const TRANSLIT: Record<string, string> = { а: 'a', б: 'b', в: 'v', г: 'g', д: 'd', е: 'e', ё: 'e', ж: 'zh', з: 'z', и: 'i', й: 'y', к: 'k', л: 'l', м: 'm', н: 'n', о: 'o', п: 'p', р: 'r', с: 's', т: 't', у: 'u', ф: 'f', х: 'h', ц: 'c', ч: 'ch', ш: 'sh', щ: 'sch', ъ: '', ы: 'y', ь: '', э: 'e', ю: 'yu', я: 'ya' };
+    const translit = (s: string) => s.replace(/[а-яё]/g, (ch) => TRANSLIT[ch] ?? ch);
+    const slug = `${translit(body.title.toLowerCase()).replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40) || 'product'}-${Date.now().toString(36)}`;
+    const photos = cleanPhotos(body.photos);
+    if (photos.length === 0) photos.push({ url: '/products/bento-malenkiy.svg', kind: 'illustration', alt: body.title.trim() });
+    const allergens = cleanStringArray(body.allergens);
+    const sugarSubstitutes = cleanStringArray(body.sugar_substitutes);
     const id = await withTransaction(async (c) => {
       const res = await c.query<{ id: string }>(
-        `insert into public.products(id, conditer_id, category_id, title, slug, description, price_minor, weight_g, photos, is_active, moderation_state, min_lead_hours)
-         values (gen_random_uuid(), $1, $2, $3, $4, $5, $6, $7, $8::jsonb, false, 'pending', $9) returning id`,
+        `insert into public.products(id, conditer_id, category_id, title, slug, description, price_minor, weight_g, photos, allergens, sugar_substitutes, is_active, moderation_state, min_lead_hours)
+         values (gen_random_uuid(), $1, $2, $3, $4, $5, $6, $7, $8::jsonb, $9, $10, false, 'pending', $11) returning id`,
         [
           user.id, categoryId, body.title.trim(), slug,
           typeof body.description === 'string' ? body.description.trim() : '',
           priceMinor, Number.isFinite(Number(body.weight_g)) ? Math.round(Number(body.weight_g)) : null,
-          JSON.stringify([{ url: '/products/bento-malenkiy.svg', kind: 'illustration', alt: body.title.trim() }]),
+          JSON.stringify(photos), allergens, sugarSubstitutes,
           Number.isFinite(Number(body.min_lead_hours)) ? Math.max(1, Math.round(Number(body.min_lead_hours))) : 48,
         ]
       );

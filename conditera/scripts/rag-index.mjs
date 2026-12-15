@@ -6,7 +6,7 @@ import { resolve } from 'node:path';
 import { Client } from 'pg';
 import { createRequire } from 'node:module';
 
-const ROOT = '/home/z/my-project/conditera';
+const ROOT = resolve(import.meta.dirname, '..');
 // Локальная модель — та же функция, что и в src/lib/rag/embedding.ts (единый источник)
 const require2 = createRequire(resolve(ROOT, 'package.json'));
 // компиляция ts не нужна: воспроизводим алгоритм через tsx? Нет — повторяем его в JS (версия зафиксирована v1)

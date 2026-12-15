@@ -8,7 +8,7 @@ import { createHash } from 'node:crypto';
 import { Client } from 'pg';
 import bcrypt from 'bcryptjs';
 
-const ROOT = '/home/z/my-project/conditera';
+const ROOT = resolve(import.meta.dirname, '..');
 
 // ---- env ----
 const env = {};
@@ -271,6 +271,32 @@ const PHOTO_BY_SLUG = {
 };
 // Разброс дат создания для витринных меток «Новинка» (seed владеет демо-товарами)
 const CREATED_OFFSETS_HOURS = { 'bento-malenkiy': 36, 'kapkeyki-yagoda-9': 60, 'konfety-16': 80 };
+// Демо-галереи (до 6 фото, главное — первое загруженное) — витрина показывает переключение миниатюр
+const GALLERY_BY_SLUG = {
+  'tor-medovik-uezdnyy': [
+    { url: '/images/p-tor-medovik.jpg', kind: 'photo', alt: 'Торт «Медовик уездный» — общий вид' },
+    { url: '/products/tor-medovik-uezdnyy.svg', kind: 'render', alt: 'Торт «Медовик уездный» — рендер' },
+    { url: '/products/svad-dvuh-yarus.svg', kind: 'render', alt: 'Торт «Медовик уездный» — вид сбоку' },
+    { url: '/products/pryaniki-10.svg', kind: 'render', alt: 'Торт «Медовик уездный» — декор' },
+    { url: '/products/konfety-16.svg', kind: 'render', alt: 'Торт «Медовик уездный» — подача' },
+  ],
+  'makaroni-12': [
+    { url: '/images/p-makaroni.jpg', kind: 'photo', alt: 'Макарони ассорти — коробка' },
+    { url: '/products/makaroni-12.svg', kind: 'render', alt: 'Макарони ассорти — рендер' },
+    { url: '/products/kapkeyki-yagoda-9.svg', kind: 'render', alt: 'Макарони ассорти — крупный план' },
+    { url: '/products/bento-malenkiy.svg', kind: 'render', alt: 'Макарони ассорти — упаковка' },
+  ],
+  'zeffir-15': [
+    { url: '/images/p-zeffir.jpg', kind: 'photo', alt: 'Зефир яблочный — набор' },
+    { url: '/products/zeffir-15.svg', kind: 'render', alt: 'Зефир яблочный — рендер' },
+    { url: '/products/makaroni-12.svg', kind: 'render', alt: 'Зефир яблочный — деталь' },
+  ],
+};
+// Опциональные сахарозаменители — кондитер указывает при заполнении, если использует
+const SUGAR_SUBS_BY_SLUG = {
+  'makaroni-12': ['Стевия', 'Эритрит'],
+  'zeffir-15': ['Сорбит', 'Сироп топинамбура'],
+};
 let prodCount = 0;
 for (const [i, [email, cat, title, slug, price, weight, desc, allergens]] of PRODUCTS.entries()) {
   const pid = 'b0000000-0000-4000-8000-' + String(i + 1).padStart(12, '0');
@@ -278,13 +304,14 @@ for (const [i, [email, cat, title, slug, price, weight, desc, allergens]] of PRO
   const userId = DEMO_USERS.find(u => u[1] === email)?.[0];
   const catId = (await up(`select id from public.categories where slug=$1`, [cat])).rows[0]?.id;
   const mainPhoto = PHOTO_BY_SLUG[slug] ?? `/products/${slug}.svg`;
-  const photos = JSON.stringify([{ url: mainPhoto, kind: 'photo', alt: title }]);
+  const photos = JSON.stringify(GALLERY_BY_SLUG[slug] ?? [{ url: mainPhoto, kind: 'photo', alt: title }]);
+  const sugarSubs = SUGAR_SUBS_BY_SLUG[slug] ?? [];
   const offsetHours = CREATED_OFFSETS_HOURS[slug];
-  await up(`insert into public.products(id, conditer_id, category_id, title, slug, description, price_minor, weight_g, photos, allergens, is_active, moderation_state, min_lead_hours)
-    values ($1,$2,$3,$4,$5,$6,$7,$8,$9::jsonb,$10::text[],true,'approved',$11)
+  await up(`insert into public.products(id, conditer_id, category_id, title, slug, description, price_minor, weight_g, photos, allergens, sugar_substitutes, is_active, moderation_state, min_lead_hours)
+    values ($1,$2,$3,$4,$5,$6,$7,$8,$9::jsonb,$10::text[],$11::text[],true,'approved',$12)
     on conflict (slug) do update set title = excluded.title, description = excluded.description, price_minor = excluded.price_minor,
-      photos = excluded.photos, allergens = excluded.allergens, category_id = excluded.category_id`,
-    [pid, userId, catId, title, slug, desc, price, weight, photos, allergens, 24 + i]);
+      photos = excluded.photos, allergens = excluded.allergens, sugar_substitutes = excluded.sugar_substitutes, category_id = excluded.category_id`,
+    [pid, userId, catId, title, slug, desc, price, weight, photos, allergens, sugarSubs, 24 + i]);
   if (offsetHours) {
     await up(`update public.products set created_at = now() - ($1 || ' hours')::interval where id = $2`, [String(offsetHours), pid]);
   }
@@ -421,7 +448,11 @@ await up(`insert into public.partners(user_id, org_name, api_key_hash, contact, 
 
 // Партнёрский ключ для dev-проверок пишем в runtime-файл (не в репозиторий)
 const keyFile = resolve(ROOT, 'runtime/demo-partner-key.txt');
-if (!existsSync(keyFile)) writeFileSync(keyFile, apiKey);
+try {
+  if (!existsSync(keyFile)) writeFileSync(keyFile, apiKey);
+} catch {
+  // read-only файловая система (например, деплой) — не критично
+}
 
 const counts = await up(`select
   (select count(*) from public.roles) roles,

@@ -9,7 +9,7 @@ import { Client } from 'pg';
 import { dbConfig } from './env.mjs';
 
 const cfg = dbConfig();
-const DIR = '/home/z/my-project/conditera/supabase/migrations';
+const DIR = resolve(import.meta.dirname, '..', '..', 'supabase', 'migrations');
 
 const client = new Client({ connectionString: cfg.connectionString });
 await client.connect();

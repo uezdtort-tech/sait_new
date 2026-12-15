@@ -4,6 +4,8 @@ const nextConfig: NextConfig = {
   // Внутренние вызовы к chat-сервису и БД — серверные; наружу публикуется только reverse proxy
   serverExternalPackages: ['pg'],
   poweredByHeader: false,
+  // Самодостаточный вывод для деплоя (ZCode Sites): server.js + трассированные node_modules
+  output: 'standalone',
   async headers() {
     return [
       {
