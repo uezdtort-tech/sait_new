@@ -4,6 +4,7 @@ import { randomUUID } from 'node:crypto';
 import { withTransaction, queryOne } from '@/lib/db';
 import { apiHandler, clientIp, currentUser, HTTP, ok, rateLimit } from '@/lib/http';
 import { logAudit } from '@/lib/rbac';
+import { deliverTelegram } from '@/lib/notifications';
 
 type CartInput = {
   items: { productId: string; qty: number }[];
@@ -77,12 +78,13 @@ export async function POST(req: Request) {
         return sum + (p ? Math.round(Number(p.price_minor) * item.qty) : 0);
       }, 0);
 
-      const orderId = await withTransaction(async (c) => {
-        const orderRes = await c.query<{ id: string }>(
+      const created = await withTransaction(async (c) => {
+        const orderRes = await c.query<{ id: string; order_number: string }>(
           `insert into public.orders(id, client_id, conditer_id, status, total_minor, delivery_method, delivery_address,
-             delivery_at, contact_name, contact_phone, comment, payment_method_hint, idempotency_key)
-           values (gen_random_uuid(), $1, $2, 'new', $3, $4, $5::jsonb, $6, $7, $8, $9, $10, $11)
-           returning id`,
+             delivery_at, contact_name, contact_phone, comment, payment_method_hint, idempotency_key, order_number)
+           values (gen_random_uuid(), $1, $2, 'new', $3, $4, $5::jsonb, $6, $7, $8, $9, $10, $11,
+             'UK-' || to_char(now(), 'YYYY') || '-' || lpad(nextval('public.orders_number_seq')::text, 4, '0'))
+           returning id, order_number`,
           [
             user.id, conditerId, totalMinor, body.delivery_method,
             body.delivery_address ? JSON.stringify(body.delivery_address) : null,
@@ -113,11 +115,35 @@ export async function POST(req: Request) {
           [JSON.stringify({ order_id: orderId, conditer_id: conditerId, client_id: user.id, total_minor: totalMinor, order_title: body.items.map((i) => byId.get(i.productId)?.title).join(', ') })]
         );
         await c.query(`insert into public.audit_log(actor_user_id, action, target_type, target_id, meta) values ($1,'order.create','order',$2,$3::jsonb)`, [user.id, orderId, JSON.stringify({ total_minor: totalMinor })]);
-        return orderId;
+        const orderNumber = orderRes.rows[0]?.order_number;
+        if (!orderNumber) throw new Error('ORDER_NUMBER_MISSING');
+        return { orderId, orderNumber };
       });
+      const { orderId, orderNumber } = created;
+
+      // Telegram-уведомление (ТЗ §Типы уведомлений): канал + личка привязанного заказчика.
+      // Fire-and-forget: не блокирует ответ и не роняет уже созданный заказ.
+      const conditerName = dbProducts[0]?.conditer_name ?? '';
+      void deliverTelegram(
+        {
+          kind: 'order',
+          number: orderNumber,
+          client: user.display_name || body.contact_name.trim(),
+          totalMinor,
+          conditer: conditerName,
+          payment: body.payment_method_hint,
+          deliveryAt: body.delivery_at || null,
+          items: body.items.map((i) => {
+            const p = byId.get(i.productId)!;
+            return { title: p.title, qty: i.qty, totalMinor: Math.round(Number(p.price_minor) * i.qty) };
+          }),
+        },
+        { userId: user.id }
+      ).catch(() => undefined);
 
       return ok({
         order_id: orderId,
+        order_number: orderNumber,
         total_minor: totalMinor,
         message: 'Заказ создан. Кондитер подтвердит условия, после чего откроется этап прямого расчёта.',
       }, { status: 201 });

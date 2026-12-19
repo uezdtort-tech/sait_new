@@ -1,0 +1,10 @@
+{
+  "name": "telegram-poller",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Long-polling воркер Telegram → POST /api/telegram/webhook (Node-эквивалент bun-версии ТЗ)",
+  "scripts": {
+    "start": "node index.cjs",
+    "dev": "node --watch index.cjs"
+  }
+}
