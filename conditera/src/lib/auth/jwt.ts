@@ -1,15 +1,32 @@
 // HS256 JWT и сессии. JWT_SECRET — единственный источник подписи (мастер-промпт §10).
 // Пayload-сегмент обязан декодироваться как JSON, иначе ключ/токен невалидны.
+// В production секрет обязателен. Проверка ленивая (при первом использовании): сборка
+// Next проходит без секрета, а запуск без секрета падает на первом же запросе сессии.
 import { createHmac, timingSafeEqual, randomUUID } from 'node:crypto';
 
-const JWT_SECRET = process.env.JWT_SECRET || 'dev-only-secret-do-not-use-in-production';
+let cachedSecret: string | null = null;
 
-function b64url(input: Buffer | string): string {
-  return Buffer.from(input).toString('base64url');
+// Для смежных подписей (OAuth flow-cookie) — тот же секрет и та же политика.
+export function jwtSecret(): string {
+  if (cachedSecret) return cachedSecret;
+  const secret = process.env.JWT_SECRET;
+  if (secret && secret.length >= 16) {
+    cachedSecret = secret;
+    return secret;
+  }
+  if (process.env.NODE_ENV === 'production' && process.env.CONDITERA_ALLOW_DEV_SECRET !== '1') {
+    throw new Error('JWT_SECRET не задан (минимум 16 символов) — работа в production запрещена. Задайте секрет в окружении.');
+  }
+  cachedSecret = 'dev-only-secret-do-not-use-in-production';
+  return cachedSecret;
 }
 
 function sign(data: string): string {
-  return createHmac('sha256', JWT_SECRET).update(data).digest('base64url');
+  return createHmac('sha256', jwtSecret()).update(data).digest('base64url');
+}
+
+function b64url(input: Buffer | string): string {
+  return Buffer.from(input).toString('base64url');
 }
 
 export type JwtPayload = {

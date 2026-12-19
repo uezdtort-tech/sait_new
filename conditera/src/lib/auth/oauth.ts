@@ -5,6 +5,7 @@
 // Связывание аккаунтов по совпадению email ЗАПРЕЩЕНО (ТЗ §9.4): новая связь создаётся
 // только при первом входе через провайдера (подтверждённая идентичность).
 import { createHash, createHmac, randomBytes } from 'node:crypto';
+import { jwtSecret } from './jwt';
 import { NextResponse } from 'next/server';
 
 export const OAUTH_PROVIDERS = ['yandex', 'vk', 'google'] as const;
@@ -63,8 +64,6 @@ export function redirectUri(provider: OAuthProvider, base: string): string {
 
 // --- PKCE (VK ID, Google) и одноразовый state ---
 
-const JWT_SECRET = process.env.JWT_SECRET || 'dev-only-secret-do-not-use-in-production';
-
 function b64url(buf: Buffer): string {
   return buf.toString('base64url');
 }
@@ -75,7 +74,7 @@ export function createOAuthFlow(provider: OAuthProvider) {
   const challenge = createHash('sha256').update(verifier).digest('base64url');
   const nonce = b64url(randomBytes(16));
   const payload = JSON.stringify({ provider, state, verifier, nonce, ts: Date.now() });
-  const sig = createHmac('sha256', JWT_SECRET).update(payload).digest('base64url');
+  const sig = createHmac('sha256', jwtSecret()).update(payload).digest('base64url');
   const cookieValue = `${b64url(Buffer.from(payload))}.${sig}`;
   return { state, verifier, challenge, nonce, cookieValue };
 }
@@ -91,7 +90,7 @@ export function readOAuthFlow(cookieValue: string | undefined): { provider: stri
   } catch {
     return null;
   }
-  const expected = createHmac('sha256', JWT_SECRET).update(payload).digest('base64url');
+  const expected = createHmac('sha256', jwtSecret()).update(payload).digest('base64url');
   if (sig !== expected) return null;
   try {
     const flow = JSON.parse(payload) as { provider: string; state: string; verifier: string; nonce: string; ts: number };

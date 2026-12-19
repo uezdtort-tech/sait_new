@@ -150,7 +150,9 @@ await up(`delete from public.role_permissions rp
 );
 
 // ================= 4. Демо-пользователи =================
+// В реальном production демо-аккаунты с общим паролем не создаются: SEED_DEMO_USERS=0.
 const hash = bcrypt.hashSync(DEMO_PASSWORD, 10);
+const SEED_DEMO_USERS = process.env.SEED_DEMO_USERS !== '0';
 const DEMO_USERS = [
   ['11111111-1111-4111-8111-111111111111', 'anna@conditera.ru', 'Анна «Уездный кондитер»', 'conditer', 'Тула'],
   ['22222222-2222-4222-8222-222222222222', 'studio@conditera.ru', 'Студия «Сладкий уезд»', 'conditer', 'Тула'],
@@ -161,28 +163,35 @@ const DEMO_USERS = [
   ['77777777-7777-4777-8777-777777777777', 'support@conditera.ru', 'Поддержка Дмитрий', 'support', 'Тула'],
   ['88888888-8888-4888-8888-888888888888', 'partner@conditera.ru', 'Кофейня «Зерно» (партнёр)', 'loyalty_partner', 'Тула'],
 ];
-for (const [id, email, name, role, city] of DEMO_USERS) {
-  await up(`insert into auth.users(id, email, encrypted_password, email_confirmed_at, raw_user_meta_data)
-    values ($1,$2,$3, now(), $4::jsonb)
-    on conflict (email) do update set encrypted_password = excluded.encrypted_password`,
-    [id, email, hash, JSON.stringify({ display_name: name })]);
-  await up(`insert into public.profiles(id, display_name, city, active_role_context)
-    values ($1,$2,$3,$4) on conflict (id) do update set display_name = excluded.display_name`,
-    [id, name, city, role]);
-  const roleId = (await up(`select id from public.roles where slug=$1`, [role])).rows[0]?.id;
-  if (roleId) await up(`insert into public.user_roles(user_id, role_id) values ($1,$2) on conflict (user_id, role_id) do nothing`, [id, roleId]);
+if (SEED_DEMO_USERS) {
+  for (const [id, email, name, role, city] of DEMO_USERS) {
+    await up(`insert into auth.users(id, email, encrypted_password, email_confirmed_at, raw_user_meta_data)
+      values ($1,$2,$3, now(), $4::jsonb)
+      on conflict (email) do update set encrypted_password = excluded.encrypted_password`,
+      [id, email, hash, JSON.stringify({ display_name: name })]);
+    await up(`insert into public.profiles(id, display_name, city, active_role_context)
+      values ($1,$2,$3,$4) on conflict (id) do update set display_name = excluded.display_name`,
+      [id, name, city, role]);
+    const roleId = (await up(`select id from public.roles where slug=$1`, [role])).rows[0]?.id;
+    if (roleId) await up(`insert into public.user_roles(user_id, role_id) values ($1,$2) on conflict (user_id, role_id) do nothing`, [id, roleId]);
+  }
+  // Клиентская роль для studio-пользователя тоже (может покупать)
+  const conditerStudioId = '22222222-2222-4222-8222-222222222222';
+  const clientIdRole = (await up(`select id from public.roles where slug='client'`)).rows[0]?.id;
+  await up(`insert into public.user_roles(user_id, role_id) values ($1,$2) on conflict (user_id, role_id) do nothing`, [conditerStudioId, clientIdRole]);
+  console.log(`[seed] демо-пользователи: ${DEMO_USERS.length} (пароль в DEMO_PASSWORD, сменить в production!)`);
+} else {
+  console.log('[seed] SEED_DEMO_USERS=0 — демо-аккаунты не создаются (production-режим)');
 }
-// Клиентская роль для studio-пользователя тоже (может покупать)
-const conditerStudioId = '22222222-2222-4222-8222-222222222222';
-const clientIdRole = (await up(`select id from public.roles where slug='client'`)).rows[0]?.id;
-await up(`insert into public.user_roles(user_id, role_id) values ($1,$2) on conflict (user_id, role_id) do nothing`, [conditerStudioId, clientIdRole]);
 
 // Синхронизация набора ролей с ТЗ §2.1: роль 'partner' объединена с loyalty_partner
 // (единый сценарий внешнего партнёра лояльности), лишние привязки и роль удаляются.
 await up(`delete from public.user_roles where role_id = (select id from public.roles where slug='partner')`);
-await up(`insert into public.user_roles(user_id, role_id)
-  select '88888888-8888-4888-8888-888888888888', id from public.roles where slug='loyalty_partner'
-  on conflict (user_id, role_id) do nothing`);
+if (SEED_DEMO_USERS) {
+  await up(`insert into public.user_roles(user_id, role_id)
+    select '88888888-8888-4888-8888-888888888888', id from public.roles where slug='loyalty_partner'
+    on conflict (user_id, role_id) do nothing`);
+}
 await up(`delete from public.roles where slug='partner'`);
 
 // ================= 5. Категории (дерево 2 уровней) =================
