@@ -6,6 +6,15 @@ const nextConfig: NextConfig = {
   poweredByHeader: false,
   // Самодостаточный вывод для деплоя (ZCode Sites): server.js + трассированные node_modules
   output: 'standalone',
+  // socket.io chat-сервис слушает 127.0.0.1:3030; клиент ходит на основной origin —
+  // проксируем polling-запросы (Next канонизирует /socket.io/ → /socket.io 308-редиректом,
+  // поэтому destination корневого правила — со слэшем: engine.io отдаёт 404 без него).
+  async rewrites() {
+    return [
+      { source: '/socket.io', destination: 'http://127.0.0.1:3030/socket.io/' },
+      { source: '/socket.io/:path*', destination: 'http://127.0.0.1:3030/socket.io/:path*' },
+    ];
+  },
   async headers() {
     return [
       {

@@ -3,10 +3,13 @@
 // gateway (/socket.io проксируется Caddy/Next) — прямого доступа к :3030 из интернета нет.
 import { createServer } from 'node:http';
 import { readFileSync, existsSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { Server } from 'socket.io';
 import { Pool } from 'pg';
 
-const ROOT = '/home/z/my-project/conditera';
+// Корень проекта вычисляем от файла сервиса — работает и в dev, и в прод-пакете (standalone).
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 function envOf(name) {
   if (process.env[name]) return process.env[name];
   const p = `${ROOT}/.env.local`;
@@ -40,8 +43,16 @@ const httpServer = createServer(async (req, res) => {
   res.end();
 });
 
+// CORS-allowlist: основной origin из окружения + локальные варианты (127.0.0.1/localhost
+// на любом порту — песочница/отладка). Origin запроса приходит и через rewrite-прокси Next.
+const SITE_URL = envOf('NEXT_PUBLIC_SITE_URL') || envOf('APP_URL') || 'http://localhost:3000';
+function originAllowed(origin) {
+  if (!origin) return true; // non-browser клиенты (curl, health-check)
+  if (origin === SITE_URL) return true;
+  return /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin);
+}
 const io = new Server(httpServer, {
-  cors: { origin: envOf('NEXT_PUBLIC_SITE_URL') || 'http://localhost:3000', credentials: true },
+  cors: { origin: (origin, cb) => cb(null, originAllowed(origin)), credentials: true },
   path: '/socket.io',
 });
 
