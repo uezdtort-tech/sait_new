@@ -120,8 +120,10 @@ export function AuthTabs({ onDone, initialTab = 'login' }: { onDone?: () => void
   function socialStart(provider: string) {
     // Полностраничный переход: API-маршрут отвечает 302 на страницу провайдера (или на
     // /login с честным объяснением) — router.push здесь не подходит для OAuth-цепочки.
+    // Со страницы /login после входа ведём в кабинет, иначе получится петля.
+    const target = pathname && pathname !== '/login' ? pathname : '/cabinet';
     // eslint-disable-next-line @next/next/no-location-assign-relative-destination
-    window.location.assign(`/api/auth/oauth/${provider}/start?next=${encodeURIComponent(pathname || '/cabinet')}`);
+    window.location.assign(`/api/auth/oauth/${provider}/start?next=${encodeURIComponent(target)}`);
   }
 
   const inputCls = 'mt-1 w-full rounded-lg border border-line bg-white p-3 text-sm';

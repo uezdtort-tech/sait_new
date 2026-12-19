@@ -30,7 +30,7 @@ const up = async (sql, params) => client.query(sql, params);
 // ================= 1. Роли =================
 const ROLES = [
   ['guest', 'Гость (неавторизованный)'], ['client', 'Покупатель'], ['conditer', 'Кондитер'],
-  ['partner', 'Партнёр лояльности'], ['moderator', 'Модератор'], ['admin', 'Администратор (в назначенном scope)'],
+  ['ai_assistant', 'Системный AI-исполнитель (не человек)'], ['moderator', 'Модератор'], ['admin', 'Администратор (в назначенном scope)'],
   ['super_admin', 'Владелец платформы'], ['support', 'Поддержка'],
   ['studio', 'Кондитерская студия'], ['corporate_client', 'Корпоративный заказчик'],
   ['supplier', 'Поставщик'], ['wholesaler', 'Оптовый поставщик'], ['courier', 'Курьер'],
@@ -125,7 +125,7 @@ const MATRIX = {
   franchisee: ['orders.read_assigned', 'audit.read', 'ai.use', 'chat.use'],
   admin: ['catalog.moderate', 'reviews.moderate', 'users.grant_role', 'audit.read', 'notifications.admin', 'payout.approve', 'users.suspend', 'admin.panel', 'ai.use', 'chat.use', 'support.read_threads', 'support.reply', 'moderation.review'],
   super_admin: PERMISSIONS.map(p => p[0]),
-  partner: ['partner.api', 'finance.read_own', 'ai.use', 'chat.use'],
+  ai_assistant: ['ai.use', 'chat.use'],
 };
 
 let matrixCount = 0;
@@ -159,7 +159,7 @@ const DEMO_USERS = [
   ['55555555-5555-4555-8555-555555555555', 'admin@conditera.ru', 'Администратор платформы', 'admin', 'Тула'],
   ['66666666-6666-4666-8666-666666666666', 'moderator@conditera.ru', 'Модератор Ольга', 'moderator', 'Тула'],
   ['77777777-7777-4777-8777-777777777777', 'support@conditera.ru', 'Поддержка Дмитрий', 'support', 'Тула'],
-  ['88888888-8888-4888-8888-888888888888', 'partner@conditera.ru', 'Кофейня «Зерно» (партнёр)', 'partner', 'Тула'],
+  ['88888888-8888-4888-8888-888888888888', 'partner@conditera.ru', 'Кофейня «Зерно» (партнёр)', 'loyalty_partner', 'Тула'],
 ];
 for (const [id, email, name, role, city] of DEMO_USERS) {
   await up(`insert into auth.users(id, email, encrypted_password, email_confirmed_at, raw_user_meta_data)
@@ -176,6 +176,14 @@ for (const [id, email, name, role, city] of DEMO_USERS) {
 const conditerStudioId = '22222222-2222-4222-8222-222222222222';
 const clientIdRole = (await up(`select id from public.roles where slug='client'`)).rows[0]?.id;
 await up(`insert into public.user_roles(user_id, role_id) values ($1,$2) on conflict (user_id, role_id) do nothing`, [conditerStudioId, clientIdRole]);
+
+// Синхронизация набора ролей с ТЗ §2.1: роль 'partner' объединена с loyalty_partner
+// (единый сценарий внешнего партнёра лояльности), лишние привязки и роль удаляются.
+await up(`delete from public.user_roles where role_id = (select id from public.roles where slug='partner')`);
+await up(`insert into public.user_roles(user_id, role_id)
+  select '88888888-8888-4888-8888-888888888888', id from public.roles where slug='loyalty_partner'
+  on conflict (user_id, role_id) do nothing`);
+await up(`delete from public.roles where slug='partner'`);
 
 // ================= 5. Категории (дерево 2 уровней) =================
 const CATEGORIES = {
@@ -280,7 +288,7 @@ const PHOTO_BY_SLUG = {
 };
 // Разброс дат создания для витринных меток «Новинка» (seed владеет демо-товарами)
 const CREATED_OFFSETS_HOURS = { 'bento-malenkiy': 36, 'kapkeyki-yagoda-9': 60, 'konfety-16': 80 };
-// Демо-галереи (до 6 фото, главное — первое загруженное) — витрина показывает переключение миниатюр
+// Демо-галереи (до 10 фото, главное — первое загруженное) — витрина показывает переключение миниатюр
 const GALLERY_BY_SLUG = {
   'tor-medovik-uezdnyy': [
     { url: '/images/p-tor-medovik.jpg', kind: 'photo', alt: 'Торт «Медовик уездный» — общий вид' },

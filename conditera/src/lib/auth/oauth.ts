@@ -103,12 +103,17 @@ export function readOAuthFlow(cookieValue: string | undefined): { provider: stri
 }
 
 // --- Ссылки авторизации ---
+// Эндпоинты переопределяются env (YANDEX_AUTHORIZE_URL, VK_TOKEN_URL, GOOGLE_USERINFO_URL, …):
+// нужно для приёмочных тестов через mock-провайдера и self-host прокси; по умолчанию — официальные адреса.
+function ep(provider: OAuthProvider, name: string, def: string): string {
+  return process.env[`${provider.toUpperCase()}_${name}`] ?? def;
+}
 
 export function authorizeUrl(provider: OAuthProvider, base: string, flow: { state: string; challenge: string; nonce: string }): string {
   const e = env(provider);
   const redirect = redirectUri(provider, base);
   if (provider === 'yandex') {
-    const u = new URL('https://oauth.yandex.ru/authorize');
+    const u = new URL(ep(provider, 'AUTHORIZE_URL', 'https://oauth.yandex.ru/authorize'));
     u.searchParams.set('response_type', 'code');
     u.searchParams.set('client_id', e.clientId ?? '');
     u.searchParams.set('redirect_uri', redirect);
@@ -117,7 +122,7 @@ export function authorizeUrl(provider: OAuthProvider, base: string, flow: { stat
   }
   if (provider === 'vk') {
     // VK ID: PKCE обязателен
-    const u = new URL('https://id.vk.com/authorize');
+    const u = new URL(ep(provider, 'AUTHORIZE_URL', 'https://id.vk.com/authorize'));
     u.searchParams.set('response_type', 'code');
     u.searchParams.set('client_id', e.clientId ?? '');
     u.searchParams.set('redirect_uri', redirect);
@@ -128,7 +133,7 @@ export function authorizeUrl(provider: OAuthProvider, base: string, flow: { stat
     return u.toString();
   }
   // Google (OIDC): state + PKCE + nonce
-  const u = new URL('https://accounts.google.com/o/oauth2/v2/auth');
+  const u = new URL(ep(provider, 'AUTHORIZE_URL', 'https://accounts.google.com/o/oauth2/v2/auth'));
   u.searchParams.set('response_type', 'code');
   u.searchParams.set('client_id', e.clientId ?? '');
   u.searchParams.set('redirect_uri', redirect);
@@ -157,19 +162,19 @@ async function formPost(url: string, params: Record<string, string>): Promise<Re
 export async function exchangeCode(provider: OAuthProvider, code: string, base: string, verifier: string): Promise<{ accessToken: string; idToken?: string }> {
   const e = env(provider);
   if (provider === 'yandex') {
-    const data = await formPost('https://oauth.yandex.ru/token', {
+    const data = await formPost(ep(provider, 'TOKEN_URL', 'https://oauth.yandex.ru/token'), {
       grant_type: 'authorization_code', code, client_id: e.clientId ?? '', client_secret: e.clientSecret ?? '',
     });
     return { accessToken: String(data.access_token ?? '') };
   }
   if (provider === 'vk') {
-    const data = await formPost('https://id.vk.com/oauth2/auth', {
+    const data = await formPost(ep(provider, 'TOKEN_URL', 'https://id.vk.com/oauth2/auth'), {
       grant_type: 'authorization_code', code, client_id: e.clientId ?? '', client_secret: e.clientSecret ?? '',
       redirect_uri: redirectUri(provider, base), code_verifier: verifier, state: '',
     });
     return { accessToken: String(data.access_token ?? ''), idToken: typeof data.id_token === 'string' ? data.id_token : undefined };
   }
-  const data = await formPost('https://oauth2.googleapis.com/token', {
+  const data = await formPost(ep(provider, 'TOKEN_URL', 'https://oauth2.googleapis.com/token'), {
     grant_type: 'authorization_code', code, client_id: e.clientId ?? '', client_secret: e.clientSecret ?? '',
     redirect_uri: redirectUri(provider, base), code_verifier: verifier,
   });
@@ -188,7 +193,7 @@ function decodeJwtPayload(idToken: string): Record<string, unknown> | null {
 
 export async function fetchProfile(provider: OAuthProvider, tokens: { accessToken: string; idToken?: string }): Promise<OAuthProfile> {
   if (provider === 'yandex') {
-    const res = await fetch('https://login.yandex.ru/info', { headers: { Authorization: `OAuth ${tokens.accessToken}` } });
+    const res = await fetch(ep(provider, 'INFO_URL', 'https://login.yandex.ru/info'), { headers: { Authorization: `OAuth ${tokens.accessToken}` } });
     if (!res.ok) throw new Error('yandex profile fetch failed');
     const info = (await res.json()) as { id?: string; login?: string; default_email?: string; real_name?: string; first_name?: string; display_name?: string };
     const email = info.default_email ?? (info.login?.includes('@') ? info.login : null);
@@ -196,7 +201,7 @@ export async function fetchProfile(provider: OAuthProvider, tokens: { accessToke
   }
   if (provider === 'vk') {
     // VK ID: профиль через get_user_info
-    const res = await fetch('https://id.vk.com/oauth2/get_user_info', {
+    const res = await fetch(ep(provider, 'USERINFO_URL', 'https://id.vk.com/oauth2/get_user_info'), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ access_token: tokens.accessToken, client_id: env(provider).clientId }),
@@ -207,7 +212,7 @@ export async function fetchProfile(provider: OAuthProvider, tokens: { accessToke
     return { providerUserId: String(u.user_id ?? ''), email: u.email ?? null, displayName: [u.first_name, u.last_name].filter(Boolean).join(' ') || 'Пользователь VK' };
   }
   // Google: OIDC userinfo; nonce сверяем с id_token
-  const res = await fetch('https://openidconnect.googleapis.com/v1/userinfo', { headers: { Authorization: `Bearer ${tokens.accessToken}` } });
+  const res = await fetch(ep(provider, 'USERINFO_URL', 'https://openidconnect.googleapis.com/v1/userinfo'), { headers: { Authorization: `Bearer ${tokens.accessToken}` } });
   if (!res.ok) throw new Error('google profile fetch failed');
   const info = (await res.json()) as { sub?: string; email?: string; name?: string };
   const idPayload = tokens.idToken ? decodeJwtPayload(tokens.idToken) : null;

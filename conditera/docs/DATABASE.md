@@ -51,6 +51,6 @@ npm run db:seed       # повтор не дублирует данные (пр�
 ## Приложения редакции 2026-12-15 (миграции 20261215000001–000002)
 
 - `public.products.sugar_substitutes text[]` — опциональные сахарозаменители (кондитер указывает при заполнении; в карточке выводятся чипом и во вкладке «Состав»).
-- `public.media` — загруженные изображения товаров (bytea ≤ 4 МБ, png/jpeg/webp/gif), раздача `GET /api/media/[id]`; `photos` карточки — массив до 6 URL, главное = первое.
+- `public.media` — загруженные изображения товаров (bytea ≤ 4 МБ, png/jpeg/webp/gif), раздача `GET /api/media/[id]`; `photos` карточки — массив до 10 URL, главное = первое.
 - `auth.identities` — OAuth-идентичности (yandex/vk/google), unique(provider, provider_user_id); автосвязка по email запрещена (ТЗ §9.4).
 - Матрица RBAC: сид синхронизирует `role_permissions` (201 строк; `catalog.create` исключён у роли client — покупатель не создаёт карточки).

@@ -76,6 +76,14 @@ export async function GET(req: Request, { params }: { params: Promise<{ provider
         await c.query(`insert into public.profiles(id, display_name, active_role_context) values ($1,$2,'client')`, [userId, profile.displayName]);
         await c.query(`insert into public.user_roles(user_id, role_id) select $1, id from public.roles where slug='client' on conflict (user_id, role_id) do nothing`, [userId]);
         await c.query(`insert into public.loyalty_accounts(user_id) values ($1) on conflict (user_id) do nothing`, [userId]);
+        // Приветственный бонус — как в парольной регистрации (registerUser); account_id = user_id
+        await c.query(
+          `insert into public.loyalty_transactions(account_id, delta, reason, idempotency_key)
+           values ($1, 100, 'Приветственный бонус за регистрацию', $2)
+           on conflict (idempotency_key) do nothing`,
+          [userId, `welcome-bonus:${userId}`]
+        );
+        await c.query(`update public.loyalty_accounts set points = points + 100 where user_id = $1`, [userId]);
         await c.query(
           `insert into auth.identities(user_id, provider, provider_user_id, email, display_name, raw_profile)
            values ($1,$2,$3,$4,$5,$6::jsonb)`,

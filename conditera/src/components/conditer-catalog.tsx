@@ -1,7 +1,7 @@
 'use client';
 
 // Каталог кондитера: создание карточки (модерация), пауза/архив, редактирование состава.
-// Фото: до 6 загрузок, главное — первое; аллергены и сахарозаменители — опционально.
+// Фото: до 10 загрузок, главное — первое; аллергены и сахарозаменители — опционально.
 import { useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
@@ -18,7 +18,7 @@ const ALLERGENS = ['Глютен (мука)', 'Яйца', 'Молоко (лак�
 // Сахарозаменители, которые кондитер может использовать в изделии.
 const SUGAR_SUBS = ['Стевия', 'Эритрит', 'Ксилит', 'Инулин', 'Сироп топинамбура', 'Финиковый сироп', 'Сорбит'];
 
-const MAX_PHOTOS = 6;
+const MAX_PHOTOS = 10;
 const MAX_FILE = 4 * 1024 * 1024;
 
 export function ConditerCatalog({ products, categories }: { products: Product[]; categories: Category[] }) {
@@ -172,7 +172,7 @@ export function ConditerCatalog({ products, categories }: { products: Product[];
             <textarea value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} rows={3} className="mt-1 w-full rounded-lg border border-line bg-white p-2 text-sm" />
           </div>
 
-          {/* Фото изделия: до 6, главное — первое загруженное */}
+          {/* Фото изделия: до 10, главное — первое загруженное */}
           <div className="sm:col-span-2">
             <label className="text-sm font-medium text-graphite">Фото изделия</label>
             <p className="text-xs text-warmgray">До {MAX_PHOTOS} изображений (PNG/JPEG/WebP/GIF, до 4 МБ). Первое загруженное становится главным — оно показывается в каталоге и сверху карточки. Остальные выводятся под главным в уменьшенном виде, и покупатель может переключить их кликом.</p>

@@ -18,7 +18,7 @@ function cleanStringArray(v: unknown, maxItems = 15, maxLen = 60): string[] {
 function cleanPhotos(v: unknown): { url: string; kind: string; alt: string }[] {
   if (!Array.isArray(v)) return [];
   const out: { url: string; kind: string; alt: string }[] = [];
-  for (const p of v.slice(0, 6)) {
+  for (const p of v.slice(0, 10)) {
     const raw = typeof p === 'string' ? p : typeof (p as { url?: unknown })?.url === 'string' ? ((p as { url: string }).url) : '';
     const alt = typeof (p as { alt?: unknown })?.alt === 'string' ? ((p as { alt: string }).alt) : '';
     if (!raw || (!raw.startsWith('/api/media/') && !raw.startsWith('/products/') && !/^https?:\/\//.test(raw))) continue;

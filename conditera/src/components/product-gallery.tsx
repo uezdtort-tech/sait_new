@@ -1,14 +1,14 @@
 'use client';
 
 // Галерея изделия: главное фото = первое загруженное, остальные ниже в уменьшенном виде.
-// Клик по миниатюре подгружает её вместо основной. Максимум 6 фото.
+// Клик по миниатюре подгружает её вместо основной. Максимум 10 фото.
 import { useState } from 'react';
 
 type Photo = { url: string; alt?: string };
 
 export function ProductGallery({ photos, title }: { photos: Photo[]; title: string }) {
   const [active, setActive] = useState(0);
-  const list = photos.slice(0, 6);
+  const list = photos.slice(0, 10);
   const main = list[Math.min(active, list.length - 1)];
 
   return (

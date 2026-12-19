@@ -26,6 +26,7 @@ SHOTS = [
     ('13-medovik-gallery.png', 'Медовик: 5 фото', 'Демо-товар: реальное фото + 4 рендера, переключение миниатюр кликом.', 'wide'),
     ('14-auth-modal.png', 'Модальное окно входа', 'Вкладки Вход / Регистрация / Восстановление, кнопки Яндекс / VK / Google с честной отметкой «не настроено», вход по email с ролевым редиректом.', 'wide'),
     ('15-auth-recovery.png', 'Восстановление пароля', 'Одноразовый токен в auth.users (1 час), смена пароля без SMTP в dev-среде, после смены все сессии завершаются.', 'wide'),
+    ('16-oauth-provider.png', 'Вход через Яндекс-ID выполнен', 'Сквозная проверка OAuth: новый аккаунт создан из идентичности провайдера, роль client, приветственный бонус начислен. В e2e проверены VK (PKCE), Google (nonce), повторный вход и отказ автосвязки email.', 'wide'),
 ]
 
 def to_jpeg_b64(path: str, quality: int = 82, max_width: int = 1100) -> str:
@@ -102,7 +103,7 @@ html = '''<!DOCTYPE html>
     <p class="sub">Статический предпросмотр работающего приложения (Next.js) по референсам «Conditera CAKE STUDIO»:
        молочный фон #FAF7F2, ягодный #A52E50, антиква Playfair Display для заголовков, Manrope для текста.</p>
     <div class="chips">
-      <span class="chip"><b>15</b> экранов</span>
+      <span class="chip"><b>16</b> экранов</span>
       <span class="chip">desktop <b>1440px</b></span>
       <span class="chip">mobile <b>375px</b></span>
       <span class="chip">снято <b>15.12.2026</b></span>

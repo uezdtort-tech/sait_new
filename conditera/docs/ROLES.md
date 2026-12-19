@@ -39,7 +39,8 @@
 | support | support.read_threads/reply, orders.read_assigned, ai.use, chat.use |
 | admin | catalog.moderate, reviews.moderate, users.grant_role/suspend, audit.read, notifications.admin, payout.approve, admin.panel, moderation.review, support.* |
 | super_admin | все 40 разрешений |
-| partner / loyalty_partner | partner.api, loyalty.accrue/redeem, finance.read_own, ai.use, chat.use |
+| loyalty_partner | partner.api, loyalty.accrue/redeem, finance.read_own, ai.use, chat.use (роль partner объединена с ней по ТЗ §2.1) |
+| ai_assistant | ai.use, chat.use — системный исполнитель автоматизации, не человеческий аккаунт (ТЗ §2.1) |
 | quality_inspector / inspector / certification_agent / nutritionist / blogger / copywriter / taster / recipe_developer / franchisee | сценарные наборы согласно ТЗ (см. seed.mjs) |
 
 ## Инварианты

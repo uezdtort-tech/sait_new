@@ -1,4 +1,4 @@
-// Загрузка изображений товара (до 6 на карточку, главное — первое загруженное).
+// Загрузка изображений товара (до 10 на карточку, главное — первое загруженное).
 // Файлы хранятся в public.media (bytea), раздаются через GET /api/media/[id].
 import { withTransaction } from '@/lib/db';
 import { apiHandler, currentUser, HTTP, ok } from '@/lib/http';
