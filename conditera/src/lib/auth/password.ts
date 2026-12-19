@@ -31,11 +31,25 @@ export function verifyPassword(password: string, hash: string | null): boolean {
   return bcrypt.compareSync(password, hash);
 }
 
-export async function registerUser(email: string, password: string, displayName: string): Promise<{ ok: true; userId: string } | { ok: false; code: string; message: string }> {
+// Роли, доступные при регистрации (остальные — только назначением администратором)
+const REGISTRATION_ROLES = new Set(['conditer', 'courier']);
+
+export async function registerUser(
+  email: string,
+  password: string,
+  displayName: string,
+  opts: { phone?: string | null; role?: string | null } = {}
+): Promise<{ ok: true; userId: string } | { ok: false; code: string; message: string }> {
   const normalized = email.trim().toLowerCase();
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalized)) return { ok: false, code: 'INVALID_EMAIL', message: 'Некорректный адрес электронной почты' };
   if (password.length < 8) return { ok: false, code: 'WEAK_PASSWORD', message: 'Пароль должен быть не короче 8 символов' };
   if (!displayName.trim()) return { ok: false, code: 'INVALID_NAME', message: 'Укажите имя' };
+  const phone = opts.phone?.trim() || null;
+  if (phone && !/^\+?[0-9()\s-]{6,20}$/.test(phone)) return { ok: false, code: 'INVALID_PHONE', message: 'Некорректный телефон' };
+  const roleSlug = opts.role && REGISTRATION_ROLES.has(opts.role) ? opts.role : null;
+  if (opts.role && opts.role !== 'client' && !roleSlug) {
+    return { ok: false, code: 'INVALID_ROLE', message: 'Такая роль недоступна при регистрации' };
+  }
 
   const existing = await queryOne<{ id: string }>(`select id from auth.users where email = $1`, [normalized]);
   if (existing) return { ok: false, code: 'EMAIL_TAKEN', message: 'Пользователь с такой почтой уже зарегистрирован' };
@@ -48,15 +62,15 @@ export async function registerUser(email: string, password: string, displayName:
       [userId, normalized, hashPassword(password), JSON.stringify({ display_name: displayName.trim() })]
     );
     await c.query(
-      `insert into public.profiles(id, display_name, active_role_context) values ($1,$2,'client')`,
-      [userId, displayName.trim()]
+      `insert into public.profiles(id, display_name, phone, active_role_context) values ($1,$2,$3,$4)`,
+      [userId, displayName.trim(), phone, roleSlug ?? 'client']
     );
-    // Роль client назначается по умолчанию
+    // Роль client назначается по умолчанию; выбранная при регистрации добавляется поверх
     await c.query(
       `insert into public.user_roles(user_id, role_id)
-       select $1, id from public.roles where slug = 'client'
+       select $1, id from public.roles where slug in ('client', $2)
        on conflict (user_id, role_id) do nothing`,
-      [userId]
+      [userId, roleSlug ?? 'client']
     );
     await c.query(
       `insert into public.loyalty_accounts(user_id) values ($1) on conflict (user_id) do nothing`,

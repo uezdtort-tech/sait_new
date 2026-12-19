@@ -12,7 +12,10 @@ export async function POST(req: Request) {
       if (!body || typeof body.email !== 'string' || typeof body.password !== 'string' || typeof body.display_name !== 'string') {
         return HTTP.badRequest('Требуются поля email, password, display_name');
       }
-      const result = await registerUser(body.email, body.password, body.display_name);
+      const result = await registerUser(body.email, body.password, body.display_name, {
+        phone: typeof body.phone === 'string' ? body.phone : undefined,
+        role: typeof body.role === 'string' ? body.role : undefined,
+      });
       if (!result.ok) {
         return fail(result.code, result.message, result.code === 'EMAIL_TAKEN' ? 409 : 400);
       }

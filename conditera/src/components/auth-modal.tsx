@@ -37,6 +37,8 @@ export function AuthTabs({ onDone, initialTab = 'login' }: { onDone?: () => void
   const [password, setPassword] = useState('');
   // register
   const [name, setName] = useState('');
+  const [regPhone, setRegPhone] = useState('');
+  const [regRole, setRegRole] = useState<'client' | 'conditer' | 'courier'>('client');
   // recover
   const [recoverEmail, setRecoverEmail] = useState('');
   const [devToken, setDevToken] = useState('');
@@ -74,7 +76,9 @@ export function AuthTabs({ onDone, initialTab = 'login' }: { onDone?: () => void
   async function submitRegister(e: React.FormEvent) {
     e.preventDefault();
     setBusy(true);
-    const res = await apiPost<{ message: string }>('/api/auth/register', { email, password, display_name: name });
+    const res = await apiPost<{ message: string }>('/api/auth/register', {
+      email, password, display_name: name, phone: regPhone || undefined, role: regRole,
+    });
     setBusy(false);
     if (res.ok) {
       toast.success(res.data.message);
@@ -206,6 +210,31 @@ export function AuthTabs({ onDone, initialTab = 'login' }: { onDone?: () => void
             <input id="auth-name" required value={name} onChange={(e) => setName(e.target.value)} className={inputCls} autoComplete="name" />
           </div>
           <div>
+            <label htmlFor="auth-reg-phone" className={labelCls}>Телефон (для связи по заказам)</label>
+            <input id="auth-reg-phone" type="tel" value={regPhone} onChange={(e) => setRegPhone(e.target.value)} className={inputCls} placeholder="+7 900 000-00-00" autoComplete="tel" />
+          </div>
+          <fieldset>
+            <legend className={labelCls}>Кем вы на платформе</legend>
+            <div className="mt-1 grid grid-cols-3 gap-2">
+              {([
+                { id: 'client', label: 'Покупатель', hint: 'Заказывать десерты' },
+                { id: 'conditer', label: 'Кондитер', hint: 'Продавать изделия' },
+                { id: 'courier', label: 'Курьер', hint: 'Доставлять заказы' },
+              ] as const).map((r) => (
+                <label
+                  key={r.id}
+                  className={`cursor-pointer rounded-xl border p-2.5 text-center text-xs transition ${
+                    regRole === r.id ? 'border-berry bg-berry-tint text-berry' : 'border-line text-graphite-soft hover:bg-powder-soft'
+                  }`}
+                >
+                  <input type="radio" name="reg-role" value={r.id} checked={regRole === r.id} onChange={() => setRegRole(r.id)} className="sr-only" />
+                  <span className="block font-medium">{r.label}</span>
+                  <span className="mt-0.5 block text-[10px] leading-tight text-warmgray">{r.hint}</span>
+                </label>
+              ))}
+            </div>
+          </fieldset>
+          <div>
             <label htmlFor="auth-reg-email" className={labelCls}>Электронная почта</label>
             <input id="auth-reg-email" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} className={inputCls} autoComplete="email" />
           </div>
@@ -217,7 +246,7 @@ export function AuthTabs({ onDone, initialTab = 'login' }: { onDone?: () => void
             {busy ? 'Создаём аккаунт…' : 'Зарегистрироваться'}
           </button>
           <p className="text-center text-xs text-graphite-soft">
-            Один человек — один аккаунт. Роль кондитера/студии назначает администратор платформы.
+            Один человек — один аккаунт. Кондитеру доступен кабинет каталога (карточки проходят модерацию), остальные роли назначает администратор.
           </p>
         </form>
       )}
