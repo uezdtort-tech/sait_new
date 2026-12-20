@@ -98,8 +98,9 @@ for (const [slug, description] of PERMISSIONS) {
 const MATRIX = {
   guest: ['ai.use'],
   client: ['orders.create', 'orders.read_assigned', 'orders.report_payment', 'finance.read_own', 'recipes.purchase', 'reviews.create', 'ai.use', 'chat.use', 'loyalty.redeem'],
-  conditer: ['catalog.create', 'catalog.pause', 'catalog.delete_own', 'orders.read_assigned', 'orders.accept', 'orders.reject', 'orders.change_stage', 'orders.handoff', 'orders.confirm_payment', 'finance.read_own', 'payout.request', 'recipes.create', 'recipes.publish', 'ai.use', 'chat.use', 'loyalty.redeem'],
-  studio: ['catalog.create', 'catalog.publish', 'catalog.pause', 'catalog.delete_own', 'orders.read_assigned', 'orders.accept', 'orders.reject', 'orders.change_stage', 'orders.handoff', 'orders.confirm_payment', 'finance.read_own', 'payout.request', 'recipes.create', 'recipes.publish', 'ai.use', 'chat.use'],
+  // Cake Builder (ТЗ §3.5–3.6): клиент формирует проект, исполнитель отвечает предложением
+  conditer: ['catalog.create', 'catalog.pause', 'catalog.delete_own', 'orders.read_assigned', 'orders.accept', 'orders.reject', 'orders.change_stage', 'orders.handoff', 'orders.confirm_payment', 'finance.read_own', 'payout.request', 'recipes.create', 'recipes.publish', 'ai.use', 'chat.use', 'loyalty.redeem', 'builder.offer'],
+  studio: ['catalog.create', 'catalog.publish', 'catalog.pause', 'catalog.delete_own', 'orders.read_assigned', 'orders.accept', 'orders.reject', 'orders.change_stage', 'orders.handoff', 'orders.confirm_payment', 'finance.read_own', 'payout.request', 'recipes.create', 'recipes.publish', 'ai.use', 'chat.use', 'builder.offer'],
   corporate_client: ['orders.create', 'orders.read_assigned', 'orders.report_payment', 'finance.read_own', 'ai.use', 'chat.use'],
   supplier: ['catalog.create', 'catalog.publish', 'orders.read_assigned', 'finance.read_own', 'ai.use', 'chat.use'],
   wholesaler: ['catalog.create', 'catalog.publish', 'orders.read_assigned', 'finance.read_own', 'ai.use', 'chat.use'],
@@ -123,7 +124,7 @@ const MATRIX = {
   recipe_developer: ['recipes.create', 'recipes.publish', 'ai.use', 'chat.use'],
   loyalty_partner: ['loyalty.accrue', 'loyalty.redeem', 'partner.api', 'finance.read_own', 'ai.use', 'chat.use'],
   franchisee: ['orders.read_assigned', 'audit.read', 'ai.use', 'chat.use'],
-  admin: ['catalog.moderate', 'reviews.moderate', 'users.grant_role', 'audit.read', 'notifications.admin', 'payout.approve', 'users.suspend', 'admin.panel', 'ai.use', 'chat.use', 'support.read_threads', 'support.reply', 'moderation.review'],
+  admin: ['catalog.moderate', 'reviews.moderate', 'users.grant_role', 'audit.read', 'notifications.admin', 'payout.approve', 'users.suspend', 'admin.panel', 'ai.use', 'chat.use', 'support.read_threads', 'support.reply', 'moderation.review', 'builder.manage', 'builder.offer'],
   super_admin: PERMISSIONS.map(p => p[0]),
   ai_assistant: ['ai.use', 'chat.use'],
 };

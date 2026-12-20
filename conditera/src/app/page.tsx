@@ -14,7 +14,7 @@ const CATEGORIES = [
   { slug: 'desserts', title: 'Десерты', icon: Candy },
   { slug: 'baking', title: 'Выпечка', icon: Croissant },
   { slug: 'chocolate', title: 'Наборы', icon: Gift },
-  { slug: '__custom', title: 'Индивидуальный заказ', icon: Star, href: '/catalog?custom=1' },
+  { slug: '__custom', title: 'Конструктор торта', icon: Star, href: '/constructor' },
 ];
 
 export default async function HomePage() {

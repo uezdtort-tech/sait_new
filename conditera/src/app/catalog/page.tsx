@@ -187,7 +187,7 @@ export default async function CatalogPage({ searchParams }: { searchParams: Prom
               <p className="font-semibold text-graphite">Ничего не найдено</p>
               <p className="mt-2 text-sm text-graphite-soft">
                 Попробуйте убрать часть фильтров, поискать другую категорию или
-                <Link href="/catalog?custom=1" className="link-action"> создать индивидуальный проект</Link> — кондитеры пришлют предложения.
+                <Link href="/constructor" className="link-action"> создать индивидуальный проект в конструкторе</Link> — кондитеры пришлют предложения.
               </p>
             </div>
           ) : (

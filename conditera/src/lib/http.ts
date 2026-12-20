@@ -123,3 +123,4 @@ export function money(minor: number, currency = 'RUB'): string {
 export function formatMoneyPrecise(minor: number, currency = 'RUB'): string {
   return new Intl.NumberFormat('ru-RU', { style: 'currency', currency }).format(minor / 100);
 }
+// Клиентские компоненты импортируют те же функции из '@/lib/money' (без next/server-зависимостей)

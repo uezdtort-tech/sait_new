@@ -47,5 +47,6 @@ from (
   from public.orders where order_number is null
 ) v where o.id = v.id;
 -- Sequence продолжить после backfill-номеров (иначе nextval дублирует существующие)
+-- (max+1, is_called=false) — корректно и для пустой таблицы заказов (не выдаёт setval(0))
 select setval('public.orders_number_seq',
-  coalesce((select max((regexp_replace(order_number, '^.*-', ''))::bigint) from public.orders where order_number is not null), 0), true);
+  coalesce((select max((regexp_replace(order_number, '^.*-', ''))::bigint) from public.orders where order_number is not null), 0) + 1, false);

@@ -3,10 +3,11 @@
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useState } from 'react';
-import { Heart, LogOut, Search, ShoppingCart, UserRound, Sparkles } from 'lucide-react';
+import { Heart, LogOut, Search, ShoppingCart, UserRound, Sparkles, ChefHat, ShieldCheck } from 'lucide-react';
 import { useCartStore } from '@/lib/cart-store';
 import { apiPost } from '@/lib/api-client';
 import { AuthModal } from '@/components/auth-modal';
+import { ThemeSwitcher } from '@/components/theme-switcher';
 
 export type HeaderItem = { slug: string; title: string; path: string };
 export type HeaderUser = { name: string; roles: string[]; activeRole: string } | null;
@@ -82,9 +83,20 @@ export function SiteHeader({ items, user }: { items: HeaderItem[]; user: HeaderU
         </form>
 
         <div className="ml-auto flex items-center gap-1">
+          <ThemeSwitcher />
           <Link href="/assistant" className="rounded-full p-2.5 text-graphite-soft hover:bg-powder-soft touch-target" title="AI-помощник" aria-label="AI-помощник">
             <Sparkles className="h-5 w-5 text-berry" />
           </Link>
+          {user?.roles.some((r) => r === 'conditer' || r === 'studio') && (
+            <Link href="/workshop" className="rounded-full p-2.5 text-graphite-soft hover:bg-powder-soft touch-target" title="Мастерская кондитера" aria-label="Мастерская">
+              <ChefHat className="h-5 w-5" />
+            </Link>
+          )}
+          {user?.roles.some((r) => r === 'admin' || r === 'super_admin') && (
+            <Link href="/admin" className="rounded-full p-2.5 text-graphite-soft hover:bg-powder-soft touch-target" title="Панель администратора" aria-label="Админ-панель">
+              <ShieldCheck className="h-5 w-5" />
+            </Link>
+          )}
           {user ? (
             <>
               <Link href="/cabinet" className="rounded-full p-2.5 text-graphite-soft hover:bg-powder-soft touch-target" title="Личный кабинет" aria-label="Кабинет">

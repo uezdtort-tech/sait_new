@@ -22,13 +22,15 @@
 | moderation.review / hide / restore | споры и контент |
 | cms.edit / cms.publish | контент |
 | ai.use / chat.use | ассистент и чат |
+| builder.manage | словарь конструктора (админ) |
+| builder.offer | заявки конструктора и предложения (conditer/studio) |
 
 ## Матрица (ключевые роли; полный список — 30 ролей в БД)
 
 | Роль | Разрешения (сокр.) |
 |---|---|
 | guest | ai.use |
-| client | orders.create/read_assigned/report_payment, recipes.purchase, reviews.create, loyalty.redeem, finance.read_own, ai.use, chat.use, catalog.create (индивидуальный проект) |
+| client | orders.create/read_assigned/report_payment, recipes.purchase, reviews.create, loyalty.redeem, finance.read_own, ai.use, chat.use, catalog.create (индивидуальный проект) — проект из конструктора создаётся под orders.create |
 | conditer | catalog.create/pause/delete_own, orders.accept/reject/change_stage/handoff/confirm_payment/read_assigned, recipes.create/publish, payout.request, finance.read_own, ai.use, chat.use |
 | studio | всё как conditer + catalog.publish |
 | corporate_client / event_organizer / food_service | orders.create/read_assigned/report_payment, finance.read_own, ai.use, chat.use |

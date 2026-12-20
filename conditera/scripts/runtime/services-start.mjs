@@ -21,6 +21,15 @@ function portUp(url) {
 execFileSync('node', [`${ROOT}/scripts/runtime/db-start.mjs`], { stdio: 'inherit' });
 
 // 2. Next.js (prod, порт 3000)
+// Секреты для standalone-режима: `next start` с output:standalone не грузит .env.local
+// сам — экспортируем ключевые переменные в окружение (как это делает start.sh в проде).
+const envLocalPath = resolve(ROOT, '.env.local');
+if (existsSync(envLocalPath)) {
+  for (const line of readFileSync(envLocalPath, 'utf8').split('\n')) {
+    const m = line.match(/^([A-Z0-9_]+)=(.*)$/);
+    if (m && process.env[m[1]] === undefined) process.env[m[1]] = m[2];
+  }
+}
 if (portUp('http://127.0.0.1:3000/api/health')) {
   console.log('[run] Next.js уже запущен');
 } else {

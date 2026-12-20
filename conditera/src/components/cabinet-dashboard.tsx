@@ -79,6 +79,7 @@ export function CabinetDashboard({ user, orders, loyaltyPoints, myProductsCount,
             <Link href="/cabinet/catalog" className="rounded-lg bg-berry px-4 py-2 font-medium text-white hover:bg-berry-deep touch-target">Мой каталог ({myProductsCount})</Link>
           )}
           <Link href="/loyalty" className="rounded-lg border border-berry px-4 py-2 font-medium text-berry-deep hover:bg-berry-tint touch-target">Бонусы: {loyaltyPoints}</Link>
+          <Link href="/my-projects" className="rounded-lg border border-line px-4 py-2 font-medium text-graphite hover:bg-powder-soft touch-target">Мои проекты (конструктор)</Link>
           {unreadNotifications > 0 && (
             <Link href="/cabinet/notifications" className="rounded-lg border border-amber-400 bg-amber-50 px-4 py-2 font-medium text-amber-800 touch-target">
               Уведомления: {unreadNotifications}

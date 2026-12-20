@@ -54,3 +54,11 @@ npm run db:seed       # повтор не дублирует данные (пр�
 - `public.media` — загруженные изображения товаров (bytea ≤ 4 МБ, png/jpeg/webp/gif), раздача `GET /api/media/[id]`; `photos` карточки — массив до 10 URL, главное = первое.
 - `auth.identities` — OAuth-идентичности (yandex/vk/google), unique(provider, provider_user_id); автосвязка по email запрещена (ТЗ §9.4).
 - Матрица RBAC: сид синхронизирует `role_permissions` (201 строк; `catalog.create` исключён у роли client — покупатель не создаёт карточки).
+
+## Cake Builder (миграция 20261220000000, ТЗ §3.5–3.6)
+
+- `cake_components` — словарь конструктора: kind (shape/base/filling/soaking/coating/style/decor), slug, name, price_minor + price_unit (fixed/per_kg), allergens[], is_active. Демо-словарь засеян миграцией; управление — админ-панель (builder.manage).
+- `cake_projects` — проект изделия (Cake Project): все поля ТЗ §3.5 (тип/повод/дата/гости, форма/ярусы/вес, основа/начинка/пропитка/покрытие, палитра/стиль, надпись, decorations jsonb ≤5 элементов с позицией/масштабом/поворотом/описанием, dietary, бюджет, город/адрес/способ/окно, ref_urls, comment), estimate_minor — ориентировочная стоимость (не финальная), status: submitted → offer_received → accepted/declined/cancelled; accepted фиксирует assigned_conditer_id и order_id.
+- `cake_offers` — предложения исполнителей: price/composition/lead_days/delivery_terms/notes, status sent/accepted/declined/withdrawn. Триггер `cake_offers_immutable` запрещает менять цену/состав/срок задним числом (ТЗ §3.6: история переговоров не переписывается). Лимит предложений на заявку — 5 (`CAKE_OFFER_LIMIT`).
+
+API: `/api/builder/components|projects|inbox|offers|offers/[id]/decision`, админ — `/api/admin/cake-components`, `/api/admin/users`, `/api/admin/panel` (аудит/модерация).

@@ -46,6 +46,14 @@ export default async function RootLayout({ children }: { children: React.ReactNo
 
   return (
     <html lang="ru" suppressHydrationWarning className={`${playfair.variable} ${manrope.variable}`}>
+      <head>
+        {/* Цветовая схема без вспышки: применяется до первой отрисовки (localStorage → data-scheme) */}
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `try{var s=localStorage.getItem('conditera-scheme');if(s&&['berry','caramel','mint','lavender','cocoa'].indexOf(s)>=0)document.documentElement.dataset.scheme=s;}catch(e){}`,
+          }}
+        />
+      </head>
       <body className="min-h-screen flex flex-col bg-milk text-graphite antialiased">
         <Providers>
           <SiteHeader items={header} user={user ? { name: user.display_name, roles: user.roles, activeRole: user.active_role_context } : null} />
