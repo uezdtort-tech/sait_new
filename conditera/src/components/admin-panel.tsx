@@ -40,11 +40,11 @@ export function AdminPanel() {
       p.type === 'create'
         ? apiPost<{ message: string }>('/api/admin/cake-components', {
             kind: p.body.kind, name: p.body.name, slug: p.body.slug || p.body.name,
-            price_minor: Math.round(Number(p.body.price || 0) * 100), price_unit: p.body.unit,
+            price_rub: p.body.price || '0', price_unit: p.body.unit,
           })
         : p.type === 'toggle'
           ? apiPatch<{ message: string }>(`/api/admin/cake-components/${p.id}`, { is_active: p.is_active })
-          : apiPatch<{ message: string }>(`/api/admin/cake-components/${p.id}`, { price_minor: p.price_minor }),
+          : apiPatch<{ message: string }>(`/api/admin/cake-components/${p.id}`, { price_rub: String(p.price_minor / 100) }),
     onSuccess: (res: { ok: boolean; data?: { message?: string }; error?: { message: string } }) => {
       if (res.ok) { toast.success(res.data?.message ?? 'Готово'); qc.invalidateQueries({ queryKey: ['admin-comps'] }); }
       else toast.error(res.error?.message ?? 'Ошибка');

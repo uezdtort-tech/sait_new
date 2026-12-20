@@ -56,6 +56,24 @@ for (const r of ['anon', 'authenticated', 'service_role', 'authenticator']) {
     psql(`DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname='${r}') THEN CREATE ROLE ${r} NOLOGIN; ELSE NULL; END IF; END $$;`);
   } catch (e) { console.error(`[bootstrap] роль ${r}:`, e.message); }
 }
+// Роли контуров приложения: conditera_app (runtime, INHERIT — наследует service_role для RLS-политик)
+// и conditera_migrator (миграции/сид). CREATE/ALTER ROLE — зона администратора кластера (bootstrap).
+for (const [r, opts] of [['conditera_app', 'LOGIN INHERIT'], ['conditera_migrator', 'LOGIN']]) {
+  try {
+    psql(`DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname='${r}') THEN CREATE ROLE ${r} ${opts}; ELSE NULL; END IF; END $$;`);
+  } catch (e) { console.error(`[bootstrap] роль ${r}:`, e.message); }
+}
+// Idempotent-нормализация атрибутов (роль могла быть создана ранее с другим набором)
+try { psql(`ALTER ROLE conditera_app INHERIT;`); } catch (e) { console.error('[bootstrap] inherit:', e.message); }
+// Пароль runtime-роли — только из окружения (prod: scram); в dev trust-аутентификация 127.0.0.1
+if (process.env.CONDITERA_DB_PASSWORD) {
+  try { psql(`ALTER ROLE conditera_app PASSWORD '${process.env.CONDITERA_DB_PASSWORD.replace(/'/g, "''")}'`); } catch (e) { console.error('[bootstrap] password:', e.message); }
+}
+try {
+// inherit=true на самом membership (PG16+): атрибут фиксируется в момент GRANT — обновляем явно
+  psql(`GRANT service_role TO conditera_app WITH INHERIT TRUE;`);
+} catch (e) { console.error('[bootstrap] grant service_role:', e.message); }
+
 try {
   psql(`GRANT anon, authenticated, service_role TO authenticator;`);
 } catch { /* уже выдано */ }

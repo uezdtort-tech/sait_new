@@ -1,7 +1,7 @@
 // E2E Cake Builder (ТЗ §3.5–3.6) + роли + темы:
 // конструктор → заявка → предложение кондитера (неизменность) → принятие → заказ;
 // админ: пользователи/роли, словарь, аудит; цветовые схемы и тёмная тема.
-const { chromium } = require('/home/z/.npm-global/lib/node_modules/playwright');
+const { chromium } = require('playwright');
 
 const BASE = 'http://127.0.0.1:3000';
 const OUT = '/tmp/e2e-builder';
@@ -10,7 +10,7 @@ let failures = 0;
 
 // Чистим тестовую учётку Евы (повторный прогон: 409 при регистрации)
 async function pgCleanup() {
-  const { Client } = require('/home/z/my-project/conditera/node_modules/pg');
+  const { Client } = require('pg');
   const c = new Client({ connectionString: 'postgresql://postgres:postgres@127.0.0.1:5432/conditera' });
   await c.connect();
   const uids = (await c.query(`select id from auth.users where email like 'eva-%'`)).rows.map(r => r.id);
@@ -236,7 +236,7 @@ async function main() {
   await them.context().close();
 
   console.log('--- 6. БД: неизменность предложения и снимок заказа ---');
-  const { Client } = require('/home/z/my-project/conditera/node_modules/pg');
+  const { Client } = require('pg');
   const c = new Client({ connectionString: 'postgresql://postgres:postgres@127.0.0.1:5432/conditera' });
   await c.connect();
   const proj = await c.query(`select id, status, estimate_minor, order_id from public.cake_projects where user_id = (select id from profiles where display_name = 'Ева Конструктор') limit 1`);

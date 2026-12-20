@@ -90,3 +90,29 @@ psql -h <отдельный-хост> -U postgres -d conditera -c "select count(
 ```
 
 Производственная готовность подтверждается только фактическим restore-упражнением на отдельном PostgreSQL 17 (ТЗ §9.10). Локальная копия на том же компьютере внешним бэкапом не считается.
+
+## Контуры БД (миграции 20261222000000–20261227000000)
+
+Приложение НЕ подключается под суперпользователем. Три контура:
+
+| Роль | Кто использует | Полномочия |
+|---|---|---|
+| `postgres` | только bootstrap (`db-bootstrap.mjs`) | администратор кластера: initdb, расширения, CREATE/ALTER ROLE |
+| `conditera_migrator` | `db-migrate.mjs`, `seed.mjs` | владелец всех объектов conditera, DDL на public |
+| `conditera_app` | Next.js, chat-сервис, worker (`lib/db.ts`) | CRUD под RLS, NOBYPASSRLS, наследует `service_role` (RLS-политики пропускают) |
+
+- Пароли: `CONDITERA_DB_PASSWORD` (app) и `CONDITERA_MIGRATE_DB_PASSWORD` (migrator) — только из окружения; в dev — trust-аутентификация на 127.0.0.1, в prod (start.sh) роль получает пароль из env.
+- RLS включён на всех 65 таблицах public и auth.*; границы пользователя — политики `authenticated` через `auth.uid()`, серверный контур — `service_role`.
+- Негативные проверки (`scripts/e2e-security.cjs`): DDL под app запрещён, эскалация роли запрещена, системные колонки auth.users недоступны.
+
+## Docker-стек (Вариант A, docker/)
+
+`docker/compose.yml` поднимает полный стек: postgres:17 + настоящий Supabase GoTrue + PostgREST + Storage-API + Kong (DB-less, declarative `docker/kong/kong.yml` с реальными upstream) + приложение (Dockerfile: standalone + миграции в контуре migrator). Запуск:
+
+```bash
+docker compose --env-file .env.docker up -d --wait
+curl -s http://localhost:8000/auth/v1/health   # GoTrue через Kong: {"version":"..."}
+curl -s http://127.0.0.1:3000/api/health
+```
+
+До миграции на GoTrue приложение продолжает использовать собственную auth-схему `auth.*` (bcrypt + ротация refresh-токенов) — она совместима со структурой таблиц GoTrue (users/sessions/refresh_tokens/identities), но НЕ является GoTrue. Перенос учёток — отдельным шагом после запуска стека.

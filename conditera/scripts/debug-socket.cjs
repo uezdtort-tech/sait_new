@@ -1,5 +1,5 @@
 // Диагностика подключения socket.io на /support: console + network.
-const { chromium } = require('/home/z/.npm-global/lib/node_modules/playwright');
+const { chromium } = require('playwright');
 
 (async () => {
   const browser = await chromium.launch();

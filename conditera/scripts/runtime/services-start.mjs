@@ -4,7 +4,8 @@ import { spawn, execFileSync } from 'node:child_process';
 import { mkdirSync, existsSync, readFileSync, appendFileSync, unlinkSync } from 'node:fs';
 import { resolve } from 'node:path';
 
-const ROOT = '/home/z/my-project/conditera';
+// Корень проекта — от расположения скрипта (переносимость между средами)
+const ROOT = resolve(import.meta.dirname, '..', '..');
 const LOG = resolve(ROOT, 'runtime/logs');
 mkdirSync(LOG, { recursive: true });
 

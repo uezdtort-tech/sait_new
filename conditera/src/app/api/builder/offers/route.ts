@@ -4,6 +4,7 @@
 import { withTransaction, queryOne } from '@/lib/db';
 import { apiHandler, currentUser, HTTP, ok, rateLimit, clientIp } from '@/lib/http';
 import { logAudit } from '@/lib/rbac';
+import { parseAmountToMinorRub } from '@/lib/money';
 
 export async function POST(req: Request) {
   return apiHandler(
@@ -15,9 +16,17 @@ export async function POST(req: Request) {
       if (!user.permissions.includes('builder.offer')) return HTTP.forbidden('Отправлять предложения могут исполнители');
 
       const body = (await req.json().catch(() => null)) as
-        { project_id?: string; price_minor?: number; composition?: string; lead_days?: number; delivery_terms?: string; notes?: string } | null;
+        { project_id?: string; price_rub?: string | number; price_minor?: number; composition?: string; lead_days?: number; delivery_terms?: string; notes?: string } | null;
       if (!body?.project_id) return HTTP.badRequest('Не указан проект');
-      if (!body.price_minor || body.price_minor <= 0) return HTTP.badRequest('Укажите цену предложения в копейках');
+      // Цена приходит строкой в рублях и парсится сервером целочисленно (Этап D)
+      let priceMinor: number | null = null;
+      if (body.price_rub != null && String(body.price_rub).trim() !== '') {
+        priceMinor = parseAmountToMinorRub(body.price_rub);
+        if (priceMinor == null) return HTTP.badRequest('Цена предложения: некорректная сумма', 'BAD_AMOUNT');
+      } else if (body.price_minor != null) {
+        priceMinor = Math.trunc(Number(body.price_minor));
+      }
+      if (!priceMinor || priceMinor <= 0) return HTTP.badRequest('Укажите цену предложения');
       if (!body.composition?.trim()) return HTTP.badRequest('Опишите состав и объём (ТЗ §3.6: каждый исполнитель отвечает собственным предложением)');
 
       const project = await queryOne<{ id: string; user_id: string; status: string }>(
@@ -40,14 +49,14 @@ export async function POST(req: Request) {
         const res = await c.query<{ id: string }>(
           `insert into public.cake_offers(project_id, conditer_id, price_minor, composition, lead_days, delivery_terms, notes)
            values ($1,$2,$3,$4,$5,$6,$7) returning id`,
-          [project.id, user.id, Math.round(body.price_minor!), body.composition!.trim().slice(0, 2000),
+          [project.id, user.id, priceMinor, body.composition!.trim().slice(0, 2000),
            body.lead_days ?? null, body.delivery_terms?.trim().slice(0, 500) || null, body.notes?.trim().slice(0, 500) || null]
         );
         const id = res.rows[0]?.id;
         if (!id) throw new Error('OFFER_INSERT_NO_RESULT');
         await c.query(`update public.cake_projects set status = 'offer_received', updated_at = now() where id = $1 and status = 'submitted'`, [project.id]);
         await c.query(`insert into public.audit_log(actor_user_id, action, target_type, target_id, meta) values ($1,'builder.offer_create','cake_offer',$2,$3::jsonb)`,
-          [user.id, id, JSON.stringify({ project_id: project.id, price_minor: body.price_minor })]);
+          [user.id, id, JSON.stringify({ project_id: project.id, price_minor: priceMinor })]);
         return id;
       });
 

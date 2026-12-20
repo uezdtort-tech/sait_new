@@ -35,17 +35,21 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
       return HTTP.conflict('Расчёт уже подтверждён ранее', 'SETTLEMENT_ALREADY_CONFIRMED');
     }
 
-    await withTransaction(async (c) => {
+    // Гонка двух параллельных confirm разрешается атомарным guard'ом статуса:
+    // выигравший запрос возвращает transitioned=true, проигравший — честный 409, без двойных записей.
+    const result = await withTransaction(async (c) => {
+      const transition = await c.query(
+        `update public.orders set status = 'payment_confirmed', payment_confirmed_at = now(), updated_at = now()
+         where id = $1 and status = 'payment_reported'
+         returning id`,
+        [id]
+      );
+      if (!transition.rows[0]) return { transitioned: false as const };
       await c.query(
         `update public.direct_settlements
          set status = 'confirmed', confirmed_by = $2, confirmed_at = now(), updated_at = now()
          where order_id = $1 and status = 'reported'`,
         [id, user.id]
-      );
-      await c.query(
-        `update public.orders set status = 'payment_confirmed', payment_confirmed_at = now(), updated_at = now()
-         where id = $1 and status = 'payment_reported'`,
-        [id]
       );
       await c.query(
         `insert into public.order_status_history(order_id, from_status, to_status, actor_id, note)
@@ -56,15 +60,17 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
       await c.query(
         `insert into public.financial_ledger_entries(id, transaction_id, account_code, direction, amount_minor, currency, order_id, actor_user_id, note, idempotency_key)
          values (gen_random_uuid(), $1, 'external_direct_settlement', 'credit', $2, 'RUB', $3, $4, 'Прямой расчёт покупатель↔кондитер (вне платформы): подтверждение сторон', $5),
-                (gen_random_uuid(), $1, 'external_direct_settlement', 'debit', $2, 'RUB', $3, $4, 'Прямой расчёт покупатель↔кондитер (вне платформы): фиксация суммы', $6)`,
+                (gen_random_uuid(), $1, 'external_direct_settlement', 'debit', $2, 'RUB', $3, $4, 'Прямой расчёт покупатель↔кондитер (вне платформы): фиксация суммы', $6)
+         on conflict (idempotency_key) do nothing`,
         [randomUUID(), order.total_minor, id, user.id, `direct-credit:${id}`, `direct-debit:${id}`]
       );
       await c.query(
         `insert into public.outbox_events(event_type, payload) values ('payment.confirmed', $1::jsonb)`,
         [JSON.stringify({ order_id: id, client_id: order.client_id, conditer_id: user.id, amount_minor: order.total_minor })]
       );
-      // Бонусные баллы покупателю за оплаченный заказ (5% от суммы, минимум 10)
-      const bonus = Math.max(10, Math.floor((Number(order.total_minor) / 100) * 0.05));
+      // Бонусные баллы покупателю за оплаченный заказ (5% от суммы, минимум 10) —
+      // целочисленная арифметика в копейках (Этап D): floor(total_minor * 5 / 1000)
+      const bonus = Math.max(10, Math.floor((Number(order.total_minor) * 5) / 1000));
       await c.query(`insert into public.loyalty_accounts(user_id) values ($1) on conflict (user_id) do nothing`, [order.client_id]);
       await c.query(
         `insert into public.loyalty_transactions(account_id, delta, reason, order_id, idempotency_key)
@@ -77,7 +83,11 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
         [order.client_id, bonus, `order-bonus:${id}`]
       );
       await c.query(`insert into public.audit_log(actor_user_id, action, target_type, target_id, meta) values ($1,'payment.confirmed','order',$2,$3::jsonb)`, [user.id, id, JSON.stringify({ amount_minor: order.total_minor })]);
+      return { transitioned: true as const };
     });
+    if (!result.transitioned) {
+      return HTTP.conflict('Заказ уже обработан другим запросом', 'ORDER_STATE_CONFLICT', { current_state: 'payment_confirmed' });
+    }
 
     return ok({
       order_id: id,

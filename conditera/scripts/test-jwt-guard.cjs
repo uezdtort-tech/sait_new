@@ -1,7 +1,7 @@
 // Проверка прод-политики JWT_SECRET (ленивый fail-fast):
 //  1) prod-сервер БЕЗ JWT_SECRET: попытка входа не создаёт сессию, в логе — наша ошибка guard-а;
 //  2) prod-сервер С JWT_SECRET: вход проходит → /cabinet.
-const { chromium } = require('/home/z/.npm-global/lib/node_modules/playwright');
+const { chromium } = require('playwright');
 const { spawn, execSync } = require('node:child_process');
 
 const PORT = 3111;

@@ -1,6 +1,6 @@
 // E2E полноценного профиля: регистрация с выбором роли и телефоном → шапка профиля,
 // личные данные, контакты/адрес, уведомления, аватар (загрузка/выдача/удаление), смена пароля.
-const { chromium } = require('/home/z/.npm-global/lib/node_modules/playwright');
+const { chromium } = require('playwright');
 
 const BASE = 'http://127.0.0.1:3000';
 let failures = 0;

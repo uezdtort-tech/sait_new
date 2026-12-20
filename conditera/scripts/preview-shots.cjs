@@ -1,5 +1,5 @@
 // Предварительный просмотр редизайна: свежие скриншоты ключевых страниц → download/preview/.
-const { chromium } = require('/home/z/.npm-global/lib/node_modules/playwright');
+const { chromium } = require('playwright');
 const { mkdirSync } = require('node:fs');
 
 const OUT = '/home/z/my-project/download/preview';

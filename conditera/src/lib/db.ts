@@ -19,7 +19,10 @@ export const pool =
   new Pool({
     host: readEnv('PGHOST') || '127.0.0.1',
     port: Number(readEnv('PGPORT') || 5432),
-    user: readEnv('PGSUPERUSER') || 'postgres',
+    // Runtime-контур: отдельная роль conditera_app (не суперпользователь, RLS enforced).
+    // Пароль — только из окружения (CONDITERA_DB_PASSWORD); в dev — trust-аутентификация на 127.0.0.1.
+    user: readEnv('CONDITERA_DB_USER') || 'conditera_app',
+    password: readEnv('CONDITERA_DB_PASSWORD') || undefined,
     database: DB_NAME,
     max: 10,
     idleTimeoutMillis: 30_000,

@@ -1,7 +1,7 @@
 // E2E авторизации: модалка с вкладками, соцкнопки (честное «не настроено»),
 // email-вход с ролевым редиректом (кондитер → /cabinet/catalog, клиент → /cabinet),
 // восстановление пароля через вкладку. Скриншоты → download/preview/.
-const { chromium } = require('/home/z/.npm-global/lib/node_modules/playwright');
+const { chromium } = require('playwright');
 const { Client } = require('pg');
 
 const BASE = 'http://127.0.0.1:3000';

@@ -1,5 +1,5 @@
 // Скриншоты редизайна для визуальной проверки (главная, каталог, товар, корзина).
-const { chromium } = require('/home/z/.npm-global/lib/node_modules/playwright');
+const { chromium } = require('playwright');
 
 const PAGES = [
   ['home', 'http://127.0.0.1:3000/'],

@@ -5,7 +5,8 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, rmSync } from 'node:fs';
 import { resolve } from 'node:path';
 
-const ROOT = '/home/z/my-project/conditera';
+// Корень проекта — от расположения скрипта (переносимость между средами)
+const ROOT = resolve(import.meta.dirname, '..', '..');
 const RT = resolve(ROOT, 'runtime');
 const PG_DIR = resolve(RT, 'pg');
 

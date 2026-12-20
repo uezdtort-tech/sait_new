@@ -1,6 +1,6 @@
 // E2E UI: кондитер заполняет карточку (3 фото + аллергены + сахарозаменители) → модерация → витрина.
 // Проверка галереи: главное = 1-е, миниатюры ниже, клик меняет главное. Скриншоты → download/preview/.
-const { chromium } = require('/home/z/.npm-global/lib/node_modules/playwright');
+const { chromium } = require('playwright');
 const { execFileSync } = require('node:child_process');
 const { Client } = require('pg');
 
@@ -121,14 +121,14 @@ async function pg() {
   if (!after.thirdSelected) fail('третья миниатюра не активна после клика');
   await page.screenshot({ path: `${OUT}/12-new-product-gallery.png`, fullPage: true });
 
-  // --- существующий товар: медовик (4 фото, аллергены) ---
+  // --- существующий товар: медовик (5 фото в сиде, аллергены) ---
   await page.goto(`${BASE}/product/tor-medovik-uezdnyy`, { waitUntil: 'networkidle' });
   const med = await page.evaluate(() => ({
     thumbs: document.querySelectorAll('[role="option"]').length,
     chips: [...document.querySelectorAll('.chip')].map((c) => c.textContent?.trim()),
   }));
   console.log('[medovik]', JSON.stringify(med));
-  if (med.thumbs !== 4) fail(`медовик: миниатюр ${med.thumbs}, ожидали 4`);
+  if (med.thumbs !== 5) fail(`медовик: миниатюр ${med.thumbs}, ожидали 5 (сид)`);
   await page.click('[role="option"] >> nth=1');
   await page.waitForTimeout(400);
   await page.screenshot({ path: `${OUT}/13-medovik-gallery.png`, fullPage: true });

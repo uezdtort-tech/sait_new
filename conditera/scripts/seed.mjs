@@ -22,8 +22,22 @@ if (existsSync(envPath)) {
 
 const DEMO_PASSWORD = 'Demo1234!';
 
-const client = new Client({ connectionString: `postgresql://${env.PGSUPERUSER || 'postgres'}@${env.PGHOST || '127.0.0.1'}:${env.PGPORT || 5432}/${env.PGDATABASE || 'conditera'}` });
-await client.connect();
+// Контур сида = контур миграций: conditera_migrator, если роль уже существует
+async function connectSeed() {
+  const base = `postgresql://${env.PGSUPERUSER || 'postgres'}@${env.PGHOST || '127.0.0.1'}:${env.PGPORT || 5432}/${env.PGDATABASE || 'conditera'}`;
+  const admin = new Client({ connectionString: base });
+  await admin.connect();
+  const hasRole = (await admin.query(`select to_regrole('conditera_migrator') is not null as ok`)).rows[0].ok;
+  if (!hasRole) return admin;
+  await admin.end();
+  const migrator = new Client({
+    host: env.PGHOST || '127.0.0.1', port: Number(env.PGPORT || 5432), user: 'conditera_migrator',
+    password: process.env.CONDITERA_MIGRATE_DB_PASSWORD || undefined, database: env.PGDATABASE || 'conditera',
+  });
+  await migrator.connect();
+  return migrator;
+}
+const client = await connectSeed();
 
 const up = async (sql, params) => client.query(sql, params);
 

@@ -6,7 +6,7 @@
 //  - админ-гейт /stats, /broadcast (честное состояние без channelId);
 //  - fail-closed: инстанс без CONDITERA_DEV_TOOLS — 503 без секрета, 401 с неверным;
 //  - Mini App: битая подпись initData → гость; корректная подпись (фейковый токен) → идентификация.
-const { chromium } = require('/home/z/.npm-global/lib/node_modules/playwright');
+const { chromium } = require('playwright');
 const { createHmac } = require('node:crypto');
 const { spawn, execSync } = require('node:child_process');
 

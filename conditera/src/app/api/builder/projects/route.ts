@@ -3,6 +3,7 @@
 import { withTransaction, queryOne } from '@/lib/db';
 import { apiHandler, currentUser, HTTP, ok } from '@/lib/http';
 import { logAudit } from '@/lib/rbac';
+import { parseAmountToMinorRub } from '@/lib/money';
 
 type ProjectInput = {
   product_type?: string;
@@ -21,6 +22,8 @@ type ProjectInput = {
   inscription?: string | null;
   decorations?: { component_id?: string; name?: string; position?: string; scale?: string; rotation?: number; description?: string }[];
   dietary?: string | null;
+  budget_min?: string | number | null;
+  budget_max?: string | number | null;
   budget_min_minor?: number | null;
   budget_max_minor?: number | null;
   city?: string | null;
@@ -79,7 +82,23 @@ export async function POST(req: Request) {
     if (body.delivery_method === 'courier' && !body.address?.trim()) {
       return HTTP.badRequest('Для доставки курьером укажите адрес');
     }
-    if (body.budget_min_minor != null && body.budget_max_minor != null && body.budget_min_minor > body.budget_max_minor) {
+    // Бюджет приходит строкой в рублях и парсится сервером целочисленно (Этап D);
+    // budget_min_minor — устаревший совместимый путь (целые копейки).
+    let budgetMinMinor: number | null = null;
+    let budgetMaxMinor: number | null = null;
+    if (body.budget_min != null && String(body.budget_min).trim() !== '') {
+      budgetMinMinor = parseAmountToMinorRub(body.budget_min);
+      if (budgetMinMinor == null) return HTTP.badRequest('Бюджет «от»: некорректная сумма', 'BAD_AMOUNT', { field: 'budget_min' });
+    } else if (body.budget_min_minor != null) {
+      budgetMinMinor = Math.trunc(Number(body.budget_min_minor));
+    }
+    if (body.budget_max != null && String(body.budget_max).trim() !== '') {
+      budgetMaxMinor = parseAmountToMinorRub(body.budget_max);
+      if (budgetMaxMinor == null) return HTTP.badRequest('Бюджет «до»: некорректная сумма', 'BAD_AMOUNT', { field: 'budget_max' });
+    } else if (body.budget_max_minor != null) {
+      budgetMaxMinor = Math.trunc(Number(body.budget_max_minor));
+    }
+    if (budgetMinMinor != null && budgetMaxMinor != null && budgetMinMinor > budgetMaxMinor) {
       return HTTP.badRequest('Бюджет: минимум не может быть больше максимума');
     }
 
@@ -112,7 +131,7 @@ export async function POST(req: Request) {
           body.base_id || null, body.filling_id || null, body.soaking_id || null, body.coating_id || null,
           body.palette?.trim().slice(0, 120) || null, body.style_id || null, body.inscription?.trim().slice(0, 200) || null,
           JSON.stringify(decors), body.dietary?.trim().slice(0, 500) || null,
-          body.budget_min_minor ?? null, body.budget_max_minor ?? null,
+          budgetMinMinor, budgetMaxMinor,
           body.city?.trim().slice(0, 80) || null, body.address?.trim().slice(0, 300) || null,
           body.delivery_method ?? 'pickup', body.delivery_window?.trim().slice(0, 120) || null,
           (body.ref_urls ?? []).filter((u) => typeof u === 'string' && u.startsWith('http')).slice(0, 5),

@@ -36,7 +36,7 @@ export function Workshop() {
   const send = useMutation({
     mutationFn: (projectId: string) => apiPost<{ message: string }>('/api/builder/offers', {
       project_id: projectId,
-      price_minor: Math.round(Number(offer.price) * 100),
+      price_rub: offer.price,
       composition: offer.composition,
       lead_days: offer.lead_days ? Number(offer.lead_days) : undefined,
       delivery_terms: offer.delivery_terms || undefined,

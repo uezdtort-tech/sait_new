@@ -1,5 +1,5 @@
 // Минимальная отладка сабмита формы карточки: слушаем консоль, pageerror, все запросы.
-const { chromium } = require('/home/z/.npm-global/lib/node_modules/playwright');
+const { chromium } = require('playwright');
 const BASE = 'http://127.0.0.1:3000';
 
 (async () => {

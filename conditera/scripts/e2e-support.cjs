@@ -1,7 +1,7 @@
 // E2E чата поддержки: аноним → приглашение войти; создание обращения клиентом;
 // realtime через основной gateway (:3000 → :3030); ответ поддержки без перезагрузки;
 // история доступна после re-login (данные из БД).
-const { chromium } = require('/home/z/.npm-global/lib/node_modules/playwright');
+const { chromium } = require('playwright');
 
 const BASE = 'http://127.0.0.1:3000';
 const SUBJ = `Тест чата e2e ${Date.now()}`;
@@ -82,7 +82,7 @@ async function main() {
   await client2.context().close();
 
   console.log('--- 5. Сообщения реально в БД ---');
-  const { Client } = require('/home/z/my-project/conditera/node_modules/pg');
+  const { Client } = require('pg');
   const c = new Client({ connectionString: 'postgresql://postgres:postgres@127.0.0.1:5432/conditera' });
   await c.connect();
   const rows = await c.query(`select count(*)::int as n from public.chat_messages m join public.chat_threads t on t.id = m.thread_id where t.subject = $1`, [SUBJ]);

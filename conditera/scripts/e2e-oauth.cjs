@@ -8,7 +8,7 @@
 //   E) вход через Google (nonce из id_token сверяется)
 //   E2) подмена nonce → отказ
 // В конце возвращает сервер без тестовых секретов.
-const { chromium } = require('/home/z/.npm-global/lib/node_modules/playwright');
+const { chromium } = require('playwright');
 const { Client } = require('pg');
 const { spawn, execSync } = require('node:child_process');
 

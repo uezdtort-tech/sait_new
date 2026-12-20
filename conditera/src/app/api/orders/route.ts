@@ -62,7 +62,9 @@ export async function POST(req: Request) {
         if (!p || !p.is_active || p.moderation_state !== 'approved') {
           return HTTP.conflict(`Товар ${item.productId} недоступен или снят с продажи`, 'PRODUCT_UNAVAILABLE', { product_id: item.productId });
         }
-        if (!(item.qty > 0)) return HTTP.badRequest('Количество должно быть положительным');
+        if (!Number.isInteger(item.qty) || item.qty < 1 || item.qty > 999) {
+          return HTTP.badRequest('Количество должно быть целым числом от 1 до 999');
+        }
       }
       // Все позиции должны быть от одного кондитера (прямой расчёт — с одним исполнителем)
       const conditerIds = new Set([...byId.values()].map((p) => p.conditer_id));
@@ -73,17 +75,19 @@ export async function POST(req: Request) {
       if (!conditerId) return HTTP.badRequest('Не определён исполнитель заказа', 'NO_CONDITER');
       if (conditerId === user.id) return HTTP.badRequest('Нельзя заказать у самого себя', 'SELF_ORDER');
 
+      // Денежная арифметика в целых копейках (Этап D): int4 цена × целое qty, граница точности 2^53
       const totalMinor = body.items.reduce((sum, item) => {
         const p = byId.get(item.productId);
-        return sum + (p ? Math.round(Number(p.price_minor) * item.qty) : 0);
+        return sum + (p ? Number(p.price_minor) * item.qty : 0);
       }, 0);
 
-      const created = await withTransaction(async (c) => {
+      const created = await withTransaction(async (c): Promise<{ orderId: string; orderNumber?: string; duplicated?: boolean }> => {
         const orderRes = await c.query<{ id: string; order_number: string }>(
           `insert into public.orders(id, client_id, conditer_id, status, total_minor, delivery_method, delivery_address,
              delivery_at, contact_name, contact_phone, comment, payment_method_hint, idempotency_key, order_number)
            values (gen_random_uuid(), $1, $2, 'new', $3, $4, $5::jsonb, $6, $7, $8, $9, $10, $11,
              'UK-' || to_char(now(), 'YYYY') || '-' || lpad(nextval('public.orders_number_seq')::text, 4, '0'))
+           on conflict (idempotency_key) do nothing
            returning id, order_number`,
           [
             user.id, conditerId, totalMinor, body.delivery_method,
@@ -93,14 +97,20 @@ export async function POST(req: Request) {
             body.payment_method_hint, idempotencyKey,
           ]
         );
-        const orderId = orderRes.rows[0]?.id;
-        if (!orderId) throw new Error('ORDER_INSERT_NO_RESULT');
+        let orderId = orderRes.rows[0]?.id;
+        if (!orderId) {
+          // Конкурентный запрос создал заказ первым: возвращаем его же (идемпотентный повтор)
+          const existing = await c.query<{ id: string }>(`select id from public.orders where idempotency_key = $1`, [idempotencyKey]);
+          orderId = existing.rows[0]?.id;
+          if (!orderId) throw new Error('ORDER_INSERT_LOST_RACE');
+          return { orderId, duplicated: true as const };
+        }
         for (const item of body.items) {
           const p = byId.get(item.productId)!;
           await c.query(
             `insert into public.order_items(order_id, product_id, kind, title_snapshot, unit_price_minor, qty, total_minor)
              values ($1,$2,'product',$3,$4,$5,$6)`,
-            [orderId, p.id, p.title, p.price_minor, item.qty, Math.round(Number(p.price_minor) * item.qty)]
+            [orderId, p.id, p.title, p.price_minor, item.qty, Number(p.price_minor) * item.qty]
           );
         }
         await c.query(
@@ -119,7 +129,11 @@ export async function POST(req: Request) {
         if (!orderNumber) throw new Error('ORDER_NUMBER_MISSING');
         return { orderId, orderNumber };
       });
-      const { orderId, orderNumber } = created;
+      const { orderId, orderNumber: orderNumberOpt, duplicated } = created;
+      const orderNumber = orderNumberOpt ?? '';
+      if (duplicated) {
+        return ok({ order_id: orderId, duplicated: true, message: 'Заказ уже создан (идемпотентный повтор)' });
+      }
 
       // Telegram-уведомление (ТЗ §Типы уведомлений): канал + личка привязанного заказчика.
       // Fire-and-forget: не блокирует ответ и не роняет уже созданный заказ.

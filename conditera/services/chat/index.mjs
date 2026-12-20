@@ -23,7 +23,9 @@ function envOf(name) {
 const pool = new Pool({
   host: envOf('PGHOST') || '127.0.0.1',
   port: Number(envOf('PGPORT') || 5432),
-  user: envOf('PGSUPERUSER') || 'postgres',
+  // Runtime-контур: conditera_app, не суперпользователь
+  user: envOf('CONDITERA_DB_USER') || 'conditera_app',
+  password: envOf('CONDITERA_DB_PASSWORD') || undefined,
   database: envOf('PGDATABASE') || 'conditera',
 });
 
