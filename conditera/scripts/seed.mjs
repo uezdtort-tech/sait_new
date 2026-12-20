@@ -209,6 +209,19 @@ if (SEED_DEMO_USERS) {
 }
 await up(`delete from public.roles where slug='partner'`);
 
+// ================= Города (справочник выбора города) =================
+const CITIES = [
+  ['tula', 'Тула', 10],
+  ['moscow', 'Москва', 20],
+  ['spb', 'Санкт-Петербург', 30],
+  ['kazan', 'Казань', 40],
+  ['nnov', 'Нижний Новгород', 50],
+  ['ekb', 'Екатеринбург', 60],
+];
+for (const [slug, name, sort] of CITIES) {
+  await up(`insert into public.cities(slug, name, sort) values ($1,$2,$3) on conflict (slug) do nothing`, [slug, name, sort]);
+}
+
 // ================= 5. Категории (дерево 2 уровней) =================
 const CATEGORIES = {
   'cakes': { title: 'Торты', children: { 'cakes-classic': 'Классические', 'cakes-wedding': 'Свадебные', 'cakes-kids': 'Детские', 'cakes-corporate': 'Корпоративные', 'cakes-themed': 'Тематические', 'cakes-tiered': 'Многоярусные' } },

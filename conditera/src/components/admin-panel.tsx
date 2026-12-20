@@ -8,18 +8,20 @@ import { apiGet, apiPatch, apiPost } from '@/lib/api-client';
 import { money } from '@/lib/money';
 import { toast } from 'sonner';
 import { Loader2 } from 'lucide-react';
+import { DisputeResolveForm } from '@/components/dispute-resolve-form';
 
 type AdminUser = { id: string; display_name: string; city: string | null; account_state: string; active_role_context: string | null; created_at: string; roles: string[] };
 type Role = { slug: string; title: string };
 type Comp = { id: string; kind: string; slug: string; name: string; description: string | null; price_minor: number; price_unit: string; allergens: string[]; is_active: boolean; sort: number };
 type AuditRow = { id: number; action: string; target_type: string | null; target_id: string | null; created_at: string; actor: string | null; meta: unknown };
 type Pending = { id: string; title: string; price_minor: number; conditer_name: string; created_at: string };
+type Dispute = { id: string; order_id: string; order_number: string; category: string; reason: string; status: string; resolution: string | null; created_at: string; opened_by_name: string; client_name: string; conditer_name: string; total_minor: number; order_status: string };
 
 const KIND_RU: Record<string, string> = { shape: 'форма', base: 'основа', filling: 'начинка', soaking: 'пропитка', coating: 'покрытие', style: 'стиль', decor: 'декор' };
 
 export function AdminPanel() {
   const qc = useQueryClient();
-  const [tab, setTab] = useState<'users' | 'dictionary' | 'moderation' | 'audit'>('users');
+  const [tab, setTab] = useState<'users' | 'dictionary' | 'moderation' | 'audit' | 'disputes'>('users');
   const [q, setQ] = useState('');
   const [newComp, setNewComp] = useState({ kind: 'decor', name: '', slug: '', price: '', unit: 'fixed' });
 
@@ -27,6 +29,15 @@ export function AdminPanel() {
   const comps = useQuery({ queryKey: ['admin-comps'], queryFn: () => apiGet<{ components: Comp[] }>('/api/admin/cake-components'), enabled: tab === 'dictionary' });
   const moderation = useQuery({ queryKey: ['admin-moderation'], queryFn: () => apiGet<{ pending: Pending[] }>('/api/admin/panel?kind=moderation'), enabled: tab === 'moderation' });
   const audit = useQuery({ queryKey: ['admin-audit'], queryFn: () => apiGet<{ audit: AuditRow[] }>('/api/admin/panel?kind=audit'), enabled: tab === 'audit' });
+  const disputes = useQuery({ queryKey: ['admin-disputes'], queryFn: () => apiGet<{ disputes: Dispute[] }>('/api/admin/disputes?status=open'), enabled: tab === 'disputes' });
+  const disputeAction = useMutation({
+    mutationFn: (p: { id: string; action: 'favor_client' | 'favor_conditer' | 'resume'; resolution: string }) =>
+      apiPost<{ message: string; order_status: string }>(`/api/admin/disputes/${p.id}/resolve`, { action: p.action, resolution: p.resolution }),
+    onSuccess: (res) => {
+      if (res.ok) { toast.success(res.data.message); qc.invalidateQueries({ queryKey: ['admin-disputes'] }); }
+      else toast.error(res.error?.message ?? 'Ошибка');
+    },
+  });
 
   const usersAction = useMutation({
     mutationFn: (payload: { action: string; user_id: string; role?: string }) => apiPost<{ message: string }>('/api/admin/users', payload),
@@ -59,7 +70,7 @@ export function AdminPanel() {
   });
 
   const allRoles = users.data?.ok ? users.data.data.all_roles : [];
-  const TABS = [['users', 'Пользователи'], ['dictionary', 'Словарь конструктора'], ['moderation', 'Модерация'], ['audit', 'Аудит']] as const;
+  const TABS = [['users', 'Пользователи'], ['dictionary', 'Словарь конструктора'], ['moderation', 'Модерация'], ['disputes', 'Споры'], ['audit', 'Аудит']] as const;
 
   return (
     <div>
@@ -173,6 +184,26 @@ export function AdminPanel() {
               </div>
             </div>
           ))}
+        </div>
+      )}
+
+      {tab === 'disputes' && (
+        <div className="mt-4">
+          {disputes.isLoading && <p className="flex items-center gap-2 text-sm text-warmgray"><Loader2 className="h-4 w-4 animate-spin" /> Загрузка…</p>}
+          {disputes.data?.ok && disputes.data.data.disputes.length === 0 && <p className="text-sm text-warmgray">Открытых споров нет.</p>}
+          <div className="space-y-3">
+            {disputes.data?.ok && disputes.data.data.disputes.map((d) => (
+              <div key={d.id} className="card p-4" aria-label={`Спор по заказу ${d.order_number}`}>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="font-medium text-graphite">Заказ {d.order_number} · {money(d.total_minor)} · статус {d.order_status}</p>
+                  <span className="rounded-full bg-red-100 px-3 py-1 text-xs font-medium text-red-800">открыт</span>
+                </div>
+                <p className="mt-1 text-sm text-stone-600">{d.opened_by_name}: {d.reason}</p>
+                <p className="text-xs text-warmgray">Покупатель {d.client_name} · Исполнитель {d.conditer_name}</p>
+                <DisputeResolveForm disputeId={d.id} onResolve={(action, resolution) => disputeAction.mutate({ id: d.id, action, resolution })} busy={disputeAction.isPending} />
+              </div>
+            ))}
+          </div>
         </div>
       )}
 

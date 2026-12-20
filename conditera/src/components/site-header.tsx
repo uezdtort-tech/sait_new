@@ -2,11 +2,12 @@
 
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { useState } from 'react';
+import { Suspense, useState } from 'react';
 import { Heart, LogOut, Search, ShoppingCart, UserRound, Sparkles, ChefHat, ShieldCheck } from 'lucide-react';
 import { useCartStore } from '@/lib/cart-store';
 import { apiPost } from '@/lib/api-client';
 import { AuthModal } from '@/components/auth-modal';
+import CityPicker from '@/components/city-picker';
 import { ThemeSwitcher } from '@/components/theme-switcher';
 
 export type HeaderItem = { slug: string; title: string; path: string };
@@ -62,6 +63,11 @@ export function SiteHeader({ items, user }: { items: HeaderItem[]; user: HeaderU
             </Link>
           ))}
         </nav>
+
+        {/* Выбор города */}
+        <Suspense fallback={null}>
+          <CityPicker />
+        </Suspense>
 
         {/* Поиск */}
         <form

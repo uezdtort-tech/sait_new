@@ -18,7 +18,7 @@ const FEATURES = [
   { key: 'яйца', label: 'Без яиц' },
 ];
 
-type SearchParams = { q?: string; cat?: string; filling?: string; min?: string; max?: string; conditer?: string; rating?: string; feature?: string | string[]; sort?: string };
+type SearchParams = { q?: string; cat?: string; filling?: string; min?: string; max?: string; conditer?: string; rating?: string; feature?: string | string[]; sort?: string; city?: string };
 
 export default async function CatalogPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
   const sp = await searchParams;
@@ -32,6 +32,7 @@ export default async function CatalogPage({ searchParams }: { searchParams: Prom
   const minRating = sp.rating ? Number(sp.rating) : null;
   const features = Array.isArray(sp.feature) ? sp.feature : sp.feature ? [sp.feature] : [];
   const sort = sp.sort || 'relevant';
+  const city = sp.city?.trim() || '';
 
   const [cats, fillings, counts, conditers, products] = await Promise.all([
     query<{ id: string; slug: string; title: string; parent_id: string | null }>(
@@ -39,8 +40,8 @@ export default async function CatalogPage({ searchParams }: { searchParams: Prom
     ),
     query<{ id: string; name: string }>(`select id, name from public.fillings order by name`),
     categoryCounts(),
-    conditerOptions(),
-    catalogSearch({ q, catSlug, fillingId, minPriceMinor: minPrice, maxPriceMinor: maxPrice, conditerId, minRating, excludeAllergens: features, sort }, user?.id ?? null),
+    conditerOptions(city),
+    catalogSearch({ q, catSlug, fillingId, minPriceMinor: minPrice, maxPriceMinor: maxPrice, conditerId, minRating, excludeAllergens: features, sort, city }, user?.id ?? null),
   ]);
 
   const activeCat = cats.find((c) => c.slug === catSlug);

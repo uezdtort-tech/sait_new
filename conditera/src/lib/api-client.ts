@@ -61,3 +61,7 @@ export function apiUpload<T>(path: string, form: FormData): Promise<ApiResult<T>
 export function apiPatch<T>(path: string, body: unknown): Promise<ApiResult<T>> {
   return apiFetch<T>(path, { method: 'PATCH', body: JSON.stringify(body) });
 }
+
+export function apiDelete<T>(path: string): Promise<ApiResult<T>> {
+  return apiFetch<T>(path, { method: 'DELETE' });
+}

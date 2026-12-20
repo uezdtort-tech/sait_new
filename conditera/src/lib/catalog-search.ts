@@ -4,6 +4,7 @@ import { query } from '@/lib/db';
 export type CatalogSearchParams = {
   q: string;
   catSlug: string;
+  city: string;
   fillingId: string;
   maxPriceMinor: number | null;
   minPriceMinor: number | null;
@@ -21,9 +22,13 @@ export type CatalogRow = {
 };
 
 export async function catalogSearch(params: CatalogSearchParams, currentUserId: string | null = null): Promise<CatalogRow[]> {
-  const { q, catSlug, fillingId, maxPriceMinor, minPriceMinor, conditerId, minRating, excludeAllergens, sort } = params;
+  const { q, catSlug, fillingId, maxPriceMinor, minPriceMinor, conditerId, minRating, excludeAllergens, sort, city } = params;
   const where: string[] = [`p.is_active = true`, `p.moderation_state = 'approved'`];
   const args: unknown[] = [currentUserId];
+  if (city) {
+    args.push(city);
+    where.push(`pr.city = $${args.length}::text`);
+  }
 
   if (catSlug) {
     args.push(catSlug);
@@ -112,7 +117,17 @@ export async function categoryCounts(): Promise<{ slug: string; title: string; c
 }
 
 // Список исполнителей для фильтра «Кондитер»
-export async function conditerOptions(): Promise<{ id: string; name: string }[]> {
+// Список исполнителей для фильтра «Кондитер» (с учётом города, если выбран)
+export async function conditerOptions(city: string = ''): Promise<{ id: string; name: string }[]> {
+  if (city) {
+    return query<{ id: string; name: string }>(
+      `select distinct p.conditer_id as id, pr.display_name as name
+       from public.products p join public.profiles pr on pr.id = p.conditer_id
+       where p.is_active = true and p.moderation_state = 'approved' and pr.city = $1::text
+       order by name`,
+      [city]
+    );
+  }
   return query<{ id: string; name: string }>(
     `select distinct p.conditer_id as id, pr.display_name as name
      from public.products p join public.profiles pr on pr.id = p.conditer_id

@@ -6,6 +6,8 @@ import { useState } from 'react';
 import { toast } from 'sonner';
 import { apiGet, apiPost } from '@/lib/api-client';
 import { OrderActions } from '@/components/order-actions';
+import { MomentsPanel } from '@/components/moments-panel';
+import { OrganizationPanel } from '@/components/organization-panel';
 
 type CabinetUser = { name: string; roles: string[]; activeRole: string; permissions: string[] };
 type Order = { id: string; status: string; total_minor: number; counterparty: string; my_role: string; created_at: string; payment_method_hint: string | null };
@@ -46,6 +48,18 @@ export function CabinetDashboard({ user, orders, loyaltyPoints, myProductsCount,
   async function statusAction(orderId: string, status: string, note?: string) {
     setBusyId(orderId);
     const res = await apiPost<{ message: string }>(`/api/orders/${orderId}/status`, { status, note });
+    setBusyId(null);
+    if (res.ok) {
+      toast.success(res.data.message);
+      qc.invalidateQueries();
+    } else {
+      toast.error(res.error.message);
+    }
+  }
+
+  async function disputeAction(orderId: string, category: string, reason: string) {
+    setBusyId(orderId);
+    const res = await apiPost<{ message: string }>(`/api/orders/${orderId}/dispute`, { category, reason });
     setBusyId(null);
     if (res.ok) {
       toast.success(res.data.message);
@@ -122,6 +136,7 @@ export function CabinetDashboard({ user, orders, loyaltyPoints, myProductsCount,
                     onConfirmPayment={(note) => paymentAction(o.id, 'confirm', { note })}
                     onStatus={(status, note) => statusAction(o.id, status, note)}
                     onReview={(review) => submitReview(o.id, review)}
+                    onOpenDispute={(category, reason) => disputeAction(o.id, category, reason)}
                   />
                 </div>
               </article>
@@ -129,6 +144,10 @@ export function CabinetDashboard({ user, orders, loyaltyPoints, myProductsCount,
           </div>
         )}
       </section>
+
+      <MomentsPanel />
+
+      <OrganizationPanel />
     </div>
   );
 }

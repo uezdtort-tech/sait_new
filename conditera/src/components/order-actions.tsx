@@ -7,20 +7,74 @@ type Order = { id: string; status: string; total_minor: number; counterparty: st
 
 // Действия сторон по заказу в зависимости от статуса (машина состояний ТЗ 3.8 / прямой расчёт ТЗ 7.1)
 export function OrderActions({
-  order, busy, myRole, canConfirmPayment, onReportPayment, onConfirmPayment, onStatus, onReview,
+  order, busy, myRole, canConfirmPayment, onReportPayment, onConfirmPayment, onStatus, onReview, onOpenDispute,
 }: {
   order: Order; busy: boolean; myRole: 'client' | 'conditer'; canConfirmPayment: boolean;
   onReportPayment: (comment: string) => void;
   onConfirmPayment: (note: string) => void;
   onStatus: (status: string, note?: string) => void;
   onReview: (review: { rating: number; text: string }) => void;
+  onOpenDispute: (category: string, reason: string) => void;
 }) {
   const [comment, setComment] = useState('');
   const [showReview, setShowReview] = useState(false);
+  const [showDispute, setShowDispute] = useState(false);
+  const [disputeCategory, setDisputeCategory] = useState('quality');
+  const [disputeReason, setDisputeReason] = useState('');
   const [rating, setRating] = useState(5);
   const [reviewText, setReviewText] = useState('');
 
   if (busy) return <p className="text-sm text-warmgray">Обработка…</p>;
+
+  const DISPUTE_STATUSES = new Set(['payment_confirmed', 'in_progress', 'ready', 'delivering', 'completed']);
+  const disputeBlock = DISPUTE_STATUSES.has(order.status) && order.status !== 'disputed' ? (
+    <div className="mt-3 border-t border-line pt-3">
+      <button onClick={() => setShowDispute((v) => !v)} className="rounded-lg border border-red-300 px-3 py-1.5 text-xs font-medium text-red-700 hover:bg-red-50 touch-target">
+        {showDispute ? 'Отменить спор' : 'Открыть спор'}
+      </button>
+      {showDispute && (
+        <div className="mt-2 rounded-xl border border-red-200 bg-white p-3">
+          <label className="text-xs text-stone-600" htmlFor={`dispute-cat-${order.id}`}>Причина спора</label>
+          <select
+            id={`dispute-cat-${order.id}`}
+            value={disputeCategory}
+            onChange={(e) => setDisputeCategory(e.target.value)}
+            className="mt-1 w-full rounded-lg border border-line bg-milk p-2 text-sm"
+          >
+            <option value="quality">Качество изделия</option>
+            <option value="timing">Сроки</option>
+            <option value="amount">Сумма и расчёт</option>
+            <option value="communication">Коммуникация</option>
+            <option value="other">Другое</option>
+          </select>
+          <textarea
+            value={disputeReason}
+            onChange={(e) => setDisputeReason(e.target.value)}
+            placeholder="Что случилось? Опишите факты (минимум 10 символов)"
+            className="mt-2 w-full rounded-lg border border-line bg-milk p-2 text-sm"
+            rows={3}
+            aria-label="Описание проблемы"
+          />
+          <button
+            onClick={() => { onOpenDispute(disputeCategory, disputeReason); setShowDispute(false); }}
+            disabled={disputeReason.trim().length < 10}
+            className="mt-2 rounded-lg bg-red-700 px-4 py-2 text-sm font-medium text-white hover:bg-red-800 disabled:opacity-50 touch-target"
+          >
+            Передать администратору
+          </button>
+        </div>
+      )}
+    </div>
+  ) : null;
+
+
+  if (order.status === 'disputed') {
+    return (
+      <p className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800">
+        По заказу открыт спор. Решение принимает администратор платформы; обе стороны увидят результат в кабинете.
+      </p>
+    );
+  }
 
   if (order.status === 'new' && myRole === 'conditer') {
     return (
@@ -111,6 +165,7 @@ export function OrderActions({
   if (order.status === 'completed' && myRole === 'client') {
     return (
       <>
+        <div className="flex flex-wrap gap-2">
         <button onClick={() => setShowReview((v) => !v)} className="rounded-lg border border-berry px-4 py-2 text-sm font-medium text-berry-deep hover:bg-berry-tint touch-target">
           {showReview ? 'Скрыть форму отзыва' : 'Оставить отзыв'}
         </button>
@@ -147,12 +202,24 @@ export function OrderActions({
             </button>
           </div>
         )}
+        </div>
+        {disputeBlock}
       </>
     );
   }
 
   if (order.status === 'completed' && myRole === 'conditer') {
-    return <p className="text-sm text-emerald-700">Заказ завершён. Средства получены прямым расчётом — платформа не удерживала деньги.</p>;
+    return (
+      <>
+        <p className="text-sm text-emerald-700">Заказ завершён. Средства получены прямым расчётом — платформа не удерживала деньги.</p>
+        {disputeBlock}
+      </>
+    );
+  }
+
+  // Спор доступен и в промежуточных статусах производства для обеих сторон
+  if (['payment_confirmed', 'in_progress', 'ready', 'delivering'].includes(order.status)) {
+    return disputeBlock;
   }
 
   return null;

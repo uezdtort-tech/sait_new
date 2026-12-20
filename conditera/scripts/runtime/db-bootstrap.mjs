@@ -72,6 +72,11 @@ if (process.env.CONDITERA_DB_PASSWORD) {
 try {
 // inherit=true на самом membership (PG16+): атрибут фиксируется в момент GRANT — обновляем явно
   psql(`GRANT service_role TO conditera_app WITH INHERIT TRUE;`);
+// Миграционный контур создаёт схему журнала и прикладные схемы: право CREATE на базу и public
+// (в PG15+ право CREATE в public — у владельца БД; до первой миграции выдаётся здесь)
+  psql(`GRANT CREATE ON DATABASE conditera TO conditera_migrator;`, 'conditera');
+  psql(`GRANT USAGE, CREATE ON SCHEMA public TO conditera_migrator;`, 'conditera');
+  psql(`GRANT USAGE ON SCHEMA public TO conditera_app;`, 'conditera');
 } catch (e) { console.error('[bootstrap] grant service_role:', e.message); }
 
 try {
