@@ -1,0 +1,36 @@
+id,parent_id,slug,title,description,sort_order,is_active
+a1025279-c066-4d98-b5ec-f64806e3a5fb,216bfdcb-2cea-417a-b7ed-6aa8b6620c1e,cakes-wedding,Свадебные,,1,t
+ff117024-9625-4107-80e4-1ab2c980669c,216bfdcb-2cea-417a-b7ed-6aa8b6620c1e,cakes-kids,Детские,,2,t
+96bd367a-2c96-470e-9fde-9734cea32de8,216bfdcb-2cea-417a-b7ed-6aa8b6620c1e,cakes-corporate,Корпоративные,,3,t
+3cca156d-bf38-4196-ae90-c90d5b175f83,216bfdcb-2cea-417a-b7ed-6aa8b6620c1e,cakes-themed,Тематические,,4,t
+f2ada13b-bbc7-40e9-90e7-75a47ab672a6,216bfdcb-2cea-417a-b7ed-6aa8b6620c1e,cakes-tiered,Многоярусные,,5,t
+529f84ce-4032-4fd0-89f4-f514a75c3cd1,,desserts,Десерты и пирожные,,7,t
+14c0e62d-6322-4e65-b547-4c86c5a9e945,529f84ce-4032-4fd0-89f4-f514a75c3cd1,desserts-cakes,Пирожные,,0,t
+b7b16cc1-d2e2-4471-9c01-bc8e8cce0dba,529f84ce-4032-4fd0-89f4-f514a75c3cd1,desserts-macarons,Макарони,,1,t
+aba89877-9b1a-4b8d-94f5-910c0292b123,529f84ce-4032-4fd0-89f4-f514a75c3cd1,desserts-eclairs,Эклеры,,2,t
+a82ccbf0-c09a-4f7a-88f4-020ef99d8e6c,529f84ce-4032-4fd0-89f4-f514a75c3cd1,desserts-zeffir,Зефир,,3,t
+b690c42c-0ab8-4c01-bf6a-e5fa7758e05e,,bento-cupcakes,Бенто и капкейки,,12,t
+3797830d-20fe-4738-bbb3-37c5a0b39563,b690c42c-0ab8-4c01-bf6a-e5fa7758e05e,bento,Бенто-торты,,0,t
+322a1072-03a4-4964-a9e9-4e10c761815e,b690c42c-0ab8-4c01-bf6a-e5fa7758e05e,cupcakes,Капкейки,,1,t
+2fd305c5-257d-4f0f-8acf-01bc0d4c5dbf,b690c42c-0ab8-4c01-bf6a-e5fa7758e05e,cupcake-sets,Наборы,,2,t
+39013966-aa83-44f7-bd1d-42a0fab8ff32,,baking,Выпечка,,16,t
+1d55c658-4f39-4203-8d7e-b66f2fda2c5d,39013966-aa83-44f7-bd1d-42a0fab8ff32,gingerbread,Пряники,,0,t
+44d4aaae-7df5-45cc-9890-416f6111d7ea,39013966-aa83-44f7-bd1d-42a0fab8ff32,savory-baking,Кулебяки и пироги,,1,t
+f8e5b0ac-af87-4efa-a166-e7a01a96ac35,,chocolate,Шоколад и конфеты,,19,t
+f967b579-1437-4032-8613-bd9686ffe44a,f8e5b0ac-af87-4efa-a166-e7a01a96ac35,handmade-candy,Ручные конфеты,,0,t
+a59b98af-d273-410a-b610-1ac7e6766c95,f8e5b0ac-af87-4efa-a166-e7a01a96ac35,chocolate-sets,Наборы шоколада,,1,t
+26d7eac2-7026-4d39-b392-0642b8b85cac,,decor-supplies,Декор и упаковка,,22,t
+1b8cd936-2cc6-467b-9db2-e6d04ef916b1,26d7eac2-7026-4d39-b392-0642b8b85cac,toppers,Топперы,,0,t
+da9fbd43-8ff8-4fe1-8a80-82ea8868ebd8,26d7eac2-7026-4d39-b392-0642b8b85cac,candles,Свечи,,1,t
+7ac1bd3f-18f0-4e93-aa95-de3305335003,26d7eac2-7026-4d39-b392-0642b8b85cac,boxes,Коробки и подложки,,2,t
+081faa79-68e3-486a-a1c0-5f7c76ab4ed3,,ingredients-tools,Ингредиенты и инвентарь,,26,t
+1fa55cc0-73f4-416e-8366-fdb31880cb48,081faa79-68e3-486a-a1c0-5f7c76ab4ed3,ingredients,Ингредиенты,,0,t
+be484362-08bb-4757-b57b-dee2f9aa7d34,081faa79-68e3-486a-a1c0-5f7c76ab4ed3,tools,Инвентарь,,1,t
+1c367a97-93f9-4793-b083-20bc87a2210e,,celebration-services,Услуги праздника,,29,t
+d6e65c4d-0c3a-4582-ad02-3c611e896278,1c367a97-93f9-4793-b083-20bc87a2210e,sweet-tables,Сладкие столы,,0,t
+5db84127-c0ea-4009-a907-a66d45a2d601,1c367a97-93f9-4793-b083-20bc87a2210e,visiting-confectioner,Выездной кондитер,,1,t
+6e202cb8-6f45-44ce-b0d9-f4647da3cf39,1c367a97-93f9-4793-b083-20bc87a2210e,master-classes,Мастер-классы,,2,t
+b05e1be2-b2b2-4c1c-ac5f-f9931225bead,1c367a97-93f9-4793-b083-20bc87a2210e,venues,Площадки,,3,t
+ed6deab2-a46c-4f7f-ba92-b75eaf9b1599,1c367a97-93f9-4793-b083-20bc87a2210e,delivery,Доставка,,4,t
+216bfdcb-2cea-417a-b7ed-6aa8b6620c1e,,cakes,Торты,,0,t
+c7ed9344-e1e8-4d94-a562-1bdc4a353e99,216bfdcb-2cea-417a-b7ed-6aa8b6620c1e,cakes-classic,Классические,,0,t

@@ -1,0 +1,367 @@
+{
+  "created_at": "2026-12-24T09:48:14.848Z",
+  "database": "conditera",
+  "tables": [
+    {
+      "table": "ai_conversations",
+      "file": "data/ai_conversations.csv",
+      "rows": 186
+    },
+    {
+      "table": "ai_feedback",
+      "file": "data/ai_feedback.csv",
+      "rows": 1
+    },
+    {
+      "table": "ai_messages",
+      "file": "data/ai_messages.csv",
+      "rows": 1502
+    },
+    {
+      "table": "ai_tool_calls",
+      "file": "data/ai_tool_calls.csv",
+      "rows": 13
+    },
+    {
+      "table": "audit_log",
+      "file": "data/audit_log.csv",
+      "rows": 96
+    },
+    {
+      "table": "cake_components",
+      "file": "data/cake_components.csv",
+      "rows": 39
+    },
+    {
+      "table": "cake_offers",
+      "file": "data/cake_offers.csv",
+      "rows": 1
+    },
+    {
+      "table": "cake_projects",
+      "file": "data/cake_projects.csv",
+      "rows": 1
+    },
+    {
+      "table": "categories",
+      "file": "data/categories.csv",
+      "rows": 36
+    },
+    {
+      "table": "channel_posts",
+      "file": "data/channel_posts.csv",
+      "rows": 1
+    },
+    {
+      "table": "chat_messages",
+      "file": "data/chat_messages.csv",
+      "rows": 1
+    },
+    {
+      "table": "chat_threads",
+      "file": "data/chat_threads.csv",
+      "rows": 1
+    },
+    {
+      "table": "cities",
+      "file": "data/cities.csv",
+      "rows": 7
+    },
+    {
+      "table": "commission_rules",
+      "file": "data/commission_rules.csv",
+      "rows": 2
+    },
+    {
+      "table": "direct_settlements",
+      "file": "data/direct_settlements.csv",
+      "rows": 5
+    },
+    {
+      "table": "domain_events",
+      "file": "data/domain_events.csv",
+      "rows": 1
+    },
+    {
+      "table": "eco_events",
+      "file": "data/eco_events.csv",
+      "rows": 1
+    },
+    {
+      "table": "escrow_holds",
+      "file": "data/escrow_holds.csv",
+      "rows": 1
+    },
+    {
+      "table": "event_plan_items",
+      "file": "data/event_plan_items.csv",
+      "rows": 1
+    },
+    {
+      "table": "event_plans",
+      "file": "data/event_plans.csv",
+      "rows": 1
+    },
+    {
+      "table": "favorites",
+      "file": "data/favorites.csv",
+      "rows": 1
+    },
+    {
+      "table": "fillings",
+      "file": "data/fillings.csv",
+      "rows": 47
+    },
+    {
+      "table": "financial_ledger_entries",
+      "file": "data/financial_ledger_entries.csv",
+      "rows": 15
+    },
+    {
+      "table": "in_app_notifications",
+      "file": "data/in_app_notifications.csv",
+      "rows": 1
+    },
+    {
+      "table": "knowledge_acl",
+      "file": "data/knowledge_acl.csv",
+      "rows": 16
+    },
+    {
+      "table": "knowledge_chunks",
+      "file": "data/knowledge_chunks.csv",
+      "rows": 10
+    },
+    {
+      "table": "knowledge_document_versions",
+      "file": "data/knowledge_document_versions.csv",
+      "rows": 10
+    },
+    {
+      "table": "knowledge_documents",
+      "file": "data/knowledge_documents.csv",
+      "rows": 10
+    },
+    {
+      "table": "knowledge_embeddings",
+      "file": "data/knowledge_embeddings.csv",
+      "rows": 10
+    },
+    {
+      "table": "knowledge_feedback",
+      "file": "data/knowledge_feedback.csv",
+      "rows": 1
+    },
+    {
+      "table": "knowledge_jobs",
+      "file": "data/knowledge_jobs.csv",
+      "rows": 1
+    },
+    {
+      "table": "knowledge_retrieval_logs",
+      "file": "data/knowledge_retrieval_logs.csv",
+      "rows": 174
+    },
+    {
+      "table": "knowledge_sources",
+      "file": "data/knowledge_sources.csv",
+      "rows": 3
+    },
+    {
+      "table": "loyalty_accounts",
+      "file": "data/loyalty_accounts.csv",
+      "rows": 15
+    },
+    {
+      "table": "loyalty_transactions",
+      "file": "data/loyalty_transactions.csv",
+      "rows": 20
+    },
+    {
+      "table": "media",
+      "file": "data/media.csv",
+      "rows": 2
+    },
+    {
+      "table": "menu_items",
+      "file": "data/menu_items.csv",
+      "rows": 40
+    },
+    {
+      "table": "newsletter_subscriptions",
+      "file": "data/newsletter_subscriptions.csv",
+      "rows": 1
+    },
+    {
+      "table": "notification_deliveries",
+      "file": "data/notification_deliveries.csv",
+      "rows": 1
+    },
+    {
+      "table": "notification_preferences",
+      "file": "data/notification_preferences.csv",
+      "rows": 1
+    },
+    {
+      "table": "notification_provider_configs",
+      "file": "data/notification_provider_configs.csv",
+      "rows": 1
+    },
+    {
+      "table": "notification_templates",
+      "file": "data/notification_templates.csv",
+      "rows": 7
+    },
+    {
+      "table": "order_disputes",
+      "file": "data/order_disputes.csv",
+      "rows": 1
+    },
+    {
+      "table": "order_items",
+      "file": "data/order_items.csv",
+      "rows": 17
+    },
+    {
+      "table": "order_proposals",
+      "file": "data/order_proposals.csv",
+      "rows": 1
+    },
+    {
+      "table": "order_status_history",
+      "file": "data/order_status_history.csv",
+      "rows": 5
+    },
+    {
+      "table": "orders",
+      "file": "data/orders.csv",
+      "rows": 5
+    },
+    {
+      "table": "organization_branches",
+      "file": "data/organization_branches.csv",
+      "rows": 1
+    },
+    {
+      "table": "organization_member_permissions",
+      "file": "data/organization_member_permissions.csv",
+      "rows": 1
+    },
+    {
+      "table": "organization_members",
+      "file": "data/organization_members.csv",
+      "rows": 1
+    },
+    {
+      "table": "organizations",
+      "file": "data/organizations.csv",
+      "rows": 1
+    },
+    {
+      "table": "outbox_events",
+      "file": "data/outbox_events.csv",
+      "rows": 105
+    },
+    {
+      "table": "partners",
+      "file": "data/partners.csv",
+      "rows": 2
+    },
+    {
+      "table": "payouts",
+      "file": "data/payouts.csv",
+      "rows": 1
+    },
+    {
+      "table": "permissions",
+      "file": "data/permissions.csv",
+      "rows": 43
+    },
+    {
+      "table": "product_fillings",
+      "file": "data/product_fillings.csv",
+      "rows": 1
+    },
+    {
+      "table": "product_ratings",
+      "file": "data/product_ratings.csv",
+      "rows": 5
+    },
+    {
+      "table": "products",
+      "file": "data/products.csv",
+      "rows": 21
+    },
+    {
+      "table": "profile_avatars",
+      "file": "data/profile_avatars.csv",
+      "rows": 1
+    },
+    {
+      "table": "profiles",
+      "file": "data/profiles.csv",
+      "rows": 21
+    },
+    {
+      "table": "rate_limit_buckets",
+      "file": "data/rate_limit_buckets.csv",
+      "rows": 1
+    },
+    {
+      "table": "recipe_purchases",
+      "file": "data/recipe_purchases.csv",
+      "rows": 1
+    },
+    {
+      "table": "recipes",
+      "file": "data/recipes.csv",
+      "rows": 4
+    },
+    {
+      "table": "reviews",
+      "file": "data/reviews.csv",
+      "rows": 5
+    },
+    {
+      "table": "role_permissions",
+      "file": "data/role_permissions.csv",
+      "rows": 205
+    },
+    {
+      "table": "roles",
+      "file": "data/roles.csv",
+      "rows": 31
+    },
+    {
+      "table": "telegram_link_codes",
+      "file": "data/telegram_link_codes.csv",
+      "rows": 1
+    },
+    {
+      "table": "telegram_user_links",
+      "file": "data/telegram_user_links.csv",
+      "rows": 1
+    },
+    {
+      "table": "user_roles",
+      "file": "data/user_roles.csv",
+      "rows": 22
+    },
+    {
+      "table": "voice_consents",
+      "file": "data/voice_consents.csv",
+      "rows": 1
+    },
+    {
+      "table": "voice_sessions",
+      "file": "data/voice_sessions.csv",
+      "rows": 1
+    },
+    {
+      "table": "wishes",
+      "file": "data/wishes.csv",
+      "rows": 1
+    }
+  ],
+  "total_rows": 2791
+}

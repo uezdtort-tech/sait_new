@@ -1,9 +1,12 @@
 'use client';
 
+// Шапка: лого-антиква с сердцем, пилюли навигации, dropdown-группы «Покупателям» /
+// «Профессионалам» / «Бизнесу» (desktop), поиск, иконки пользователя/избранного/корзины.
+// Группы — представление над menu_items: пункты не дублируются, ни один не ведёт в пустоту.
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { Suspense, useState } from 'react';
-import { Heart, LogOut, Search, ShoppingCart, UserRound, Sparkles, ChefHat, ShieldCheck } from 'lucide-react';
+import { Heart, LogOut, Search, ShoppingCart, UserRound, Sparkles, ChefHat, ShieldCheck, ChevronDown } from 'lucide-react';
 import { useCartStore } from '@/lib/cart-store';
 import { apiPost } from '@/lib/api-client';
 import { AuthModal } from '@/components/auth-modal';
@@ -13,7 +16,14 @@ import { ThemeSwitcher } from '@/components/theme-switcher';
 export type HeaderItem = { slug: string; title: string; path: string };
 export type HeaderUser = { name: string; roles: string[]; activeRole: string } | null;
 
-// Шапка по референсу: лого-антиква с сердцем, активная пилюля «Каталог», поиск, иконки пользователя/избранного/корзины
+// Группы навигации: пункты выбираются из menu_items по slug (источник данных один — БД)
+const GROUPS: { label: string; slugs: string[] }[] = [
+  { label: 'Покупателям', slugs: ['menu-recipes', 'menu-loyalty', 'menu-delivery', 'menu-payment', 'menu-support', 'menu-faq'] },
+  { label: 'Профессионалам', slugs: ['menu-for-pros', 'menu-workshop', 'menu-cabinet'] },
+  { label: 'Бизнесу', slugs: ['menu-partners', 'menu-suppliers', 'menu-corporate', 'menu-venues'] },
+];
+const PRIMARY = ['menu-catalog', 'menu-constructor', 'menu-conditers'];
+
 export function SiteHeader({ items, user }: { items: HeaderItem[]; user: HeaderUser }) {
   const router = useRouter();
   const pathname = usePathname();
@@ -21,6 +31,10 @@ export function SiteHeader({ items, user }: { items: HeaderItem[]; user: HeaderU
   const [q, setQ] = useState('');
   const [busy, setBusy] = useState(false);
   const [authOpen, setAuthOpen] = useState(false);
+  const [openGroup, setOpenGroup] = useState<string | null>(null);
+
+  const bySlug = new Map(items.map((i) => [i.slug, i]));
+  const primary = PRIMARY.map((s) => bySlug.get(s)).filter(Boolean) as HeaderItem[];
 
   async function logout() {
     setBusy(true);
@@ -36,6 +50,13 @@ export function SiteHeader({ items, user }: { items: HeaderItem[]; user: HeaderU
     return pathname.startsWith(base) && base !== '/';
   }
 
+  function groupActive(slugs: string[]): boolean {
+    return slugs.some((s) => {
+      const it = bySlug.get(s);
+      return it ? isActive(it) : false;
+    });
+  }
+
   return (
     <>
     <header className="sticky top-0 z-40 bg-milk/95 backdrop-blur border-b border-line">
@@ -47,9 +68,9 @@ export function SiteHeader({ items, user }: { items: HeaderItem[]; user: HeaderU
           <span className="hidden text-[9px] font-semibold tracking-[0.35em] text-warmgray uppercase sm:block">Cake Studio</span>
         </Link>
 
-        {/* Навигация из menu_items, активный пункт — ягодная пилюля */}
-        <nav aria-label="Основная навигация" className="hidden lg:flex items-center gap-1 min-w-0">
-          {items.slice(0, 7).map((m) => (
+        {/* Навигация: основные пилюли + dropdown-группы (desktop) */}
+        <nav aria-label="Основная навигация" className="hidden lg:flex items-center gap-1 min-w-0" onMouseLeave={() => setOpenGroup(null)}>
+          {primary.map((m) => (
             <Link
               key={m.slug}
               href={m.path}
@@ -62,6 +83,47 @@ export function SiteHeader({ items, user }: { items: HeaderItem[]; user: HeaderU
               {m.title}
             </Link>
           ))}
+          {GROUPS.map((g) => {
+            const its = g.slugs.map((s) => bySlug.get(s)).filter(Boolean) as HeaderItem[];
+            if (its.length === 0) return null;
+            const active = groupActive(g.slugs);
+            return (
+              <div key={g.label} className="relative">
+                <button
+                  type="button"
+                  onClick={() => setOpenGroup(openGroup === g.label ? null : g.label)}
+                  onMouseEnter={() => setOpenGroup(g.label)}
+                  aria-expanded={openGroup === g.label}
+                  className={
+                    active
+                      ? 'inline-flex items-center gap-1 rounded-full bg-berry-tint px-3 py-2 text-sm font-semibold text-berry-deep touch-target'
+                      : 'inline-flex items-center gap-1 rounded-full px-3 py-2 text-sm text-graphite-soft hover:text-graphite hover:bg-powder-soft touch-target'
+                  }
+                >
+                  {g.label}
+                  <ChevronDown className={`h-3.5 w-3.5 transition ${openGroup === g.label ? 'rotate-180' : ''}`} aria-hidden />
+                </button>
+                {openGroup === g.label && (
+                  <div className="absolute left-0 top-full z-50 mt-1 w-64 rounded-2xl border border-line bg-card p-2 shadow-lg">
+                    {its.map((m) => (
+                      <Link
+                        key={m.slug}
+                        href={m.path}
+                        onClick={() => setOpenGroup(null)}
+                        className={
+                          isActive(m)
+                            ? 'block rounded-xl bg-berry-tint px-3 py-2 text-sm font-semibold text-berry-deep'
+                            : 'block rounded-xl px-3 py-2 text-sm text-graphite-soft hover:bg-powder-soft hover:text-graphite'
+                        }
+                      >
+                        {m.title}
+                      </Link>
+                    ))}
+                  </div>
+                )}
+              </div>
+            );
+          })}
         </nav>
 
         {/* Выбор города */}
@@ -139,17 +201,22 @@ export function SiteHeader({ items, user }: { items: HeaderItem[]; user: HeaderU
         </div>
       </div>
 
-      {/* Мобильная строка навигации */}
+      {/* Мобильная строка навигации: основные + группы как отдельные чипсы */}
       <div className="lg:hidden border-t border-line px-4 py-2 flex gap-1 overflow-x-auto">
-        {items.slice(0, 7).map((m) => (
-          <Link
-            key={m.slug}
-            href={m.path}
-            className={`whitespace-nowrap rounded-full px-3 py-1.5 text-sm ${isActive(m) ? 'bg-berry text-white font-semibold' : 'text-graphite-soft hover:bg-powder-soft'}`}
-          >
-            {m.title}
-          </Link>
-        ))}
+        {[
+          ...primary,
+          ...(GROUPS.flatMap((g) => g.slugs.map((s) => bySlug.get(s)).filter(Boolean)) as HeaderItem[]),
+        ]
+          .filter((m, i, arr) => arr.findIndex((x) => x.slug === m.slug) === i)
+          .map((m) => (
+            <Link
+              key={m.slug}
+              href={m.path}
+              className={`whitespace-nowrap rounded-full px-3 py-1.5 text-sm ${isActive(m) ? 'bg-berry text-white font-semibold' : 'text-graphite-soft hover:bg-powder-soft'}`}
+            >
+              {m.title}
+            </Link>
+          ))}
       </div>
     </header>
     {/* Модалка вне <header>: backdrop-blur шапки создаёт containing block и ломает fixed-оверлей */}

@@ -1,0 +1,1 @@
+id,event_type,template_slug,recipient_user_id,masked_destination,channel,provider_id,status,attempts,last_error,provider_message_id,idempotency_key,created_at,sent_at,delivered_at

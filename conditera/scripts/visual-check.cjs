@@ -60,9 +60,64 @@ async function main() {
     ['галерея/фото товара', gp.locator('img')],
     ['кнопка в корзину', gp.getByRole('button', { name: /В корзину|Добавить/ })],
   ]);
-  // Фильтры: категория услуг
-  await visit(gp, '/catalog?cat=celebration-services', '04-services-cat', [
-    ['заголовок категории услуг', gp.locator('h1')],
+  // Фильтр «Услуги кондитеров» — тип предложения
+  await visit(gp, '/catalog?type=service', '04-services-filter', [
+    ['заголовок каталога', gp.locator('h1')],
+    ['карточки с кнопкой «Заказать услугу»', gp.getByRole('link', { name: 'Заказать услугу' })],
+  ]);
+  // Главная: hero с полем запроса, способы начать, кондитеры, категории, экосистема
+  await visit(gp, '/', '15-home-restored', [
+    ['поле свободного запроса', gp.getByLabel('Что вы хотите заказать')],
+    ['кнопка «Подобрать»', gp.getByRole('button', { name: /Подобрать/ })],
+    ['секция «Способы начать»', gp.getByRole('heading', { name: 'Способы начать' })],
+    ['секция «Кондитеры платформы»', gp.getByRole('heading', { name: 'Кондитеры платформы' })],
+    ['секция «Категории»', gp.getByRole('heading', { name: 'Категории', exact: true })],
+    ['секция «Как это работает»', gp.getByRole('heading', { name: 'Как это работает' })],
+    ['секция «Экосистема Conditera»', gp.getByRole('heading', { name: 'Экосистема Conditera' })],
+    ['ветка «Растём вместе»', gp.getByText('Растём вместе')],
+    ['подвал: группа «Профессионалам»', gp.getByRole('navigation', { name: 'Профессионалам' })],
+    ['подвал: группа «Партнёрам»', gp.getByRole('navigation', { name: 'Партнёрам' })],
+  ]);
+  // Пример-чипс главного экрана переносит запрос в панель желания
+  await gp.getByLabel('Примеры запросов').getByRole('button').first().click();
+  await gp.waitForURL('**/wish?text=**', { timeout: 10000 }).then(() => ok('чипс-пример → /wish с текстом')).catch(() => fail('чипс-пример → /wish с текстом'));
+  // Dropdown-группа «Покупателям» раскрывается и содержит FAQ
+  await gp.goto(BASE + '/', { waitUntil: 'domcontentloaded' });
+  await gp.getByRole('button', { name: 'Покупателям' }).first().click();
+  check(await gp.getByRole('link', { name: 'FAQ' }).first().isVisible(), 'dropdown «Покупателям» открывается с FAQ');
+  // Новые восстановленные страницы
+  await visit(gp, '/faq', '16-faq', [
+    ['вопрос «Как проходит оплата?»', gp.getByText('Как проходит оплата?')],
+    ['раскрывающийся список FAQ', gp.locator('details').first()],
+  ]);
+  await gp.locator('details summary').first().click();
+  check(await gp.getByText('Система сама подберёт готовые изделия', { exact: false }).first().isVisible(), 'FAQ: ответ раскрывается');
+  await visit(gp, '/partners', '17-partners', [
+    ['заголовок «Партнёрам и бизнесу»', gp.getByRole('heading', { name: 'Партнёрам и бизнесу' })],
+    ['доступно сегодня', gp.getByRole('heading', { name: 'Доступно сегодня' })],
+    ['направление «В развитии»', gp.getByText('В развитии').first()],
+  ]);
+  await visit(gp, '/for-confectioners', '18-for-pros', [
+    ['CTA «Стать кондитером»', gp.getByRole('heading', { name: /Продавайте изделия и услуги/ })],
+    ['секция «Растём вместе»', gp.getByText('Растём вместе', { exact: false }).first()],
+    ['честное состояние «Честно о результатах»', gp.getByText('Честно о результатах')],
+  ]);
+  await visit(gp, '/reviews', '19-reviews', [
+    ['агрегаты отзывов', gp.getByText('средняя оценка из 5')],
+  ]);
+  // Панель желания: форма для гостя
+  await visit(gp, '/wish', '14-wish-panel', [
+    ['панель желания', gp.getByText('Опишите, что вы хотите').first()],
+    ['описание желания (textarea)', gp.getByLabel('Описание желания')],
+    ['кнопка подбора', gp.getByRole('button', { name: /Подобрать для меня/ })],
+  ]);
+  // Карточка услуги: форма заявки и принцип расчёта
+  await visit(gp, '/product/mk-kapkeyki', '12-service-page', [
+    ['бейдж «Услуга»', gp.getByText('Услуга', { exact: true }).first()],
+    ['принцип расчёта цены', gp.getByText(/1 800 ₽\/участник/).first()],
+    ['гостю: кнопка «Войти и заказать услугу»', gp.getByRole('link', { name: /Войти и заказать услугу/ })],
+    ['доп. опции с ценами', gp.getByText('Дополнительные опции')],
+    ['условия услуги', gp.getByText('Условия:').first()],
   ]);
   await visit(gp, '/conditers', '05-conditers', [
     ['карточки исполнителей', gp.locator('a[href^="/conditer/"]')],
@@ -90,6 +145,13 @@ async function main() {
   await visit(cp, '/my-projects', '09-my-projects', [
     ['список проектов/пусто-состояние', cp.locator('main')],
   ]);
+  // Авторизованный покупатель: форма заявки на услугу
+  await visit(cp, '/product/mk-kapkeyki', '13-service-request-form', [
+    ['форма заявки на услугу', cp.getByRole('form', { name: 'Заявка на услугу' })],
+    ['предварительная стоимость (ориентир)', cp.getByText('Предварительная стоимость')],
+    ['пояснение «не окончательная»', cp.getByText(/Не окончательная/).first()],
+    ['кнопка отправки заявки', cp.getByRole('button', { name: /Отправить заявку кондитеру/ })],
+  ]);
   await cCtx.close();
 
   console.log('--- Кондитер: мастерская ---');
@@ -102,6 +164,8 @@ async function main() {
   ]);
   await visit(wp, '/cabinet/catalog', '11-conditer-catalog', [
     ['каталог исполнителя', wp.locator('main')],
+    ['бейдж услуги в списке карточек', wp.getByText('Услуга', { exact: true }).first()],
+    ['кнопка «Изменить» карточки', wp.getByRole('button', { name: 'Изменить' }).first()],
   ]);
   await wCtx.close();
 

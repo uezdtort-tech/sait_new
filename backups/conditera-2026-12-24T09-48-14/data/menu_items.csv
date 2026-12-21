@@ -1,0 +1,40 @@
+id,slug,title,path,location,sort_order,is_visible
+bad6ccc5-120c-4893-8fdf-0d4c11eac6a2,menu-recipes,Рецепты,/recipes,header,4,t
+1bc8bdca-e512-4553-9628-b7414b5447b6,foot-recipes,Рецепты,/recipes,footer,15,t
+db267dd9-822b-45e2-b941-5996565df561,foot-loyalty-pro,Возможности платформы,/for-confectioners#grow,footer,16,t
+3c042db2-1fef-4aee-8078-6c124470ead9,foot-partners,Партнёрам и бизнесу,/partners,footer,17,t
+8eb8a84c-790d-4aa9-9ab0-e5980da8f9c0,foot-suppliers,Поставщикам,/partners#suppliers,footer,18,t
+ee4e0e12-d536-464f-9d88-fa5eee6a79e2,foot-corporate,Корпоративным клиентам,/partners#corporate,footer,19,t
+217209d5-aad8-4eb7-b0a7-2e05cb85d51a,foot-couriers,Курьерам,/partners#couriers,footer,20,t
+3aa8d8ee-e2d2-4ff7-b77a-34c511261660,foot-reviews,Отзывы,/reviews,footer,21,t
+b394277f-795c-496a-870e-0b2f8ff121ea,menu-loyalty,Бонусы,/loyalty,header,5,t
+aa8bd6ee-67cb-486a-8a53-b6f6b969afee,menu-delivery,Доставка,/delivery,header,6,t
+3f4c5888-a338-4f72-b8b9-c5ac8d94fa8a,menu-payment,Оплата,/payment,header,7,t
+d392bdac-8c17-41f7-8edc-f9d5c777d88c,menu-support,Поддержка,/support,header,8,t
+9a848f10-023b-401f-8739-83521d7a9097,menu-faq,FAQ,/faq,header,9,t
+2d4d1c9c-2fb2-4a7a-86ce-175253a39931,menu-for-pros,Стать кондитером,/for-confectioners,header,10,t
+6aa59156-b2c4-4361-9455-cb158cb5a3ab,menu-workshop,Мастерская,/workshop,header,11,t
+9fd0ae06-3297-46b1-a2a2-25644bba8e72,menu-cabinet,Кабинет,/cabinet,header,12,t
+92c51c9a-47da-4326-aba7-d4d506a1df6c,menu-partners,Партнёрам и бизнесу,/partners,header,13,t
+dcc41d0e-fe6c-4d56-9716-90b1d3a2af61,menu-suppliers,Поставщикам,/partners#suppliers,header,14,t
+9a167a2a-fd47-42c3-af32-91c184ddc2b9,menu-corporate,Корпоративным,/partners#corporate,header,15,t
+45c3cd11-ccea-4216-bb5a-adc6ed99fddc,menu-venues,Площадки,/partners#venues,header,16,t
+6b4b5f6b-f5a4-4cf2-a990-155b726ea3f2,foot-wish,Описать желание,/wish,footer,0,t
+c71eb578-c4f0-48b6-8c54-1ca46f47f389,foot-delivery,Доставка,/delivery,footer,1,t
+f79d9f6d-9991-497d-8d46-eb3f5807727f,foot-payment,Оплата,/payment,footer,2,t
+d4c4269f-7777-42ca-92db-54ea709a1ddb,foot-return,Возврат,/terms#disputes,footer,3,t
+53c4f35e-772d-43ed-98b3-e5d6ddb6afce,foot-faq,FAQ,/faq,footer,4,t
+485954c9-c128-48ff-bfde-b0992b82764e,foot-about,О нас,/about,footer,5,t
+17b26e50-090e-4822-aef0-b8274a2bdffc,foot-contact,Контакты,/about#contact,footer,6,t
+0a2fb4f4-5ebc-4922-8fa2-49a3447b3975,foot-terms,Правила платформы,/terms,footer,7,t
+25f0a895-2246-4d8c-acd4-885c92a9c365,foot-privacy,Конфиденциальность,/privacy,footer,8,t
+14672479-3f91-45ea-b982-681d85e205f4,foot-catalog,Каталог,/catalog,footer,9,t
+f856ea48-dcaf-42c2-9474-de1f23f0d7bf,foot-constructor,Конструктор,/constructor,footer,10,t
+2d84ae61-73f0-4f30-91b5-80ee496b3c97,foot-conditers,Кондитеры,/conditers,footer,11,t
+3f9434c2-22a6-4d18-ae78-66382941950a,foot-loyalty,Бонусы,/loyalty,footer,12,t
+904ad42e-86c4-4349-9699-8b855c4111cd,foot-for-pros,Стать кондитером,/for-confectioners,footer,13,t
+1b32534b-9c84-4f65-98ce-1f43c9638c37,menu-wish,Описать желание,/wish,header,0,t
+7cbef96a-07d4-43ed-855e-1d44da6ac18e,menu-catalog,Каталог,/catalog,header,1,t
+bc3c691e-9ebb-4474-9a86-95de6d684d0d,menu-constructor,Конструктор,/constructor,header,2,t
+e7845b4a-4617-4507-a1a3-46ca3d5076b3,menu-conditers,Кондитеры,/conditers,header,3,t
+69f309ea-9ca9-496a-8d4b-161811dff313,foot-workshop,Кабинет кондитера,/workshop,footer,14,t

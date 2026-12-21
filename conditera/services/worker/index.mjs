@@ -102,9 +102,16 @@ async function processEvent(ev) {
       break;
     }
     case 'order.status_changed': {
-      // обе стороны
-      if (payload.conditer_id) deliveries += await notifyUser(payload.conditer_id, 'order_status_changed', { order_title: payload.order_title || 'заказ', status: payload.to_status }, 'transactional');
-      if (payload.client_id) deliveries += await notifyUser(payload.client_id, 'order_status_changed', { order_title: payload.order_title || 'заказ', status: payload.to_status }, 'transactional');
+      // обе стороны; статус в тексте уведомления — по-русски
+      const STATUS_RU = {
+        requested: 'новая заявка на услугу', negotiating: 'исполнитель предложил условия', confirmed: 'условия согласованы, заказ подтверждён',
+        new: 'создан', awaiting_payment: 'ожидает оплаты', payment_reported: 'покупатель заявил о переводе',
+        payment_confirmed: 'оплата подтверждена исполнителем', in_progress: 'в работе', ready: 'готов',
+        delivering: 'передан в доставку', completed: 'завершён', cancelled: 'отменён', disputed: 'открыт спор', rejected: 'отклонён исполнителем',
+      };
+      const statusLabel = payload.status_ru || STATUS_RU[payload.to_status] || payload.to_status || '';
+      if (payload.conditer_id) deliveries += await notifyUser(payload.conditer_id, 'order_status_changed', { order_title: payload.order_title || 'заказ', status: statusLabel }, 'transactional');
+      if (payload.client_id) deliveries += await notifyUser(payload.client_id, 'order_status_changed', { order_title: payload.order_title || 'заказ', status: statusLabel }, 'transactional');
       break;
     }
     case 'recipe.purchased': {

@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { query, queryOne } from '@/lib/db';
 import { currentUser } from '@/lib/http';
 import { AddToCart } from '@/components/add-to-cart';
+import { ServiceRequest } from '@/components/service-request';
 import { FavoriteButton } from '@/components/favorite-button';
 import { ProductTabs } from '@/components/product-tabs';
 import { ProductGallery } from '@/components/product-gallery';
@@ -14,7 +15,8 @@ type Product = {
   id: string; slug: string; title: string; description: string; price_minor: number; weight_g: number | null;
   photos: { url: string; alt?: string }[]; allergens: string[]; sugar_substitutes: string[]; composition_note: string | null;
   min_lead_hours: number; availability_note: string | null; conditer_id: string; conditer_name: string; conditer_city: string | null;
-  category_title: string;
+  category_title: string; kind: 'good' | 'service'; price_note: string | null;
+  service_options: { name: string; price_minor: number; note?: string }[] | null; service_terms: string | null;
 };
 type Review = { text: string; rating: number; taste_rating: number | null; author: string; created_at: string };
 
@@ -25,7 +27,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
   const product = await queryOne<Product>(
     `select p.id, p.slug, p.title, p.description, p.price_minor, p.weight_g, p.photos, p.allergens, p.sugar_substitutes, p.composition_note,
             p.min_lead_hours, p.availability_note, p.conditer_id, pr.display_name as conditer_name, pr.city as conditer_city,
-            c.title as category_title
+            c.title as category_title, p.kind, p.price_note, p.service_options, p.service_terms
      from public.products p
      join public.profiles pr on pr.id = p.conditer_id
      join public.categories c on c.id = p.category_id
@@ -33,6 +35,8 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
     [slug]
   );
   if (!product) notFound();
+  const isService = product.kind === 'service';
+  const serviceOptions = (product.service_options ?? []) as { name: string; price_minor: number; note?: string }[];
 
   const [reviews, favoriteRow] = await Promise.all([
     query<Review>(
@@ -86,7 +90,10 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
 
         {/* Правая колонка */}
         <div className="flex flex-col gap-4">
-          <h1 className="font-display text-3xl font-semibold text-graphite">{product.title}</h1>
+          <h1 className="font-display text-3xl font-semibold text-graphite">
+            {isService && <span className="mr-2 inline-block rounded-full bg-berry-tint px-3 py-1 align-middle text-sm font-medium text-berry">Услуга</span>}
+            {product.title}
+          </h1>
           <p className="text-sm text-warmgray">
             Кондитер: <Link href={`/conditer/${product.conditer_id}`} className="font-semibold text-berry hover:underline">{product.conditer_name}</Link>
             {product.conditer_city && <> · {product.conditer_city}</>}
@@ -94,10 +101,13 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
               <> · <span className="text-berry" aria-hidden>★</span> <strong>{Number(ratingRow.avg).toFixed(1)}</strong> ({ratingRow.count} подтверждённых)</>
             )}
           </p>
-          <p className="font-display text-4xl font-bold text-graphite">
-            {new Intl.NumberFormat('ru-RU').format(Math.round(product.price_minor / 100))}
-            <span className="ml-1 text-xl text-warmgray">₽</span>
-          </p>
+          <div>
+            <p className="font-display text-4xl font-bold text-graphite">
+              {isService ? 'от ' : ''}{new Intl.NumberFormat('ru-RU').format(Math.round(product.price_minor / 100))}
+              <span className="ml-1 text-xl text-warmgray">₽</span>
+            </p>
+            {isService && product.price_note && <p className="mt-1 text-sm text-graphite-soft">{product.price_note}</p>}
+          </div>
 
           {/* Мета-чипы: аллергены и сахарозаменители — если кондитер указал их при заполнении */}
           <div className="flex flex-wrap gap-2">
@@ -107,10 +117,48 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
             {product.sugar_substitutes.length > 0 && <span className="chip">сахарозаменители: {product.sugar_substitutes.join(', ')}</span>}
           </div>
 
+          {/* Услуга: заявка с согласованием. Изделие: корзина. */}
           <div className="flex items-center gap-3">
-            <div className="flex-1"><AddToCart product={{ productId: product.id, slug: product.slug, title: product.title, priceMinor: product.price_minor, conditerId: product.conditer_id, conditerName: product.conditer_name }} /></div>
+            {isService ? (
+              <div className="flex-1">
+                <ServiceRequest
+                  authorized={Boolean(user)}
+                  service={{
+                    productId: product.id, slug: product.slug, title: product.title, baseMinor: Number(product.price_minor),
+                    priceNote: product.price_note, options: serviceOptions.map((o) => ({ ...o, price_minor: Number(o.price_minor) })), serviceTerms: product.service_terms,
+                    minLeadHours: product.min_lead_hours, availabilityNote: product.availability_note,
+                  }}
+                />
+              </div>
+            ) : (
+              <div className="flex-1"><AddToCart product={{ productId: product.id, slug: product.slug, title: product.title, priceMinor: product.price_minor, conditerId: product.conditer_id, conditerName: product.conditer_name }} /></div>
+            )}
             <FavoriteButton productId={product.id} initial={Boolean(favoriteRow)} size="page" />
           </div>
+
+          {/* Условия услуги: что входит, ограничения, доступность */}
+          {isService && (serviceOptions.length > 0 || product.service_terms) && (
+            <div className="rounded-2xl border border-line bg-card p-4 text-sm">
+              {serviceOptions.length > 0 && (
+                <div>
+                  <p className="font-semibold text-graphite">Дополнительные опции</p>
+                  <ul className="mt-2 space-y-1">
+                    {serviceOptions.map((o, i) => (
+                      <li key={i} className="flex items-baseline justify-between gap-2">
+                        <span className="text-graphite-soft">{o.name}{o.note ? <span className="text-warmgray"> — {o.note}</span> : null}</span>
+                        <span className="font-semibold text-berry">+{new Intl.NumberFormat('ru-RU').format(Math.round(o.price_minor / 100))} ₽</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+              {product.service_terms && (
+                <p className={serviceOptions.length > 0 ? 'mt-3 border-t border-line pt-3 text-graphite-soft' : 'text-graphite-soft'}>
+                  <strong className="text-graphite">Условия:</strong> {product.service_terms}
+                </p>
+              )}
+            </div>
+          )}
 
           <ul className="grid gap-3 rounded-2xl border border-line bg-card p-4 text-sm sm:grid-cols-3">
             <li className="flex items-start gap-2 text-graphite-soft">

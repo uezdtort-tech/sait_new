@@ -1,0 +1,31 @@
+id,slug,title
+1,guest,Гость (неавторизованный)
+2,client,Покупатель
+3,conditer,Кондитер
+4,ai_assistant,Системный AI-исполнитель (не человек)
+5,moderator,Модератор
+6,admin,Администратор (в назначенном scope)
+7,super_admin,Владелец платформы
+8,support,Поддержка
+9,studio,Кондитерская студия
+10,corporate_client,Корпоративный заказчик
+11,supplier,Поставщик
+12,wholesaler,Оптовый поставщик
+13,courier,Курьер
+14,venue_owner,Владелец площадки
+15,animator_agency,Агентство аниматоров
+16,recreation_center,Развлекательный центр
+17,kids_club,Детский клуб
+18,event_organizer,Организатор мероприятий
+19,food_service,Кейтеринг и общепит
+20,pickup_point,Пункт выдачи
+21,quality_inspector,Контроль качества
+22,inspector,Назначенный проверяющий
+23,certification_agent,Агент сертификации
+24,nutritionist,Нутрициолог
+25,blogger,Автор контента
+26,copywriter,Копирайтер
+27,taster,Дегустатор
+28,recipe_developer,Автор рецептур
+29,loyalty_partner,Партнёр лояльности (расширенный)
+30,franchisee,Региональный оператор

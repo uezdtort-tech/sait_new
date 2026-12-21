@@ -2,12 +2,21 @@
 
 import { useState } from 'react';
 import { Star } from 'lucide-react';
+import { money } from '@/lib/money';
 
-type Order = { id: string; status: string; total_minor: number; counterparty: string; my_role: string; created_at: string; payment_method_hint: string | null };
+type Order = {
+  id: string; status: string; total_minor: number; counterparty: string; my_role: string; created_at: string;
+  payment_method_hint: string | null; kind: 'cart' | 'service';
+  service_request?: { base_price_minor?: number; event_date?: string | null; participants?: number | null; wish?: string; ref_urls?: string[]; selected_options?: { name: string; price_minor: number; note?: string }[]; agreed_terms?: string; agreed_lead?: string; agreed_message?: string } | null;
+  proposal?: { price_minor: number; lead_note: string | null; terms: string; message: string | null; status: string; created_at: string } | null;
+};
 
-// Действия сторон по заказу в зависимости от статуса (машина состояний ТЗ 3.8 / прямой расчёт ТЗ 7.1)
+// Действия сторон по заказу в зависимости от статуса (машина состояний ТЗ 3.8 / §6–§7).
+// Заявка на услугу: requested → negotiating (контроффер кондитера) → confirmed (подтверждение
+// покупателем, фиксация цены) → awaiting_payment (прямой расчёт) → производство → передача → завершение.
 export function OrderActions({
   order, busy, myRole, canConfirmPayment, onReportPayment, onConfirmPayment, onStatus, onReview, onOpenDispute,
+  onNegotiate, onProposalDecision,
 }: {
   order: Order; busy: boolean; myRole: 'client' | 'conditer'; canConfirmPayment: boolean;
   onReportPayment: (comment: string) => void;
@@ -15,6 +24,8 @@ export function OrderActions({
   onStatus: (status: string, note?: string) => void;
   onReview: (review: { rating: number; text: string }) => void;
   onOpenDispute: (category: string, reason: string) => void;
+  onNegotiate: (p: { price_rub: string; lead_note: string; terms: string; message: string }) => void;
+  onProposalDecision: (action: 'accept' | 'decline') => void;
 }) {
   const [comment, setComment] = useState('');
   const [showReview, setShowReview] = useState(false);
@@ -23,9 +34,13 @@ export function OrderActions({
   const [disputeReason, setDisputeReason] = useState('');
   const [rating, setRating] = useState(5);
   const [reviewText, setReviewText] = useState('');
+  // Согласование условий (кондитер)
+  const [showNegotiate, setShowNegotiate] = useState(false);
+  const [negotiate, setNegotiate] = useState({ price_rub: String(order.total_minor / 100), lead_note: '', terms: '', message: '' });
 
   if (busy) return <p className="text-sm text-warmgray">Обработка…</p>;
 
+  const isService = order.kind === 'service';
   const DISPUTE_STATUSES = new Set(['payment_confirmed', 'in_progress', 'ready', 'delivering', 'completed']);
   const disputeBlock = DISPUTE_STATUSES.has(order.status) && order.status !== 'disputed' ? (
     <div className="mt-3 border-t border-line pt-3">
@@ -67,7 +82,6 @@ export function OrderActions({
     </div>
   ) : null;
 
-
   if (order.status === 'disputed') {
     return (
       <p className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800">
@@ -76,6 +90,152 @@ export function OrderActions({
     );
   }
 
+  // ======== Заявка на услугу: этап согласования ========
+  if (isService && order.status === 'requested' && myRole === 'conditer') {
+    const baseMinor = order.service_request?.base_price_minor ?? order.total_minor;
+    return (
+      <div className="space-y-3">
+        <div className="rounded-xl bg-milk-deep p-3 text-sm text-graphite-soft">
+          <p><strong className="text-graphite">Заявка от покупателя.</strong> Предварительная стоимость — {money(order.total_minor)} (базовая {money(baseMinor)}
+            {order.service_request?.selected_options?.length ? ` + опции` : ''}). Итоговую цену и срок вы называете в предложении.</p>
+        </div>
+        {showNegotiate ? (
+          <div className="rounded-xl border border-line bg-white p-3">
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div>
+                <label className="text-xs text-stone-600" htmlFor={`neg-price-${order.id}`}>Окончательная цена, ₽</label>
+                <input id={`neg-price-${order.id}`} type="number" min="1" value={negotiate.price_rub} onChange={(e) => setNegotiate({ ...negotiate, price_rub: e.target.value })} className="mt-1 w-full rounded-lg border border-line bg-milk p-2 text-sm" />
+              </div>
+              <div>
+                <label className="text-xs text-stone-600" htmlFor={`neg-lead-${order.id}`}>Срок исполнения</label>
+                <input id={`neg-lead-${order.id}`} value={negotiate.lead_note} onChange={(e) => setNegotiate({ ...negotiate, lead_note: e.target.value })} className="mt-1 w-full rounded-lg border border-line bg-milk p-2 text-sm" placeholder="Например: выполню к 15 июня, 5 дней на изготовление" />
+              </div>
+            </div>
+            <div className="mt-3">
+              <label className="text-xs text-stone-600" htmlFor={`neg-terms-${order.id}`}>Условия: что входит, доставка/выезд, ограничения</label>
+              <textarea id={`neg-terms-${order.id}`} value={negotiate.terms} onChange={(e) => setNegotiate({ ...negotiate, terms: e.target.value })} rows={3} className="mt-1 w-full rounded-lg border border-line bg-milk p-2 text-sm" placeholder="Что именно вы сделаете за эту цену, как передадите результат, ограничения" />
+            </div>
+            <div className="mt-3">
+              <label className="text-xs text-stone-600" htmlFor={`neg-msg-${order.id}`}>Пояснение покупателю (необязательно)</label>
+              <input id={`neg-msg-${order.id}`} value={negotiate.message} onChange={(e) => setNegotiate({ ...negotiate, message: e.target.value })} className="mt-1 w-full rounded-lg border border-line bg-milk p-2 text-sm" />
+            </div>
+            <div className="mt-3 flex gap-2">
+              <button
+                onClick={() => onNegotiate(negotiate)}
+                disabled={!Number.isFinite(Number(negotiate.price_rub)) || Number(negotiate.price_rub) <= 0 || negotiate.terms.trim().length < 10}
+                className="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-700 disabled:opacity-50 touch-target"
+              >
+                Отправить условия покупателю
+              </button>
+              <button onClick={() => setShowNegotiate(false)} className="rounded-lg border border-stone-400 px-4 py-2 text-sm text-stone-600 hover:bg-stone-50 touch-target">Отмена</button>
+            </div>
+          </div>
+        ) : (
+          <div className="flex flex-wrap gap-2">
+            <button onClick={() => setShowNegotiate(true)} className="rounded-lg bg-berry px-4 py-2 text-sm font-medium text-white hover:bg-berry-deep touch-target">
+              Предложить условия и цену
+            </button>
+            <button onClick={() => onStatus('awaiting_payment', 'Принял заявку по базовым условиям услуги')} className="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-700 touch-target">
+              Принять по базовым условиям ({money(baseMinor)})
+            </button>
+            <button onClick={() => onStatus('rejected')} className="rounded-lg border border-stone-400 px-4 py-2 text-sm text-stone-600 hover:bg-stone-50 touch-target">
+              Отклонить заявку
+            </button>
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  if (isService && order.status === 'requested' && myRole === 'client') {
+    return (
+      <div className="flex flex-wrap items-center gap-3">
+        <p className="text-sm text-amber-700">Заявка у кондитера — дождитесь предложения с окончательной ценой и сроком.</p>
+        <button onClick={() => onStatus('cancelled', 'Покупатель отменил заявку до ответа')} className="rounded-lg border border-stone-400 px-3 py-2 text-sm text-stone-600 hover:bg-stone-50 touch-target">Отменить заявку</button>
+      </div>
+    );
+  }
+
+  if (isService && order.status === 'negotiating' && myRole === 'client' && order.proposal) {
+    const p = order.proposal;
+    return (
+      <div className="space-y-3">
+        <div className="rounded-xl border border-berry/40 bg-berry-tint p-4">
+          <p className="font-semibold text-graphite">Предложение кондитера</p>
+          <p className="mt-1 text-lg font-bold text-berry">{money(p.price_minor)}{p.lead_note ? <span className="ml-2 text-sm font-medium text-graphite-soft">· {p.lead_note}</span> : null}</p>
+          <p className="mt-2 whitespace-pre-line text-sm text-graphite-soft">{p.terms}</p>
+          {p.message && <p className="mt-2 rounded-lg bg-white p-2 text-sm text-graphite-soft">«{p.message}»</p>}
+          <p className="mt-2 text-xs text-warmgray">Подтвердив, вы фиксируете цену и условия заказа. Оплата — напрямую кондитеру после подтверждения.</p>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <button onClick={() => onProposalDecision('accept')} className="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-700 touch-target">
+            Подтверждаю условия ({money(p.price_minor)})
+          </button>
+          <button onClick={() => onProposalDecision('decline')} className="rounded-lg border border-stone-400 px-4 py-2 text-sm text-stone-600 hover:bg-stone-50 touch-target">
+            Отклонить предложение
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  if (isService && order.status === 'negotiating' && myRole === 'conditer') {
+    return (
+      <div className="space-y-3">
+        <p className="text-sm text-amber-700">Условия отправлены покупателю — ожидайте его решения. Вы можете предложить обновлённые условия или отозвать согласование.</p>
+        <div className="flex flex-wrap gap-2">
+          <button onClick={() => setShowNegotiate(true)} className="rounded-lg bg-berry px-4 py-2 text-sm font-medium text-white hover:bg-berry-deep touch-target">
+            {order.proposal ? 'Предложить новые условия' : 'Предложить условия'}
+          </button>
+          <button onClick={() => onStatus('rejected')} className="rounded-lg border border-stone-400 px-4 py-2 text-sm text-stone-600 hover:bg-stone-50 touch-target">
+            Отклонить заказ
+          </button>
+        </div>
+        {showNegotiate && (
+          <div className="rounded-xl border border-line bg-white p-3">
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div>
+                <label className="text-xs text-stone-600" htmlFor={`neg2-price-${order.id}`}>Новая цена, ₽</label>
+                <input id={`neg2-price-${order.id}`} type="number" min="1" value={negotiate.price_rub} onChange={(e) => setNegotiate({ ...negotiate, price_rub: e.target.value })} className="mt-1 w-full rounded-lg border border-line bg-milk p-2 text-sm" />
+              </div>
+              <div>
+                <label className="text-xs text-stone-600" htmlFor={`neg2-lead-${order.id}`}>Срок исполнения</label>
+                <input id={`neg2-lead-${order.id}`} value={negotiate.lead_note} onChange={(e) => setNegotiate({ ...negotiate, lead_note: e.target.value })} className="mt-1 w-full rounded-lg border border-line bg-milk p-2 text-sm" />
+              </div>
+            </div>
+            <div className="mt-3">
+              <label className="text-xs text-stone-600" htmlFor={`neg2-terms-${order.id}`}>Условия</label>
+              <textarea id={`neg2-terms-${order.id}`} value={negotiate.terms} onChange={(e) => setNegotiate({ ...negotiate, terms: e.target.value })} rows={3} className="mt-1 w-full rounded-lg border border-line bg-milk p-2 text-sm" />
+            </div>
+            <button
+              onClick={() => { onNegotiate(negotiate); setShowNegotiate(false); }}
+              disabled={!Number.isFinite(Number(negotiate.price_rub)) || Number(negotiate.price_rub) <= 0 || negotiate.terms.trim().length < 10}
+              className="mt-3 rounded-lg bg-emerald-600 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-700 disabled:opacity-50 touch-target"
+            >
+              Отправить обновлённые условия
+            </button>
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  if (isService && order.status === 'confirmed' && myRole === 'conditer') {
+    return (
+      <div className="space-y-2">
+        <p className="text-sm text-emerald-700">Условия согласованы: <strong>{money(order.total_minor)}</strong>. Откройте этап оплаты — покупатель увидит инструкции по прямому переводу.</p>
+        <button onClick={() => onStatus('awaiting_payment', 'Заказ подтверждён, открыт этап прямой оплаты')} className="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-700 touch-target">
+          Открыть этап оплаты
+        </button>
+      </div>
+    );
+  }
+
+  if (isService && order.status === 'confirmed' && myRole === 'client') {
+    return <p className="text-sm text-sky-700">Условия зафиксированы: {money(order.total_minor)}. Кондитер откроет этап оплаты — реквизиты появятся здесь и в уведомлении.</p>;
+  }
+
+  // ======== Общий конвейер оплаты и производства ========
   if (order.status === 'new' && myRole === 'conditer') {
     return (
       <div className="flex flex-wrap gap-2">
@@ -136,7 +296,7 @@ export function OrderActions({
   if (order.status === 'in_progress' && myRole === 'conditer') {
     return (
       <button onClick={() => onStatus('ready')} className="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-700 touch-target">
-        Изделие готово
+        {isService ? 'Услуга оказана — готова к передаче' : 'Изделие готово'}
       </button>
     );
   }

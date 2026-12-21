@@ -26,6 +26,26 @@ function cleanPhotos(v: unknown): { url: string; kind: string; alt: string }[] {
   }
   return out;
 }
+
+// Дополнительные опции услуги: [{name, price_minor, note?}] — до 10 позиций, цена в копейках.
+export function cleanServiceOptions(v: unknown): { name: string; price_minor: number; note: string }[] {
+  if (!Array.isArray(v)) return [];
+  const out: { name: string; price_minor: number; note: string }[] = [];
+  for (const o of v.slice(0, 10)) {
+    const rec = o as { name?: unknown; price_minor?: unknown; note?: unknown };
+    const name = typeof rec.name === 'string' ? rec.name.trim() : '';
+    const price = Math.round(Number(rec.price_minor));
+    if (!name || !Number.isFinite(price) || price <= 0 || price > 2 ** 53) continue;
+    out.push({ name: name.slice(0, 80), price_minor: price, note: typeof rec.note === 'string' ? rec.note.trim().slice(0, 200) : '' });
+  }
+  return out;
+}
+
+function cleanText(v: unknown, maxLen: number): string | null {
+  if (typeof v !== 'string') return null;
+  const s = v.trim();
+  return s ? s.slice(0, maxLen) : null;
+}
 import { can, logAudit } from '@/lib/rbac';
 
 export async function GET(req: Request) {
@@ -60,16 +80,22 @@ export async function POST(req: Request) {
     if (photos.length === 0) photos.push({ url: '/products/bento-malenkiy.svg', kind: 'illustration', alt: body.title.trim() });
     const allergens = cleanStringArray(body.allergens);
     const sugarSubstitutes = cleanStringArray(body.sugar_substitutes);
+    const kind = body.kind === 'service' ? 'service' : 'good';
+    const priceNote = cleanText(body.price_note, 400);
+    const serviceOptions = kind === 'service' ? cleanServiceOptions(body.service_options) : [];
+    const serviceTerms = cleanText(body.service_terms, 1000);
+    const availabilityNote = cleanText(body.availability_note, 300);
     const id = await withTransaction(async (c) => {
       const res = await c.query<{ id: string }>(
-        `insert into public.products(id, conditer_id, category_id, title, slug, description, price_minor, weight_g, photos, allergens, sugar_substitutes, is_active, moderation_state, min_lead_hours)
-         values (gen_random_uuid(), $1, $2, $3, $4, $5, $6, $7, $8::jsonb, $9, $10, false, 'pending', $11) returning id`,
+        `insert into public.products(id, conditer_id, category_id, title, slug, description, price_minor, weight_g, photos, allergens, sugar_substitutes, is_active, moderation_state, min_lead_hours, kind, price_note, service_options, service_terms, availability_note)
+         values (gen_random_uuid(), $1, $2, $3, $4, $5, $6, $7, $8::jsonb, $9, $10, false, 'pending', $11, $12, $13, $14::jsonb, $15, $16) returning id`,
         [
           user.id, categoryId, body.title.trim(), slug,
           typeof body.description === 'string' ? body.description.trim() : '',
           priceMinor, Number.isFinite(Number(body.weight_g)) ? Math.round(Number(body.weight_g)) : null,
           JSON.stringify(photos), allergens, sugarSubstitutes,
           Number.isFinite(Number(body.min_lead_hours)) ? Math.max(1, Math.round(Number(body.min_lead_hours))) : 48,
+          kind, priceNote, JSON.stringify(serviceOptions), serviceTerms, availabilityNote,
         ]
       );
       const pid = res.rows[0]?.id;
@@ -93,8 +119,52 @@ export async function PATCH(req: Request) {
     const body = await req.json().catch(() => null);
     if (!body || typeof body.product_id !== 'string' || !body.action) return HTTP.badRequest('Требуются product_id и action');
 
+    // Редактирование карточки: контент, цена, срок, фото, опции и условия услуги.
+    if (body.action === 'update') {
+      if (!can(user, 'catalog.create')) return HTTP.forbidden('Нет права редактирования своих карточек');
+      const priceMinor = body.price_minor != null ? Math.round(Number(body.price_minor)) : null;
+      if (priceMinor != null && (!Number.isFinite(priceMinor) || priceMinor < 0)) return HTTP.badRequest('Цена — неотрицательное число копеек');
+      const leadHours = body.min_lead_hours != null ? Math.max(1, Math.round(Number(body.min_lead_hours))) : null;
+      if (body.min_lead_hours != null && (!Number.isFinite(leadHours) || (leadHours ?? 0) < 1)) return HTTP.badRequest('Минимальный срок: целое число часов от 1');
+      const kind = body.kind === 'service' ? 'service' : body.kind === 'good' ? 'good' : null;
+      const photos = body.photos != null ? cleanPhotos(body.photos) : null;
+      if (photos != null && photos.length === 0) return HTTP.badRequest('Хотя бы одно фото должно остаться на карточке');
+      const sets: string[] = ['updated_at = now()'];
+      const args: unknown[] = [];
+      const add = (col: string, val: unknown, cast = '') => { args.push(val); sets.push(`${col} = $${args.length}${cast}`); };
+      if (typeof body.title === 'string' && body.title.trim()) add('title', body.title.trim().slice(0, 200));
+      if (typeof body.description === 'string') add('description', body.description.trim().slice(0, 4000));
+      if (priceMinor != null) add('price_minor', priceMinor);
+      if (body.weight_g != null) add('weight_g', Number.isFinite(Number(body.weight_g)) ? Math.round(Number(body.weight_g)) : null);
+      if (leadHours != null) add('min_lead_hours', leadHours);
+      if (typeof body.category_id === 'string' && body.category_id) add('category_id', body.category_id);
+      if (photos) add('photos', JSON.stringify(photos), '::jsonb');
+      if (body.allergens != null) add('allergens', cleanStringArray(body.allergens));
+      if (body.sugar_substitutes != null) add('sugar_substitutes', cleanStringArray(body.sugar_substitutes));
+      if (kind) add('kind', kind);
+      if (body.price_note !== undefined) add('price_note', cleanText(body.price_note, 400));
+      if (body.service_options !== undefined) {
+        const opts = cleanServiceOptions(body.service_options);
+        add('service_options', JSON.stringify(opts), '::jsonb');
+      }
+      if (body.service_terms !== undefined) add('service_terms', cleanText(body.service_terms, 1000));
+      if (body.availability_note !== undefined) add('availability_note', cleanText(body.availability_note, 300));
+      if (sets.length === 1) return HTTP.badRequest('Нет полей для обновления');
+      args.push(body.product_id, user.id);
+      await withTransaction(async (c) => {
+        const upd = await c.query(
+          `update public.products set ${sets.join(', ')} where id = $${args.length - 1} and conditer_id = $${args.length}`,
+          args
+        );
+        if ((upd.rowCount ?? 0) === 0) throw Object.assign(new Error('NOT_FOUND'), { code: 'NOT_FOUND' });
+        await c.query(`insert into public.audit_log(actor_user_id, action, target_type, target_id, meta) values ($1,'catalog.update','product',$2,$3::jsonb)`,
+          [user.id, body.product_id, JSON.stringify({ fields: sets.filter((s) => s !== 'updated_at = now()').map((s) => s.split(' = ')[0]) })]);
+      });
+      return ok({ message: 'Карточка обновлена' });
+    }
+
     const allowed = new Set(['pause', 'activate', 'archive']);
-    if (!allowed.has(body.action)) return HTTP.badRequest('Допустимые действия: pause, activate, archive');
+    if (!allowed.has(body.action)) return HTTP.badRequest('Допустимые действия: update, pause, activate, archive');
     if (body.action === 'activate') {
       if (!can(user, 'catalog.publish')) return HTTP.forbidden('Включение карточки требует права catalog.publish (модерация/владелец)');
     } else if (!can(user, 'catalog.pause')) {

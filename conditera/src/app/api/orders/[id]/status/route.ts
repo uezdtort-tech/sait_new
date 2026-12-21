@@ -25,6 +25,14 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
     const body = await req.json().catch(() => null);
     if (!body || typeof body.status !== 'string') return HTTP.badRequest('Требуется поле status');
     const toStatus = body.status;
+    // Этапы согласования заявки на услугу ставятся ТОЛЬКО специализированными API
+    // (negotiate / proposal decision) — иначе цена могла бы «подтвердиться» без фиксации суммы.
+    if (toStatus === 'confirmed') {
+      return HTTP.conflict('Подтверждение условий выполняется через /api/orders/{id}/proposal/decision — фиксирует согласованную цену', 'USE_PROPOSAL_DECISION');
+    }
+    if (toStatus === 'negotiating') {
+      return HTTP.conflict('Предложение условий выполняется через /api/orders/{id}/negotiate', 'USE_NEGOTIATE');
+    }
     const rule = ALLOWED_ACTORS[toStatus];
     if (!rule) return HTTP.badRequest(`Неизвестный целевой статус: ${toStatus}`);
 

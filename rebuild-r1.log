@@ -1,0 +1,34 @@
+=== 1/7 PostgreSQL 17 binaries ===
+downloaded: 15M
+bin
+lib
+share
+initdb (PostgreSQL) 17.4
+PG17_BINARIES_OK
+=== 2/7 pgvector (postgresql-17-pgvector из Debian pool) ===
+member: data.tar.xz 259116
+vector.so установлен
+=== 3/7 .env.local ===
+создан (JWT_SECRET сгенерирован)
+gitignore OK
+runtime/pg symlink OK
+=== 4/7 npm install ===
+npm notice To update run: npm install -g npm@12.2.3
+npm notice
+=== 5/7 База данных ===
+[bootstrap] pgvector: 0.8.0
+waiting for server to start.... stopped waiting
+127.0.0.1:5432 - accepting connections
+[bootstrap] OK: PostgreSQL 17.4 on x86_64-pc-linux-gnu, compiled by gcc (Ubu ...
+[bootstrap] pgvector: 0.8.0
+[migrate] применена 20270101000004_wish_history.sql
+[migrate] применена 20270101000005_order_fulfilment.sql
+[seed] OK (идемпотентно): roles=30 permissions=42 matrix=204 categories=35 fillings=46 menu=39 products=20 recipes=3 knowledge_docs=7 users=8
+=== 6/7 Playwright chromium ===
+chromium уже установлен
+=== 7/7 production build ===
+
+ƒ  (Dynamic)  server-rendered on demand
+
+REBUILD_DONE
+EXIT=0

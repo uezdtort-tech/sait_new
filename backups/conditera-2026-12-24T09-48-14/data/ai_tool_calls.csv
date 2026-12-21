@@ -1,0 +1,13 @@
+id,conversation_id,user_id,tool,args,decision,reason,result_status,correlation_id,created_at
+1,698090d1-ee93-4ec2-9210-1c912e11e99f,10bc3f29-15d1-4430-9b9f-cba5a27a7215,get_own_loyalty,{},allowed,authorized,ok,698090d1-ee93-4ec2-9210-1c912e11e99f,2026-12-24 09:32:50.858616+00
+2,3594f431-358c-4209-951b-c1b5f5bc4d0c,10bc3f29-15d1-4430-9b9f-cba5a27a7215,get_own_loyalty,{},allowed,authorized,ok,3594f431-358c-4209-951b-c1b5f5bc4d0c,2026-12-24 09:32:50.869691+00
+3,8488d900-46f7-42e6-92e4-574ca657b112,11ad9c9b-6ce2-42e0-849f-49ae7a27d7f5,get_own_loyalty,{},allowed,authorized,ok,8488d900-46f7-42e6-92e4-574ca657b112,2026-12-24 09:33:06.100158+00
+4,00239aa8-ab07-4cbd-9cd5-8d81e24a5056,11ad9c9b-6ce2-42e0-849f-49ae7a27d7f5,get_own_loyalty,{},allowed,authorized,ok,00239aa8-ab07-4cbd-9cd5-8d81e24a5056,2026-12-24 09:33:06.112094+00
+5,31c18517-830f-46d7-bff5-42adfce0be29,01774ef5-44d4-44e2-84e0-1bd76253a721,get_own_loyalty,{},allowed,authorized,ok,31c18517-830f-46d7-bff5-42adfce0be29,2026-12-24 09:33:10.75168+00
+6,c82ec045-81ad-45d4-8925-388ea6df64de,01774ef5-44d4-44e2-84e0-1bd76253a721,get_own_loyalty,{},allowed,authorized,ok,c82ec045-81ad-45d4-8925-388ea6df64de,2026-12-24 09:33:10.763677+00
+7,a51cda32-215e-4ef1-8af4-c2b8ba14ada7,efac1ce5-17dd-4a8a-9322-1a1b3be3c15d,get_own_loyalty,{},allowed,authorized,ok,a51cda32-215e-4ef1-8af4-c2b8ba14ada7,2026-12-24 09:36:59.918268+00
+8,48ca0132-6d06-44c4-bd0a-edd88c416c1e,efac1ce5-17dd-4a8a-9322-1a1b3be3c15d,get_own_loyalty,{},allowed,authorized,ok,48ca0132-6d06-44c4-bd0a-edd88c416c1e,2026-12-24 09:36:59.932504+00
+9,0d1707e2-c4eb-41c6-86b4-74fbdda781a3,93263d1a-07b3-4dac-958a-553f4819f4c9,get_own_loyalty,{},allowed,authorized,ok,0d1707e2-c4eb-41c6-86b4-74fbdda781a3,2026-12-24 09:39:00.149686+00
+10,d33efaa6-c9a7-451b-bdc9-e895bacc48b9,93263d1a-07b3-4dac-958a-553f4819f4c9,get_own_loyalty,{},allowed,authorized,ok,d33efaa6-c9a7-451b-bdc9-e895bacc48b9,2026-12-24 09:39:00.166516+00
+11,02f4ca95-905b-4bf9-b28d-87bf80807028,4fb13f81-89bc-486b-9e8e-127f23e4d57b,get_own_loyalty,{},allowed,authorized,ok,02f4ca95-905b-4bf9-b28d-87bf80807028,2026-12-24 09:42:26.370611+00
+12,5a86961a-e149-4c6b-95ec-68cc3862e3b5,4fb13f81-89bc-486b-9e8e-127f23e4d57b,get_own_loyalty,{},allowed,authorized,ok,5a86961a-e149-4c6b-95ec-68cc3862e3b5,2026-12-24 09:42:26.385904+00

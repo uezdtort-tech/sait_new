@@ -1,0 +1,30 @@
+# Локальное окружение Conditera (dev, trust-аутентификация на 127.0.0.1). Секреты провайдеров не заданы.
+PGHOST=127.0.0.1
+PGPORT=5432
+PGDATABASE=conditera
+PGSUPERUSER=postgres
+JWT_SECRET=__JWT_SECRET__
+NEXT_PUBLIC_SITE_URL=http://localhost:3000
+NEXT_PUBLIC_API_URL=http://localhost:3000
+SMTP_HOST=
+SMTP_PORT=
+SMTP_USER=
+SMTP_PASS=
+SMTP_FROM=Conditera <no-reply@conditera.ru>
+SMS_PROVIDER_URL=
+SMS_PROVIDER_KEY=
+TELEGRAM_BOT_TOKEN=
+YANDEX_CLIENT_ID=
+YANDEX_CLIENT_SECRET=
+VK_CLIENT_ID=
+VK_CLIENT_SECRET=
+GOOGLE_CLIENT_ID=
+GOOGLE_CLIENT_SECRET=
+YOOKASSA_SHOP_ID=
+YOOKASSA_SECRET_KEY=
+EMBEDDING_PROVIDER_API_KEY=
+LLM_PROVIDER_API_KEY=
+
+# Маркер НЕ-production среды (dev/тестовая песочница). В production НЕ задавать:
+# он разрешает dev-токен восстановления пароля при отсутствии SMTP.
+CONDITERA_ALLOW_DEV_SECRET=1
