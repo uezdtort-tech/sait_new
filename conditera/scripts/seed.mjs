@@ -271,24 +271,36 @@ for (const [name, allergens, factor] of FILLINGS) {
     [name, allergens, factor]);
 }
 
-// ================= 7. Меню (header/footer по референсу дизайна) =================
+// ================= 7. Меню (header: пилюли + dropdown-группы; footer: 5 колонок) =================
+// Пункты навигации хранятся в БД; группы — представление в site-header/site-footer по slug.
 const MENU = [
-  ['menu-catalog', 'Каталог', '/catalog', 'header', 1], ['menu-conditers', 'Кондитеры', '/conditers', 'header', 2],
-  ['menu-recipes', 'Рецепты', '/recipes', 'header', 3], ['menu-loyalty', 'Бонусы', '/loyalty', 'header', 4],
-  ['menu-delivery', 'Доставка', '/delivery', 'header', 5], ['menu-payment', 'Оплата', '/payment', 'header', 6],
-  ['menu-support', 'Поддержка', '/support', 'header', 7],
+  ['menu-catalog', 'Каталог', '/catalog', 'header', 1], ['menu-constructor', 'Конструктор', '/constructor', 'header', 2],
+  ['menu-conditers', 'Кондитеры', '/conditers', 'header', 3], ['menu-recipes', 'Рецепты', '/recipes', 'header', 4],
+  ['menu-loyalty', 'Бонусы', '/loyalty', 'header', 5], ['menu-delivery', 'Доставка', '/delivery', 'header', 6],
+  ['menu-payment', 'Оплата', '/payment', 'header', 7], ['menu-support', 'Поддержка', '/support', 'header', 8],
+  ['menu-faq', 'FAQ', '/faq', 'header', 9], ['menu-for-pros', 'Стать кондитером', '/for-confectioners', 'header', 10],
+  ['menu-workshop', 'Мастерская', '/workshop', 'header', 11], ['menu-cabinet', 'Кабинет', '/cabinet', 'header', 12],
+  ['menu-partners', 'Партнёрам и бизнесу', '/partners', 'header', 13], ['menu-suppliers', 'Поставщикам', '/partners#suppliers', 'header', 14],
+  ['menu-corporate', 'Корпоративным', '/partners#corporate', 'header', 15], ['menu-venues', 'Площадки', '/partners#venues', 'header', 16],
   ['foot-delivery', 'Доставка', '/delivery', 'footer', 1], ['foot-payment', 'Оплата', '/payment', 'footer', 2],
-  ['foot-return', 'Возврат', '/terms', 'footer', 3], ['foot-faq', 'FAQ', '/support', 'footer', 4],
+  ['foot-return', 'Возврат', '/terms#disputes', 'footer', 3], ['foot-faq', 'FAQ', '/faq', 'footer', 4],
   ['foot-about', 'О нас', '/about', 'footer', 5], ['foot-contact', 'Контакты', '/about#contact', 'footer', 6],
   ['foot-terms', 'Правила платформы', '/terms', 'footer', 7], ['foot-privacy', 'Конфиденциальность', '/privacy', 'footer', 8],
+  ['foot-catalog', 'Каталог', '/catalog', 'footer', 9], ['foot-constructor', 'Конструктор', '/constructor', 'footer', 10],
+  ['foot-conditers', 'Кондитеры', '/conditers', 'footer', 11], ['foot-loyalty', 'Бонусы', '/loyalty', 'footer', 12],
+  ['foot-for-pros', 'Стать кондитером', '/for-confectioners', 'footer', 13], ['foot-workshop', 'Кабинет кондитера', '/workshop', 'footer', 14],
+  ['foot-recipes', 'Рецепты', '/recipes', 'footer', 15], ['foot-loyalty-pro', 'Возможности платформы', '/for-confectioners#grow', 'footer', 16],
+  ['foot-partners', 'Партнёрам и бизнесу', '/partners', 'footer', 17], ['foot-suppliers', 'Поставщикам', '/partners#suppliers', 'footer', 18],
+  ['foot-corporate', 'Корпоративным клиентам', '/partners#corporate', 'footer', 19], ['foot-couriers', 'Курьерам', '/partners#couriers', 'footer', 20],
+  ['foot-reviews', 'Отзывы', '/reviews', 'footer', 21],
 ];
 for (const [slug, title, path, location, order] of MENU) {
   await up(`insert into public.menu_items(slug, title, path, location, sort_order, is_visible)
     values ($1,$2,$3,$4,$5,true) on conflict (slug) do update set title = excluded.title, path = excluded.path, location = excluded.location, sort_order = excluded.sort_order, is_visible = true`,
     [slug, title, path, location, order]);
 }
-// Пункты прежнего меню, не вошедшие в референс, скрываются (не удаляются — навигация хранится в БД)
-for (const old of ['menu-cakes', 'menu-bento', 'menu-desserts', 'menu-services', 'menu-cabinet', 'foot-payments', 'foot-suppliers', 'foot-partners', 'foot-help', 'cab-support-kb']) {
+// Пункты прежнего меню, не вошедшие в структуру, скрываются (не удаляются — навигация хранится в БД)
+for (const old of ['menu-cakes', 'menu-bento', 'menu-desserts', 'menu-services', 'foot-payments', 'foot-help', 'cab-support-kb']) {
   await up(`update public.menu_items set is_visible = false where slug = $1`, [old]);
 }
 

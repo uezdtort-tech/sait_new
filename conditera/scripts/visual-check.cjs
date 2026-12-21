@@ -65,10 +65,45 @@ async function main() {
     ['заголовок каталога', gp.locator('h1')],
     ['карточки с кнопкой «Заказать услугу»', gp.getByRole('link', { name: 'Заказать услугу' })],
   ]);
-  // Главная: hero-блок панели желания
-  await visit(gp, '/', '15-home-wish-banner', [
-    ['баннер «Опишите, что вы хотите»', gp.getByText('Опишите, что вы хотите — мы подберём')],
-    ['кнопка «Сформулировать желание»', gp.getByRole('link', { name: 'Сформулировать желание' })],
+  // Главная: hero с полем запроса, способы начать, кондитеры, категории, экосистема
+  await visit(gp, '/', '15-home-restored', [
+    ['поле свободного запроса', gp.getByLabel('Что вы хотите заказать')],
+    ['кнопка «Подобрать»', gp.getByRole('button', { name: /Подобрать/ })],
+    ['секция «Способы начать»', gp.getByRole('heading', { name: 'Способы начать' })],
+    ['секция «Кондитеры платформы»', gp.getByRole('heading', { name: 'Кондитеры платформы' })],
+    ['секция «Категории»', gp.getByRole('heading', { name: 'Категории', exact: true })],
+    ['секция «Как это работает»', gp.getByRole('heading', { name: 'Как это работает' })],
+    ['секция «Экосистема Conditera»', gp.getByRole('heading', { name: 'Экосистема Conditera' })],
+    ['ветка «Растём вместе»', gp.getByText('Растём вместе')],
+    ['подвал: группа «Профессионалам»', gp.getByRole('navigation', { name: 'Профессионалам' })],
+    ['подвал: группа «Партнёрам»', gp.getByRole('navigation', { name: 'Партнёрам' })],
+  ]);
+  // Пример-чипс главного экрана переносит запрос в панель желания
+  await gp.getByLabel('Примеры запросов').getByRole('button').first().click();
+  await gp.waitForURL('**/wish?text=**', { timeout: 10000 }).then(() => ok('чипс-пример → /wish с текстом')).catch(() => fail('чипс-пример → /wish с текстом'));
+  // Dropdown-группа «Покупателям» раскрывается и содержит FAQ
+  await gp.goto(BASE + '/', { waitUntil: 'domcontentloaded' });
+  await gp.getByRole('button', { name: 'Покупателям' }).first().click();
+  check(await gp.getByRole('link', { name: 'FAQ' }).first().isVisible(), 'dropdown «Покупателям» открывается с FAQ');
+  // Новые восстановленные страницы
+  await visit(gp, '/faq', '16-faq', [
+    ['вопрос «Как проходит оплата?»', gp.getByText('Как проходит оплата?')],
+    ['раскрывающийся список FAQ', gp.locator('details').first()],
+  ]);
+  await gp.locator('details summary').first().click();
+  check(await gp.getByText('Система сама подберёт готовые изделия', { exact: false }).first().isVisible(), 'FAQ: ответ раскрывается');
+  await visit(gp, '/partners', '17-partners', [
+    ['заголовок «Партнёрам и бизнесу»', gp.getByRole('heading', { name: 'Партнёрам и бизнесу' })],
+    ['доступно сегодня', gp.getByRole('heading', { name: 'Доступно сегодня' })],
+    ['направление «В развитии»', gp.getByText('В развитии').first()],
+  ]);
+  await visit(gp, '/for-confectioners', '18-for-pros', [
+    ['CTA «Стать кондитером»', gp.getByRole('heading', { name: /Продавайте изделия и услуги/ })],
+    ['секция «Растём вместе»', gp.getByText('Растём вместе', { exact: false }).first()],
+    ['честное состояние «Честно о результатах»', gp.getByText('Честно о результатах')],
+  ]);
+  await visit(gp, '/reviews', '19-reviews', [
+    ['агрегаты отзывов', gp.getByText('средняя оценка из 5')],
   ]);
   // Панель желания: форма для гостя
   await visit(gp, '/wish', '14-wish-panel', [

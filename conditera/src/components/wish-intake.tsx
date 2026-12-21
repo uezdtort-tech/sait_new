@@ -22,8 +22,8 @@ type MatchResult = {
   suggest_builder: boolean;
 };
 
-export function WishIntake({ defaultCity, authorized }: { defaultCity: string | null; authorized: boolean }) {
-  const [text, setText] = useState('');
+export function WishIntake({ defaultCity, authorized, initialText }: { defaultCity: string | null; authorized: boolean; initialText?: string }) {
+  const [text, setText] = useState(initialText ?? '');
   const [budget, setBudget] = useState('');
   const [eventDate, setEventDate] = useState('');
   const [city, setCity] = useState(defaultCity ?? '');

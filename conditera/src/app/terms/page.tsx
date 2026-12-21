@@ -15,7 +15,7 @@ export default function TermsPage() {
         </p>
       </section>
       <section className="mt-6">
-        <h2 className="text-xl font-semibold text-graphite">2. Заказы и прямой расчёт</h2>
+        <h2 id="disputes" className="text-xl font-semibold text-graphite">2. Заказы и прямой расчёт</h2>
         <p className="mt-2 text-graphite-700">
           Согласованная цена неизменна в пределах принятого предложения. Оплата проходит напрямую исполнителю; заявление покупателя
           о переводе — не факт оплаты. Кондитер подтверждает получение после проверки поступления. Спор открывается по конкретному
