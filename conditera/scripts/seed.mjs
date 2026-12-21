@@ -113,7 +113,7 @@ const MATRIX = {
   guest: ['ai.use'],
   client: ['orders.create', 'orders.read_assigned', 'orders.report_payment', 'finance.read_own', 'recipes.purchase', 'reviews.create', 'ai.use', 'chat.use', 'loyalty.redeem'],
   // Cake Builder (ТЗ §3.5–3.6): клиент формирует проект, исполнитель отвечает предложением
-  conditer: ['catalog.create', 'catalog.pause', 'catalog.delete_own', 'orders.read_assigned', 'orders.accept', 'orders.reject', 'orders.change_stage', 'orders.handoff', 'orders.confirm_payment', 'finance.read_own', 'payout.request', 'recipes.create', 'recipes.publish', 'ai.use', 'chat.use', 'loyalty.redeem', 'builder.offer'],
+  conditer: ['catalog.create', 'catalog.publish', 'catalog.pause', 'catalog.delete_own', 'orders.read_assigned', 'orders.accept', 'orders.reject', 'orders.change_stage', 'orders.handoff', 'orders.confirm_payment', 'finance.read_own', 'payout.request', 'recipes.create', 'recipes.publish', 'ai.use', 'chat.use', 'loyalty.redeem', 'builder.offer'],
   studio: ['catalog.create', 'catalog.publish', 'catalog.pause', 'catalog.delete_own', 'orders.read_assigned', 'orders.accept', 'orders.reject', 'orders.change_stage', 'orders.handoff', 'orders.confirm_payment', 'finance.read_own', 'payout.request', 'recipes.create', 'recipes.publish', 'ai.use', 'chat.use', 'builder.offer'],
   corporate_client: ['orders.create', 'orders.read_assigned', 'orders.report_payment', 'finance.read_own', 'ai.use', 'chat.use'],
   supplier: ['catalog.create', 'catalog.publish', 'orders.read_assigned', 'finance.read_own', 'ai.use', 'chat.use'],
@@ -389,6 +389,42 @@ for (const [i, [email, cat, title, slug, price, weight, desc, allergens]] of PRO
     await up(`update public.products set created_at = now() - ($1 || ' hours')::interval where id = $2`, [String(offsetHours), pid]);
   }
   prodCount++;
+}
+
+
+// ================= 8b. Демо-услуги кондитеров (типизация kind=service) =================
+// Источник демо-данных — seed: на свежем кластере миграция-типизация выполняется до заполнения
+// каталога, поэтому типизация услуг закреплена здесь (идемпотентно, содержимое карточек не сбрасывается).
+const SERVICE_FIXTURES = [
+  { slug: 'vyezd-konditer-3h',
+    price_note: 'Цена за выезд до 3 часов: 5 000 ₽. Каждый дополнительный час — 1 200 ₽. Ингредиенты включены.',
+    options: [
+      { name: 'Дополнительный час работы', price_minor: 120000, note: 'продление обслуживания' },
+      { name: 'Десертный стол на 10 гостей', price_minor: 1500000, note: 'мини-набор из 5 позиций' },
+    ],
+    terms: 'Выезд по Туле и области (за городом — +30 ₽/км). Требуется доступ к розетке и воде. Финальная программа согласуется заранее.' },
+  { slug: 'mk-kapkeyki',
+    price_note: 'Базовая цена — до 3 часов на 10 участников, 1 800 ₽/участник. Группа до 12 человек.',
+    options: [
+      { name: 'Каждый дополнительный участник', price_minor: 180000, note: 'сверх 10 включённых' },
+      { name: 'Выезд на дом', price_minor: 300000, note: 'по Туле, кроме оборудования' },
+    ],
+    terms: 'Мастер-класс длится 2,5–3 часа. Всё оборудование и продукты входят в стоимость. Возраст 6+. Запись не позднее чем за 48 часов.' },
+  { slug: 'sweet-stol-20',
+    price_note: 'Сладкий стол на 20 гостей — 34 000 ₽. Итоговая цена зависит от программы мероприятия.',
+    options: [
+      { name: 'Каждый дополнительный гость', price_minor: 120000, note: 'сверх 20 включённых' },
+      { name: 'Оформление зоны стола', price_minor: 500000, note: 'скатерти, декор, подписи' },
+    ],
+    terms: 'Монтаж стола за 1,5 часа до начала. Требуется отдельный стол и доступ к сети. Дегустационная встреча — за 5 дней.' },
+  { slug: 'dostavka-tula-courier',
+    price_note: '500 ₽ за заказ до 5 кг в черте Тулы. За городом — по договорённости.',
+    options: [{ name: 'Срочная доставка (в день заказа)', price_minor: 30000, note: 'при наличии слота' }],
+    terms: 'Доставка в согласованный интервал. Сумма заказа роли не играет; хрупкие ярусы перевозятся в холодильнике.' },
+];
+for (const svc of SERVICE_FIXTURES) {
+  await up(`update public.products set kind = 'service', price_note = $1, service_options = $2::jsonb, service_terms = $3 where slug = $4`,
+    [svc.price_note, JSON.stringify(svc.options), svc.terms, svc.slug]);
 }
 
 // ================= 9. Демо-заказы, отзывы, лояльность =================

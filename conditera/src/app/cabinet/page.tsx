@@ -44,6 +44,12 @@ export default async function CabinetPage() {
     `select count(*) as count from public.in_app_notifications where user_id = $1 and read_at is null`,
     [user.id]
   );
+  // Реальный заработок кондитера: сумма завершённых заказов (прямые расчёты, платформа деньги не удерживает)
+  const earnings = await queryOne<{ earned: string; done: string }>(
+    `select coalesce(sum(total_minor), 0)::text as earned, count(*)::text as done
+     from public.orders where conditer_id = $1 and status = 'completed'`,
+    [user.id]
+  );
 
   return (
     <CabinetDashboard
@@ -52,6 +58,7 @@ export default async function CabinetPage() {
       loyaltyPoints={Number(loyalty?.points ?? 0)}
       myProductsCount={Number(myProducts[0]?.count ?? 0)}
       unreadNotifications={Number(unreadNotifications[0]?.count ?? 0)}
+      earnings={{ earned: Number(earnings?.earned ?? 0), done: Number(earnings?.done ?? 0) }}
     />
   );
 }

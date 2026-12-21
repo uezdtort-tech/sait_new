@@ -65,6 +65,17 @@ async function main() {
     ['заголовок каталога', gp.locator('h1')],
     ['карточки с кнопкой «Заказать услугу»', gp.getByRole('link', { name: 'Заказать услугу' })],
   ]);
+  // Главная: hero-блок панели желания
+  await visit(gp, '/', '15-home-wish-banner', [
+    ['баннер «Опишите, что вы хотите»', gp.getByText('Опишите, что вы хотите — мы подберём')],
+    ['кнопка «Сформулировать желание»', gp.getByRole('link', { name: 'Сформулировать желание' })],
+  ]);
+  // Панель желания: форма для гостя
+  await visit(gp, '/wish', '14-wish-panel', [
+    ['панель желания', gp.getByText('Опишите, что вы хотите').first()],
+    ['описание желания (textarea)', gp.getByLabel('Описание желания')],
+    ['кнопка подбора', gp.getByRole('button', { name: /Подобрать для меня/ })],
+  ]);
   // Карточка услуги: форма заявки и принцип расчёта
   await visit(gp, '/product/mk-kapkeyki', '12-service-page', [
     ['бейдж «Услуга»', gp.getByText('Услуга', { exact: true }).first()],

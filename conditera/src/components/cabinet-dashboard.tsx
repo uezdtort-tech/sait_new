@@ -32,8 +32,9 @@ const STATUS_STYLES: Record<string, string> = {
   disputed: 'bg-red-100 text-red-800', rejected: 'bg-stone-200 text-stone-600',
 };
 
-export function CabinetDashboard({ user, orders, loyaltyPoints, myProductsCount, unreadNotifications }: {
+export function CabinetDashboard({ user, orders, loyaltyPoints, myProductsCount, unreadNotifications, earnings }: {
   user: CabinetUser; orders: Order[]; loyaltyPoints: number; myProductsCount: number; unreadNotifications: number;
+  earnings?: { earned: number; done: number };
 }) {
   const qc = useQueryClient();
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -126,6 +127,11 @@ export function CabinetDashboard({ user, orders, loyaltyPoints, myProductsCount,
             <Link href="/cabinet/catalog" className="rounded-lg bg-berry px-4 py-2 font-medium text-white hover:bg-berry-deep touch-target">Мой каталог ({myProductsCount})</Link>
           )}
           <Link href="/loyalty" className="rounded-lg border border-berry px-4 py-2 font-medium text-berry-deep hover:bg-berry-tint touch-target">Бонусы: {loyaltyPoints}</Link>
+          {isConditer && earnings && (
+            <span className="rounded-lg border border-emerald-500 bg-emerald-50 px-4 py-2 text-sm font-medium text-emerald-800" title="Сумма завершённых заказов — прямые расчёты с покупателями">
+              Заработано: {new Intl.NumberFormat('ru-RU', { style: 'currency', currency: 'RUB', maximumFractionDigits: 0 }).format(earnings.earned / 100)} · завершённых заказов: {earnings.done}
+            </span>
+          )}
           <Link href="/my-projects" className="rounded-lg border border-line px-4 py-2 font-medium text-graphite hover:bg-powder-soft touch-target">Мои проекты (конструктор)</Link>
           {unreadNotifications > 0 && (
             <Link href="/cabinet/notifications" className="rounded-lg border border-amber-400 bg-amber-50 px-4 py-2 font-medium text-amber-800 touch-target">

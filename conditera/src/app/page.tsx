@@ -39,6 +39,23 @@ export default async function HomePage() {
       {/* Hero-карусель */}
       <HeroCarousel slides={slides} />
 
+      {/* Панель желания: единая точка входа — опишите потребность, система подберёт варианты */}
+      <section className="mt-6 overflow-hidden rounded-3xl bg-powder-soft" aria-label="Опишите, что вы хотите">
+        <div className="grid gap-4 p-6 sm:p-8 lg:grid-cols-[1.4fr_1fr] lg:items-center">
+          <div>
+            <h2 className="font-display text-2xl font-semibold text-graphite sm:text-3xl">Опишите, что вы хотите — мы подберём</h2>
+            <p className="mt-2 max-w-2xl text-sm text-graphite-soft sm:text-base">
+              Не нужно разбираться в категориях и искать исполнителя: напишите своими словами повод, дату и бюджет —
+              Conditera сама предложит готовые изделия, услуги кондитеров или организует индивидуальный заказ.
+            </p>
+          </div>
+          <div className="lg:text-right">
+            <Link href="/wish" className="btn-primary inline-flex items-center justify-center px-6">Сформулировать желание</Link>
+            <p className="mt-2 text-xs text-warmgray">Бесплатно · без обязательств · видно реальные варианты</p>
+          </div>
+        </div>
+      </section>
+
       {/* Категории-иконки */}
       <nav aria-label="Категории" className="mt-6 grid grid-cols-3 gap-3 sm:grid-cols-6">
         {CATEGORIES.map((c) => {
