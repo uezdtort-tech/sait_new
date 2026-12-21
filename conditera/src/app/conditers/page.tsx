@@ -12,6 +12,8 @@ type ConditersSearchParams = { city?: string };
 export default async function ConditersPage({ searchParams }: { searchParams: Promise<ConditersSearchParams> }) {
   const sp = await searchParams;
   const city = sp.city?.trim() || '';
+  // EXISTS вместо JOIN: исполнитель с несколькими подходящими ролями (conditer+studio)
+  // выводится ровно один раз; JOIN размножал строки профиля.
   const conditers = await query<{ id: string; display_name: string; city: string | null; products: string; orders: string; rating_avg: string | null; rating_count: string }>(
     `select pr.id, pr.display_name, pr.city,
             (select count(*) from public.products p where p.conditer_id = pr.id and p.is_active = true and p.moderation_state = 'approved')::text as products,
@@ -19,9 +21,13 @@ export default async function ConditersPage({ searchParams }: { searchParams: Pr
             (select avg(r.rating)::numeric(3,2) from public.reviews r where r.conditer_id = pr.id and r.moderation_state = 'approved') as rating_avg,
             (select count(*) from public.reviews r where r.conditer_id = pr.id and r.moderation_state = 'approved')::text as rating_count
      from public.profiles pr
-     join public.user_roles ur on ur.user_id = pr.id
-     join public.roles ro on ro.id = ur.role_id
-     where ro.slug in ('conditer','studio') and pr.account_state = 'active' and ($1::text = '' or pr.city = coalesce((select name from public.cities where slug = $1), $1))
+     where pr.account_state = 'active'
+       and exists (
+         select 1 from public.user_roles ur
+         join public.roles ro on ro.id = ur.role_id
+         where ur.user_id = pr.id and ro.slug in ('conditer','studio')
+       )
+       and ($1::text = '' or pr.city = coalesce((select name from public.cities where slug = $1), $1))
      order by rating_count desc, products desc`,
     [city]
   );

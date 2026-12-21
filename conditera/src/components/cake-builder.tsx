@@ -29,12 +29,19 @@ const PRICE_LABEL: Record<string, string> = { shape: 'форма', base: 'осн
 export function CakeBuilder({ authorized }: { authorized: boolean }) {
   const qc = useQueryClient();
   const router = useRouter();
-  const { data, isLoading } = useQuery({
+  // Словарь — обязательная зависимость заявки: три состояния (загрузка / ошибка / успех).
+  // При ошибке форма не отправляется: позиции, декор и ориентир цены берутся из словаря.
+  const dictionary = useQuery({
     queryKey: ['builder-components'],
     queryFn: () => apiGet<{ components: Record<string, Comp[]> }>('/api/builder/components'),
   });
-  const comps = data?.ok ? data.data.components : {};
+  const comps = useMemo(() => (dictionary.data?.ok ? dictionary.data.data.components : {}), [dictionary.data]);
   const byKind = (k: string) => comps[k] ?? [];
+  const dictionaryOk = dictionary.data?.ok === true;
+  const dictionaryLoading = dictionary.isPending || (dictionary.isFetching && !dictionary.data);
+  const dictionaryError = !dictionaryOk && !dictionaryLoading
+    ? (dictionary.data && !dictionary.data.ok ? dictionary.data.error.message : 'Сеть недоступна')
+    : null;
 
   const [form, setForm] = useState({
     product_type: 'Торт', occasion: '', event_date: '', guests: '', tiers: 1, weight_hint: '',
@@ -62,6 +69,21 @@ export function CakeBuilder({ authorized }: { authorized: boolean }) {
     }
     return Math.max(0, sum);
   }, [form, decorations, comps]);
+
+  // Клиентская валидация полей перед отправкой (зеркало серверных правил)
+  function validateBeforeSubmit(): string | null {
+    if (!dictionaryOk) return 'Словарь конструктора недоступен — отправка заявки невозможна';
+    if (decorations.some((d) => !d.component_id)) return 'Для каждого декоративного элемента выберите позицию словаря';
+    if (form.delivery_method === 'courier' && (!form.city.trim() || !form.address.trim())) {
+      return 'Для доставки курьером укажите город и адрес';
+    }
+    const bmin = form.budget_min.trim() === '' ? null : Number(form.budget_min);
+    const bmax = form.budget_max.trim() === '' ? null : Number(form.budget_max);
+    if (bmin != null && (!Number.isFinite(bmin) || bmin < 0)) return 'Бюджет «от»: некорректная сумма';
+    if (bmax != null && (!Number.isFinite(bmax) || bmax < 0)) return 'Бюджет «до»: некорректная сумма';
+    if (bmin != null && bmax != null && bmin > bmax) return 'Бюджет: минимум не может быть больше максимума';
+    return null;
+  }
 
   const submit = useMutation({
     mutationFn: () => apiPost<{ project_id: string; estimate_minor: number }>('/api/builder/projects', {
@@ -102,7 +124,24 @@ export function CakeBuilder({ authorized }: { authorized: boolean }) {
     setDecorations((p) => [...p, { component_id: decorId, position: firstPos, scale: 'средний', rotation: 0, description: '' }]);
   }
 
-  if (isLoading) return <p className="flex items-center gap-2 text-sm text-warmgray"><Loader2 className="h-4 w-4 animate-spin" /> Загружаем словарь конструктора…</p>;
+  if (dictionaryLoading) return <p className="flex items-center gap-2 text-sm text-warmgray"><Loader2 className="h-4 w-4 animate-spin" /> Загружаем словарь конструктора…</p>;
+
+  // Ошибка словаря — отдельное состояние: понятное сообщение + повторная загрузка.
+  // Отправка заблокирована до успешной загрузки (словарь обязателен для заявки).
+  if (dictionaryError) {
+    return (
+      <div className="card mx-auto max-w-md p-6 text-center" role="alert">
+        <p className="font-display text-lg font-semibold text-graphite">Словарь конструктора недоступен</p>
+        <p className="mt-2 text-sm text-red-600">{dictionaryError}</p>
+        <p className="mt-2 text-xs text-warmgray">
+          Без словаря нельзя отправить заявку: позиции формы, вкусов, декора и расчёт ориентировочной стоимости загружаются из него. Попробуйте ещё раз.
+        </p>
+        <button type="button" onClick={() => dictionary.refetch()} disabled={dictionary.isFetching} className="btn-primary mt-4 inline-flex items-center gap-2">
+          {dictionary.isFetching && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />} Повторить загрузку
+        </button>
+      </div>
+    );
+  }
 
   const field = 'label block text-sm font-medium text-graphite mb-1';
 
@@ -290,9 +329,16 @@ export function CakeBuilder({ authorized }: { authorized: boolean }) {
             <Link href="/login?next=/constructor" className="btn-primary w-full">Войти и отправить проект</Link>
           </div>
         ) : (
-          <button onClick={() => submit.mutate()} disabled={submit.isPending || !form.product_type} className="btn-primary mt-4 w-full">
-            {submit.isPending ? 'Отправляем…' : 'Отправить кондитерам'}
-          </button>
+          <>
+            <button
+              onClick={() => { const err = validateBeforeSubmit(); if (err) { toast.error(err); return; } submit.mutate(); }}
+              disabled={submit.isPending || !form.product_type || !dictionaryOk}
+              className="btn-primary mt-4 w-full"
+            >
+              {submit.isPending ? 'Отправляем…' : 'Отправить кондитерам'}
+            </button>
+            {!dictionaryOk && <p className="mt-2 text-xs text-red-600">Отправка недоступна: словарь конструктора не загружен.</p>}
+          </>
         )}
         <p className="mt-3 text-xs text-warmgray">Отправив проект, вы получите до 5 независимых предложений. Предложения нельзя менять задним числом — история переговоров сохраняется.</p>
       </aside>

@@ -31,6 +31,16 @@ const ok = (m) => console.log(`  ✓ ${m}`);
 const fail = (m) => { console.error(`  ✗ ${m}`); failures += 1; };
 const check = (c, m) => (c ? ok(m) : fail(m));
 
+// Разовый pg-запрос для проверок фактического состояния данных
+async function pgOne(sql, params = []) {
+  const { Client } = require('pg');
+  const c = new Client({ connectionString: 'postgresql://postgres:postgres@127.0.0.1:5432/conditera' });
+  await c.connect();
+  const r = await c.query(sql, params);
+  await c.end();
+  return r.rows[0];
+}
+
 async function login(page, email, password) {
   await page.goto(`${BASE}/`, { waitUntil: 'networkidle' });
   await page.getByRole('button', { name: 'Войти', exact: true }).first().click();
@@ -73,6 +83,15 @@ async function main() {
   });
   ok('регистрация нового клиента (Ева Конструктор) → /cabinet');
   check(await client.locator('a[href="/my-projects"]').count() >= 1, 'в кабинете есть ссылка «Мои проекты»');
+
+  console.log('--- 1b. Словарь конструктора недоступен: ошибка + повторная загрузка ---');
+  await client.route('**/api/builder/components*', (r) => r.abort());
+  await client.goto(`${BASE}/constructor`, { waitUntil: 'domcontentloaded' });
+  check(await client.waitForSelector('text=Словарь конструктора недоступен', { timeout: 15000 }).then(() => true).catch(() => false), 'ошибка словаря показана отдельным состоянием с сообщением');
+  check(await client.getByRole('button', { name: 'Повторить загрузку' }).isVisible().catch(() => false), 'кнопка «Повторить загрузку» доступна');
+  await client.unroute('**/api/builder/components*');
+  await client.getByRole('button', { name: 'Повторить загрузку' }).click();
+  check(await client.waitForSelector('#cb-type', { timeout: 15000 }).then(() => true).catch(() => false), 'повторная загрузка восстанавливает форму конструктора');
 
   await client.goto(`${BASE}/constructor`, { waitUntil: 'domcontentloaded' });
   await client.waitForSelector('#cb-type', { timeout: 15000 });
@@ -124,6 +143,12 @@ async function main() {
   check(/Ориентировочная стоимость/.test(estimateText) && !/Итого|финальная цена:/.test(estimateText), 'ориентир цены помечен как ориентир, не финальная цена');
   await client.screenshot({ path: `${OUT}/01-constructor.png`, fullPage: true });
 
+  // Клиентская валидация: бюджет min>max блокирует отправку с понятным сообщением
+  await client.locator('#cb-bmin').fill('9000');
+  await client.getByRole('button', { name: 'Отправить кондитерам' }).click();
+  check(await client.waitForSelector('text=Бюджет: минимум не может быть больше максимума', { timeout: 6000 }).then(() => true).catch(() => false), 'валидация бюджета (min>max) блокирует отправку с сообщением');
+  await client.locator('#cb-bmin').fill('3000');
+
   await client.getByRole('button', { name: 'Отправить кондитерам' }).click();
   await client.waitForURL('**/my-projects', { timeout: 15000 });
   ok('проект отправлен → /my-projects');
@@ -162,6 +187,23 @@ async function main() {
   await client.waitForSelector('text=Красный бархат 3 кг', { timeout: 8000 });
   ok('предложение кондитера показано клиенту (цена, состав, срок, доставка)');
   await client.screenshot({ path: `${OUT}/03-offer.png`, fullPage: true });
+
+  console.log('--- 3a. Второй кондитер отвечает на ту же заявку ---');
+  const proj1 = await pgOne(`select id from public.cake_projects where user_id = (select p.id from auth.users u join public.profiles p on p.id = u.id where u.email like 'eva-%') order by created_at desc limit 1`);
+  check(!!proj1?.id, 'проект Евы найден в БД (для второго предложения)');
+  const studioCtx = await browser.newContext({ viewport: { width: 1360, height: 900 } });
+  const studio = await studioCtx.newPage();
+  await login(studio, 'studio@conditera.ru', 'Demo1234!');
+  const offer1b = await studio.evaluate(async (pid) => {
+    const csrf = document.cookie.match(/(?:^|;\s*)conditera-csrf=([^;]+)/)?.[1] || '';
+    const r = await fetch('/api/builder/offers', { method: 'POST', credentials: 'same-origin',
+      headers: { 'content-type': 'application/json', 'x-csrf-token': decodeURIComponent(csrf) },
+      body: JSON.stringify({ project_id: pid, price_rub: '7100', composition: 'Медовый бисквит 3 кг, крем-чиз, 2 яруса (студия)' }) });
+    return r.json();
+  }, proj1.id);
+  check(offer1b?.ok === true, 'второе предложение (студия) отправлено на заявку Евы');
+  await studio.context().close();
+
   await client.getByLabel('Контактное имя для заказа').fill('Ева Конструктор');
   await client.getByLabel('Контактный телефон').fill('+7 900 000-00-00');
   await client.locator('button', { hasText: 'Принять' }).first().click();
@@ -170,6 +212,41 @@ async function main() {
   const orders = await client.evaluate(async () => (await (await fetch('/api/orders', { credentials: 'same-origin' })).json()));
   const found = orders?.data?.orders?.length >= 1;
   check(found, `заказ в кабинете: ${orders?.data?.orders?.length ?? 0} шт.`);
+
+  console.log('--- 3b. Гонка принятия: два параллельных accept → один заказ ---');
+  const proj2 = await client.evaluate(async () => {
+    const csrf = document.cookie.match(/(?:^|;\s*)conditera-csrf=([^;]+)/)?.[1] || '';
+    const r = await fetch('/api/builder/projects', { method: 'POST', credentials: 'same-origin',
+      headers: { 'content-type': 'application/json', 'x-csrf-token': decodeURIComponent(csrf) },
+      body: JSON.stringify({ product_type: 'Торт', occasion: 'Проверка гонки', event_date: '2027-02-10', guests: 10,
+        delivery_method: 'pickup', budget_min: '2000', budget_max: '5000' }) });
+    return r.json();
+  });
+  check(proj2?.ok === true, 'второй проект создан через API');
+  const proj2Id = proj2?.data?.project_id;
+  const studioCtx2 = await browser.newContext({ viewport: { width: 1360, height: 900 } });
+  const studio2 = await studioCtx2.newPage();
+  await login(studio2, 'studio@conditera.ru', 'Demo1234!');
+  const offer2 = await studio2.evaluate(async (pid) => {
+    const csrf = document.cookie.match(/(?:^|;\s*)conditera-csrf=([^;]+)/)?.[1] || '';
+    const r = await fetch('/api/builder/offers', { method: 'POST', credentials: 'same-origin',
+      headers: { 'content-type': 'application/json', 'x-csrf-token': decodeURIComponent(csrf) },
+      body: JSON.stringify({ project_id: pid, price_rub: '4200', composition: 'Бисквит-чок 2 кг (студия), гонка принятия' }) });
+    return r.json();
+  }, proj2Id);
+  check(offer2?.ok === true, `предложение студии на второй проект (${offer2?.data?.offer_id ?? offer2?.error?.message ?? '—'})`);
+  const offer2Id = offer2?.data?.offer_id;
+  const race = await client.evaluate(async (oid) => {
+    const csrf = document.cookie.match(/(?:^|;\s*)conditera-csrf=([^;]+)/)?.[1] || '';
+    const post = () => fetch(`/api/builder/offers/${oid}/decision`, { method: 'POST', credentials: 'same-origin',
+      headers: { 'content-type': 'application/json', 'x-csrf-token': decodeURIComponent(csrf) },
+      body: JSON.stringify({ action: 'accept', contact_name: 'Ева Гонка', contact_phone: '+7 900 000-00-01' }) })
+      .then(async (r) => ({ s: r.status, j: await r.json() }));
+    return Promise.all([post(), post()]);
+  }, offer2Id);
+  check(race[0]?.s < 300 && race[1]?.s < 300, `параллельные accept: HTTP ${race[0]?.s}/${race[1]?.s} — без дублей`);
+  check(race[0]?.j?.data?.order_id && race[0].j.data.order_id === race[1]?.j?.data?.order_id, 'оба ответа возвращают один и тот же order_id (идемпотентность)');
+  await studio2.context().close();
 
   console.log('--- 4. Админ: пользователи, словарь, аудит ---');
   const admCtx = await browser.newContext({ viewport: { width: 1360, height: 900 } });
@@ -239,10 +316,16 @@ async function main() {
   const { Client } = require('pg');
   const c = new Client({ connectionString: 'postgresql://postgres:postgres@127.0.0.1:5432/conditera' });
   await c.connect();
-  const proj = await c.query(`select id, status, estimate_minor, order_id from public.cake_projects where user_id = (select id from profiles where display_name = 'Ева Конструктор') limit 1`);
+  const proj = await c.query(`select id, status, estimate_minor, order_id from public.cake_projects where user_id = (select id from profiles where display_name = 'Ева Конструктор') order by created_at asc limit 1`);
   check(proj.rows[0]?.status === 'accepted', 'БД: проект accepted');
   check(proj.rows[0]?.order_id != null, 'БД: проект связан с заказом');
-  const offer = await c.query(`select id, price_minor from public.cake_offers where project_id = $1`, [proj.rows[0].id]);
+  // Статусы предложений первого проекта: ровно одно принято, остальные отклонены
+  const st = await c.query(`select status, count(*)::int as n from public.cake_offers where project_id = $1 group by status`, [proj.rows[0].id]);
+  const stMap = Object.fromEntries(st.rows.map((r) => [r.status, r.n]));
+  check(stMap.accepted === 1 && (stMap.declined ?? 0) >= 1, `БД: первое предложение принято, остальные отклонены (accepted=${stMap.accepted ?? 0}, declined=${stMap.declined ?? 0})`);
+  const autoDecl = await c.query(`select count(*)::int as n from public.audit_log where action = 'builder.offer_auto_decline'`);
+  check(autoDecl.rows[0].n >= 1, `БД: аудиторских записей builder.offer_auto_decline: ${autoDecl.rows[0].n}`);
+  const offer = await c.query(`select id, price_minor from public.cake_offers where project_id = $1 and status = 'accepted'`, [proj.rows[0].id]);
   let immutOk = false;
   try {
     await c.query(`update public.cake_offers set price_minor = 999 where id = $1`, [offer.rows[0].id]);
@@ -252,6 +335,14 @@ async function main() {
   check(immutOk, 'БД: триггер запрещает менять цену предложения задним числом');
   const item = await c.query(`select kind, title_snapshot, total_minor from public.order_items where order_id = $1`, [proj.rows[0].order_id]);
   check(item.rows[0]?.kind === 'custom' && Number(item.rows[0]?.total_minor) === Number(offer.rows[0].price_minor), `БД: snapshot в заказе (kind=custom, ${item.rows[0]?.total_minor} коп.)`);
+  // Гонка: у второго проекта ровно один заказ, цена предложения зафиксирована в item'е
+  const raceProj = await c.query(`select order_id, status from public.cake_projects where id = $1`, [proj2Id]);
+  const raceOrders = raceProj.rows[0]?.order_id
+    ? await c.query(`select count(*)::int as n from public.orders where id = $1`, [raceProj.rows[0].order_id])
+    : { rows: [{ n: 0 }] };
+  check(raceProj.rows[0]?.status === 'accepted' && raceOrders.rows[0].n === 1, `БД: по проекту гонки ровно один заказ (order_id=${raceProj.rows[0]?.order_id ?? 'нет'}, заказов=${raceOrders.rows[0].n})`);
+  const raceItem = await c.query(`select unit_price_minor from public.order_items where order_id = $1`, [raceProj.rows[0]?.order_id]);
+  check(Number(raceItem.rows[0]?.unit_price_minor) === 420000, `БД: цена предложения (4200 ₽) зафиксирована в заказе гонки (${raceItem.rows[0]?.unit_price_minor} коп.)`);
   const audit = await c.query(`select count(*)::int as n from public.audit_log where action like 'builder.%'`);
   check(audit.rows[0].n >= 4, `БД: аудиторских записей builder.*: ${audit.rows[0].n}`);
   await c.end();

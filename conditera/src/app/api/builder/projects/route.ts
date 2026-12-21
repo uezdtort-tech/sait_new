@@ -46,20 +46,25 @@ function parseWeightKg(hint?: string | null, guests?: number | null): number {
 
 // Ориентировочная стоимость: сумма фиксированных надбавок + надбавки за кг × вес.
 // По ТЗ это концепция, а не цена — в UI всегда помечается как ориентир.
-export async function computeEstimate(input: ProjectInput, kg: number): Promise<number> {
-  const ids = [input.shape_id, input.base_id, input.filling_id, input.soaking_id, input.coating_id, input.style_id]
-    .filter((x): x is string => !!x);
-  const decorIds = (input.decorations ?? []).map((d) => d.component_id).filter((x): x is string => !!x);
-  const all = [...ids, ...decorIds];
-  if (all.length === 0) return 0;
+// Строки словаря для всех выбранных id (позиции + декор): одна выборка для
+// валидации типов и расчёта ориентира цены (вместо двух отдельных запросов).
+async function fetchComponentRows(ids: string[]): Promise<Map<string, { kind: string; name: string; price_minor: number; price_unit: string }>> {
+  if (ids.length === 0) return new Map();
   const { rows } = await withTransaction(async (c) =>
-    c.query<{ price_minor: number; price_unit: string }>(
-      `select price_minor, price_unit from public.cake_components where id = any($1::uuid[]) and is_active = true`,
-      [all]
+    c.query<{ id: string; kind: string; name: string; price_minor: number; price_unit: string }>(
+      `select id, kind, name, price_minor, price_unit from public.cake_components where id = any($1::uuid[]) and is_active = true`,
+      [ids]
     )
   );
+  return new Map(rows.map((r) => [r.id, r]));
+}
+
+function estimateFromComponents(compMap: Map<string, { price_minor: number; price_unit: string }>, selectedIds: string[], kg: number): number {
   let total = 0;
-  for (const r of rows) total += r.price_unit === 'per_kg' ? Math.round(r.price_minor * kg) : r.price_minor;
+  for (const id of selectedIds) {
+    const r = compMap.get(id);
+    if (r) total += r.price_unit === 'per_kg' ? Math.round(r.price_minor * kg) : r.price_minor;
+  }
   return Math.max(0, total);
 }
 
@@ -82,6 +87,16 @@ export async function POST(req: Request) {
     if (body.delivery_method === 'courier' && !body.address?.trim()) {
       return HTTP.badRequest('Для доставки курьером укажите адрес');
     }
+    // Серверная валидация полей, которые UI ограничивает только на клиенте:
+    if (body.guests != null && (!Number.isFinite(body.guests) || body.guests < 1 || body.guests > 500)) {
+      return HTTP.badRequest('Количество гостей: от 1 до 500');
+    }
+    if (body.delivery_method != null && !['courier', 'pickup', 'pickup_point'].includes(body.delivery_method)) {
+      return HTTP.badRequest('Недопустимый способ получения заявки');
+    }
+    if (body.event_date != null && body.event_date !== '' && !/^\d{4}-\d{2}-\d{2}$/.test(body.event_date)) {
+      return HTTP.badRequest('Дата события: ожидается календарная дата ГГГГ-ММ-ДД');
+    }
     // Бюджет приходит строкой в рублях и парсится сервером целочисленно (Этап D);
     // budget_min_minor — устаревший совместимый путь (целые копейки).
     let budgetMinMinor: number | null = null;
@@ -103,12 +118,27 @@ export async function POST(req: Request) {
     }
 
     const kg = parseWeightKg(body.weight_hint, body.guests ?? null);
-    const estimate = await computeEstimate(body, kg);
+    // Словарь: одна выборка на все выбранные позиции + строгая валидация соответствия типов
+    const fieldPairs: [string | null | undefined, string][] = [
+      [body.shape_id, 'shape'], [body.base_id, 'base'], [body.filling_id, 'filling'],
+      [body.soaking_id, 'soaking'], [body.coating_id, 'coating'], [body.style_id, 'style'],
+    ];
+    const fieldIds = fieldPairs.map(([id]) => id).filter((x): x is string => !!x);
+    const compMap = await fetchComponentRows([...new Set([...fieldIds, ...decorIds])]);
+    for (const [id, kind] of fieldPairs) {
+      if (!id) continue;
+      const row = compMap.get(id);
+      if (!row) return HTTP.badRequest('Позиция словаря недоступна или скрыта', 'COMPONENT_UNAVAILABLE', { field: kind });
+      if (row.kind !== kind) return HTTP.badRequest('Позиция словаря не соответствует типу поля', 'COMPONENT_KIND_MISMATCH', { field: kind });
+    }
+    for (const did of decorIds) {
+      const row = compMap.get(did);
+      if (!row) return HTTP.badRequest('Каждый декоративный элемент требует активную позицию словаря');
+      if (row.kind !== 'decor') return HTTP.badRequest('Декоративный элемент должен ссылаться на позицию типа «decor»', 'COMPONENT_KIND_MISMATCH');
+    }
+    const estimate = estimateFromComponents(compMap, [...fieldIds, ...decorIds], kg);
     // Имя элемента берём из словаря по id (клиент шлёт только component_id)
-    const nameRows = await withTransaction(async (c) =>
-      c.query<{ id: string; name: string }>(`select id, name from public.cake_components where id = any($1::uuid[])`, [decorIds])
-    );
-    const nameById = new Map(nameRows.rows.map((r) => [r.id, r.name]));
+    const nameById = new Map([...compMap].map(([cid, r]) => [cid, r.name]));
     const decors = (body.decorations ?? []).map((d) => ({
       component_id: d.component_id, name: nameById.get(d.component_id!) ?? null, position: d.position?.trim() || null,
       scale: d.scale?.trim() || null, rotation: Number.isFinite(d.rotation) ? d.rotation : 0,
@@ -134,7 +164,7 @@ export async function POST(req: Request) {
           budgetMinMinor, budgetMaxMinor,
           body.city?.trim().slice(0, 80) || null, body.address?.trim().slice(0, 300) || null,
           body.delivery_method ?? 'pickup', body.delivery_window?.trim().slice(0, 120) || null,
-          (body.ref_urls ?? []).filter((u) => typeof u === 'string' && u.startsWith('http')).slice(0, 5),
+          (body.ref_urls ?? []).filter((u) => typeof u === 'string' && u.startsWith('http') && u.length <= 500).slice(0, 5),
           body.comment?.trim().slice(0, 2000) || null, estimate,
         ]
       );
