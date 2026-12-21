@@ -16,6 +16,7 @@ export type ProductCardData = {
   rating?: { avg: number; count: number } | null;
   badge?: 'hit' | 'new' | null;
   favorite?: boolean;
+  kind?: 'good' | 'service';
 };
 
 function formatWeight(g: number | null | undefined): string | null {
@@ -23,7 +24,8 @@ function formatWeight(g: number | null | undefined): string | null {
   return g >= 1000 ? `${(g / 1000).toFixed(1).replace('.', ',')} кг` : `${g} г`;
 }
 
-// Карточка товара по референсу: фото с бейджем и сердцем, название, рейтинг, мета, цена, «В корзину»
+// Карточка каталога: фото с бейджем и сердцем, название, рейтинг, мета, цена,
+// для услуги — бейдж «Услуга» и кнопка «Заказать» (заявка и согласование), для изделия — «В корзину».
 export function ProductCard({ p }: { p: ProductCardData }) {
   const weight = formatWeight(p.weightG);
   return (
@@ -33,10 +35,17 @@ export function ProductCard({ p }: { p: ProductCardData }) {
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={p.photo} alt={p.title} className="aspect-[4/3] w-full object-cover transition group-hover:scale-[1.02]" loading="lazy" />
         </Link>
-        {p.badge && (
+        {p.kind === 'service' && (
+          <span className="absolute left-3 top-3 rounded-full bg-berry-tint px-3 py-1 text-xs font-semibold text-berry" title="Услуга: заказ через заявку и согласование условий">
+            Услуга
+          </span>
+        )}
+        {!p.kind || p.kind !== 'service' ? p.badge && (
           <span className={`absolute left-3 top-3 rounded-full px-3 py-1 text-xs font-semibold ${p.badge === 'hit' ? 'bg-berry text-white' : 'bg-powder text-berry'}`}>
             {p.badge === 'hit' ? 'Хит' : 'Новинка'}
           </span>
+        ) : p.badge === 'hit' && (
+          <span className="absolute left-3 top-12 rounded-full bg-berry text-white px-3 py-1 text-xs font-semibold">Хит</span>
         )}
         <div className="absolute right-3 top-3">
           <FavoriteButton productId={p.productId} initial={p.favorite ?? false} />
@@ -63,13 +72,19 @@ export function ProductCard({ p }: { p: ProductCardData }) {
         )}
         <div className="mt-auto flex items-end justify-between pt-3">
           <p className="text-lg font-bold text-graphite">
-            {new Intl.NumberFormat('ru-RU').format(Math.round(p.priceMinor / 100))}
+            {p.kind === 'service' ? 'от ' : ''}{new Intl.NumberFormat('ru-RU').format(Math.round(p.priceMinor / 100))}
             <span className="ml-1 text-sm font-semibold text-warmgray">₽</span>
           </p>
         </div>
-        <AddToCartButton
-          product={{ productId: p.productId, slug: p.slug, title: p.title, priceMinor: p.priceMinor, conditerId: p.conditerId, conditerName: p.conditerName }}
-        />
+        {p.kind === 'service' ? (
+          <Link href={`/product/${encodeURIComponent(p.slug)}`} className="flex w-full items-center justify-center gap-2 rounded-lg bg-berry px-4 py-2 text-sm font-medium text-white transition hover:bg-berry-deep">
+            Заказать услугу
+          </Link>
+        ) : (
+          <AddToCartButton
+            product={{ productId: p.productId, slug: p.slug, title: p.title, priceMinor: p.priceMinor, conditerId: p.conditerId, conditerName: p.conditerName }}
+          />
+        )}
       </div>
     </article>
   );

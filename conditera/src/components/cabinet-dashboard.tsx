@@ -11,14 +11,21 @@ import { MomentsPanel } from '@/components/moments-panel';
 import { OrganizationPanel } from '@/components/organization-panel';
 
 type CabinetUser = { name: string; roles: string[]; activeRole: string; permissions: string[] };
-type Order = { id: string; status: string; total_minor: number; counterparty: string; my_role: string; created_at: string; payment_method_hint: string | null };
+type Order = {
+  id: string; status: string; total_minor: number; counterparty: string; my_role: string; created_at: string;
+  payment_method_hint: string | null; kind: 'cart' | 'service';
+  service_request?: { base_price_minor?: number; event_date?: string | null; participants?: number | null; wish?: string; ref_urls?: string[]; selected_options?: { name: string; price_minor: number; note?: string }[]; agreed_terms?: string; agreed_lead?: string; agreed_message?: string } | null;
+  proposal?: { price_minor: number; lead_note: string | null; terms: string; message: string | null; status: string; created_at: string } | null;
+};
 
 const STATUS_LABELS: Record<string, string> = {
+  requested: 'Заявка отправлена', negotiating: 'Согласование условий', confirmed: 'Заказ подтверждён',
   new: 'Новый', awaiting_payment: 'Ожидает оплаты', payment_reported: 'Заявлен перевод', payment_confirmed: 'Оплата подтверждена',
   in_progress: 'В производстве', ready: 'Готов', delivering: 'Доставка', completed: 'Завершён', cancelled: 'Отменён', disputed: 'Спор', rejected: 'Отклонён',
 };
 
 const STATUS_STYLES: Record<string, string> = {
+  requested: 'bg-amber-100 text-amber-800', negotiating: 'bg-amber-100 text-amber-800', confirmed: 'bg-sky-100 text-sky-800',
   new: 'bg-milk-deep text-graphite-soft', awaiting_payment: 'bg-amber-100 text-amber-800', payment_reported: 'bg-amber-100 text-amber-800',
   payment_confirmed: 'bg-sky-100 text-sky-800', in_progress: 'bg-sky-100 text-sky-800', ready: 'bg-emerald-100 text-emerald-800',
   delivering: 'bg-sky-100 text-sky-800', completed: 'bg-emerald-100 text-emerald-800', cancelled: 'bg-stone-200 text-stone-600',
@@ -82,6 +89,31 @@ export function CabinetDashboard({ user, orders, loyaltyPoints, myProductsCount,
     }
   }
 
+  // Согласование заявки на услугу: контроффер кондитера / решение покупателя
+  async function negotiateAction(orderId: string, p: { price_rub: string; lead_note: string; terms: string; message: string }) {
+    setBusyId(orderId);
+    const res = await apiPost<{ message: string }>(`/api/orders/${orderId}/negotiate`, p);
+    setBusyId(null);
+    if (res.ok) {
+      toast.success(res.data.message);
+      qc.invalidateQueries();
+    } else {
+      toast.error(res.error.message);
+    }
+  }
+
+  async function proposalDecision(orderId: string, action: 'accept' | 'decline') {
+    setBusyId(orderId);
+    const res = await apiPost<{ message: string }>(`/api/orders/${orderId}/proposal/decision`, { action });
+    setBusyId(null);
+    if (res.ok) {
+      toast.success(res.data.message);
+      qc.invalidateQueries();
+    } else {
+      toast.error(res.error.message);
+    }
+  }
+
   return (
     <div className="mx-auto max-w-6xl px-4 py-6">
       <header className="flex flex-wrap items-center justify-between gap-4">
@@ -111,11 +143,15 @@ export function CabinetDashboard({ user, orders, loyaltyPoints, myProductsCount,
           </div>
         ) : (
           <div className="mt-4 space-y-4">
-            {orders.map((o) => (
+            {orders.map((o) => {
+              const sr = o.kind === 'service' ? o.service_request : null;
+              const agreed = o.status !== 'requested' && o.status !== 'negotiating' && sr?.agreed_terms;
+              return (
               <article key={o.id} className="rounded-xl border border-line bg-card p-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
                     <p className="font-semibold text-graphite">
+                      {o.kind === 'service' && <span className="mr-2 inline-block rounded-full bg-berry-tint px-2 py-0.5 text-[11px] font-medium text-berry">Услуга</span>}
                       Заказ <span className="font-mono text-xs text-warmgray">{o.id.slice(0, 8)}</span> · {o.counterparty}
                     </p>
                     <p className="text-sm text-graphite-soft">
@@ -124,9 +160,39 @@ export function CabinetDashboard({ user, orders, loyaltyPoints, myProductsCount,
                   </div>
                   <div className="flex items-center gap-3">
                     <span className={`rounded-full px-3 py-1 text-xs font-medium ${STATUS_STYLES[o.status] ?? 'bg-milk-deep'}`}>{STATUS_LABELS[o.status] ?? o.status}</span>
-                    <span className="font-bold text-graphite">{new Intl.NumberFormat('ru-RU', { style: 'currency', currency: 'RUB', maximumFractionDigits: 0 }).format(o.total_minor / 100)}</span>
+                    {o.kind === 'service' && ['requested', 'negotiating'].includes(o.status) && (
+                      <span className="text-sm text-warmgray" title="Предварительная стоимость — не окончательная">предв. {new Intl.NumberFormat('ru-RU', { style: 'currency', currency: 'RUB', maximumFractionDigits: 0 }).format(o.total_minor / 100)}</span>
+                    )}
+                    {!['requested', 'negotiating'].includes(o.status) && (
+                      <span className="font-bold text-graphite">{new Intl.NumberFormat('ru-RU', { style: 'currency', currency: 'RUB', maximumFractionDigits: 0 }).format(o.total_minor / 100)}</span>
+                    )}
                   </div>
                 </div>
+                {sr && (
+                  <div className="mt-3 rounded-xl bg-milk-deep p-3 text-sm text-graphite-soft">
+                    {sr.wish && <p className="whitespace-pre-line"><strong className="text-graphite">Пожелания:</strong> {sr.wish}</p>}
+                    {(sr.event_date || sr.participants) && (
+                      <p className="mt-1">
+                        {sr.event_date && <>Дата: {new Date(sr.event_date).toLocaleDateString('ru-RU')}. </>}
+                        {sr.participants && <>Участников/порций: {sr.participants}</>}
+                      </p>
+                    )}
+                    {sr.selected_options && sr.selected_options.length > 0 && (
+                      <p className="mt-1">Опции: {sr.selected_options.map((op) => op.name).join(', ')}</p>
+                    )}
+                    {sr.ref_urls && sr.ref_urls.length > 0 && (
+                      <p className="mt-1">
+                        Референсы:{' '}
+                        {sr.ref_urls.map((u, i) => (
+                          <span key={i}>{i > 0 && ', '}<a href={u} target="_blank" rel="noreferrer" className="text-berry hover:underline">ссылка {i + 1}</a></span>
+                        ))}
+                      </p>
+                    )}
+                    {agreed && (
+                      <p className="mt-2 border-t border-line pt-2"><strong className="text-graphite">Согласованные условия:</strong> {sr.agreed_terms}{sr.agreed_lead ? ` · срок: ${sr.agreed_lead}` : ''}</p>
+                    )}
+                  </div>
+                )}
                 <div className="mt-3">
                   <OrderActions
                     order={o}
@@ -138,13 +204,16 @@ export function CabinetDashboard({ user, orders, loyaltyPoints, myProductsCount,
                     onStatus={(status, note) => statusAction(o.id, status, note)}
                     onReview={(review) => submitReview(o.id, review)}
                     onOpenDispute={(category, reason) => disputeAction(o.id, category, reason)}
+                    onNegotiate={(p) => negotiateAction(o.id, p)}
+                    onProposalDecision={(action) => proposalDecision(o.id, action)}
                   />
                   {o.status === 'completed' && (
                     <OrderServiceEco orderId={o.id} myRole={o.my_role as 'client' | 'conditer'} />
                   )}
                 </div>
               </article>
-            ))}
+              );
+            })}
           </div>
         )}
       </section>

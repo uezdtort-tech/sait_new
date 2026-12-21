@@ -12,19 +12,24 @@ export type CatalogSearchParams = {
   minRating: number | null;
   excludeAllergens: string[];
   sort: string;
+  type: '' | 'good' | 'service'; // товары или услуги (маркетплейс услуг §3)
 };
 
 export type CatalogRow = {
   slug: string; title: string; price_minor: string | number; photos: { url: string; alt?: string }[];
   min_lead_hours: number; conditer_name: string; conditer_id: string; weight_g: number | null;
   rating_avg: string | null; rating_count: string; created_at: string; favorite: boolean;
-  product_id: string; badge: 'hit' | 'new' | null;
+  product_id: string; badge: 'hit' | 'new' | null; kind: 'good' | 'service';
 };
 
 export async function catalogSearch(params: CatalogSearchParams, currentUserId: string | null = null): Promise<CatalogRow[]> {
-  const { q, catSlug, fillingId, maxPriceMinor, minPriceMinor, conditerId, minRating, excludeAllergens, sort, city } = params;
+  const { q, catSlug, fillingId, maxPriceMinor, minPriceMinor, conditerId, minRating, excludeAllergens, sort, city, type } = params;
   const where: string[] = [`p.is_active = true`, `p.moderation_state = 'approved'`];
   const args: unknown[] = [currentUserId];
+  if (type) {
+    args.push(type);
+    where.push(`p.kind = $${args.length}`);
+  }
   if (city) {
     // CityPicker кладёт в URL slug (tula); в profiles.city хранится название («Тула»).
     // Резолвим slug по справочнику cities, оставляя совместимость с прямым названием.
@@ -83,7 +88,7 @@ export async function catalogSearch(params: CatalogSearchParams, currentUserId: 
 
   const sql = `
     select p.id as product_id, p.slug, p.title, p.price_minor, p.photos, p.min_lead_hours, p.weight_g,
-           p.created_at, p.conditer_id, pr.display_name as conditer_name,
+           p.created_at, p.conditer_id, pr.display_name as conditer_name, p.kind,
            (avg(r.rating) filter (where r.moderation_state = 'approved'))::numeric(3,2) as rating_avg,
            count(distinct r.id) filter (where r.moderation_state = 'approved') as rating_count,
            exists (select 1 from public.favorites f where f.user_id = $1::uuid and f.product_id = p.id) as favorite,

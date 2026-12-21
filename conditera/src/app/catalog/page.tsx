@@ -18,7 +18,7 @@ const FEATURES = [
   { key: 'яйца', label: 'Без яиц' },
 ];
 
-type SearchParams = { q?: string; cat?: string; filling?: string; min?: string; max?: string; conditer?: string; rating?: string; feature?: string | string[]; sort?: string; city?: string };
+type SearchParams = { q?: string; cat?: string; filling?: string; min?: string; max?: string; conditer?: string; rating?: string; feature?: string | string[]; sort?: string; city?: string; type?: string };
 
 export default async function CatalogPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
   const sp = await searchParams;
@@ -33,6 +33,7 @@ export default async function CatalogPage({ searchParams }: { searchParams: Prom
   const features = Array.isArray(sp.feature) ? sp.feature : sp.feature ? [sp.feature] : [];
   const sort = sp.sort || 'relevant';
   const city = sp.city?.trim() || '';
+  const typeFilter: '' | 'good' | 'service' = sp.type === 'good' || sp.type === 'service' ? sp.type : '';
 
   const [cats, fillings, counts, conditers, products] = await Promise.all([
     query<{ id: string; slug: string; title: string; parent_id: string | null }>(
@@ -41,7 +42,7 @@ export default async function CatalogPage({ searchParams }: { searchParams: Prom
     query<{ id: string; name: string }>(`select id, name from public.fillings order by name`),
     categoryCounts(),
     conditerOptions(city),
-    catalogSearch({ q, catSlug, fillingId, minPriceMinor: minPrice, maxPriceMinor: maxPrice, conditerId, minRating, excludeAllergens: features, sort, city }, user?.id ?? null),
+    catalogSearch({ q, catSlug, fillingId, minPriceMinor: minPrice, maxPriceMinor: maxPrice, conditerId, minRating, excludeAllergens: features, sort, city, type: typeFilter }, user?.id ?? null),
   ]);
 
   const activeCat = cats.find((c) => c.slug === catSlug);
@@ -60,6 +61,7 @@ export default async function CatalogPage({ searchParams }: { searchParams: Prom
     rating: p.rating_count ? { avg: Number(p.rating_avg ?? 0), count: Number(p.rating_count) } : null,
     badge: p.badge,
     favorite: p.favorite,
+    kind: p.kind,
   }));
 
   const hint = q
@@ -114,6 +116,18 @@ export default async function CatalogPage({ searchParams }: { searchParams: Prom
                   ))}
                 </ul>
               )}
+            </div>
+
+            <div className="card p-4">
+              <p className="text-sm font-bold text-graphite">Тип предложения</p>
+              <div className="mt-2 space-y-1.5 text-sm">
+                {[['', 'Все'], ['service', 'Услуги кондитеров'], ['good', 'Изделия (товары)']].map(([v, label]) => (
+                  <label key={v || 'all'} className="flex items-center gap-2">
+                    <input type="radio" name="type" value={v} defaultChecked={typeFilter === v} className="accent-berry" />
+                    <span className="text-graphite-soft">{label}</span>
+                  </label>
+                ))}
+              </div>
             </div>
 
             <div className="card p-4">

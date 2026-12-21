@@ -60,9 +60,18 @@ async function main() {
     ['галерея/фото товара', gp.locator('img')],
     ['кнопка в корзину', gp.getByRole('button', { name: /В корзину|Добавить/ })],
   ]);
-  // Фильтры: категория услуг
-  await visit(gp, '/catalog?cat=celebration-services', '04-services-cat', [
-    ['заголовок категории услуг', gp.locator('h1')],
+  // Фильтр «Услуги кондитеров» — тип предложения
+  await visit(gp, '/catalog?type=service', '04-services-filter', [
+    ['заголовок каталога', gp.locator('h1')],
+    ['карточки с кнопкой «Заказать услугу»', gp.getByRole('link', { name: 'Заказать услугу' })],
+  ]);
+  // Карточка услуги: форма заявки и принцип расчёта
+  await visit(gp, '/product/mk-kapkeyki', '12-service-page', [
+    ['бейдж «Услуга»', gp.getByText('Услуга', { exact: true }).first()],
+    ['принцип расчёта цены', gp.getByText(/1 800 ₽\/участник/).first()],
+    ['гостю: кнопка «Войти и заказать услугу»', gp.getByRole('link', { name: /Войти и заказать услугу/ })],
+    ['доп. опции с ценами', gp.getByText('Дополнительные опции')],
+    ['условия услуги', gp.getByText('Условия:').first()],
   ]);
   await visit(gp, '/conditers', '05-conditers', [
     ['карточки исполнителей', gp.locator('a[href^="/conditer/"]')],
@@ -90,6 +99,13 @@ async function main() {
   await visit(cp, '/my-projects', '09-my-projects', [
     ['список проектов/пусто-состояние', cp.locator('main')],
   ]);
+  // Авторизованный покупатель: форма заявки на услугу
+  await visit(cp, '/product/mk-kapkeyki', '13-service-request-form', [
+    ['форма заявки на услугу', cp.getByRole('form', { name: 'Заявка на услугу' })],
+    ['предварительная стоимость (ориентир)', cp.getByText('Предварительная стоимость')],
+    ['пояснение «не окончательная»', cp.getByText(/Не окончательная/).first()],
+    ['кнопка отправки заявки', cp.getByRole('button', { name: /Отправить заявку кондитеру/ })],
+  ]);
   await cCtx.close();
 
   console.log('--- Кондитер: мастерская ---');
@@ -102,6 +118,8 @@ async function main() {
   ]);
   await visit(wp, '/cabinet/catalog', '11-conditer-catalog', [
     ['каталог исполнителя', wp.locator('main')],
+    ['бейдж услуги в списке карточек', wp.getByText('Услуга', { exact: true }).first()],
+    ['кнопка «Изменить» карточки', wp.getByRole('button', { name: 'Изменить' }).first()],
   ]);
   await wCtx.close();
 

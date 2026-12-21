@@ -6,16 +6,31 @@ import { redirect } from 'next/navigation';
 export const dynamic = 'force-dynamic';
 export const metadata = { title: 'Личный кабинет' };
 
-type OrderRow = { id: string; status: string; total_minor: string; counterparty: string; my_role: string; created_at: string; payment_method_hint: string | null };
+type ServiceRequestData = {
+  base_price_minor?: number; event_date?: string | null; participants?: number | null;
+  wish?: string; ref_urls?: string[]; selected_options?: { name: string; price_minor: number; note?: string }[];
+  agreed_terms?: string; agreed_lead?: string; agreed_message?: string;
+};
+type ProposalData = { price_minor: number; lead_note: string | null; terms: string; message: string | null; status: string; created_at: string };
+type OrderRow = {
+  id: string; status: string; total_minor: string; counterparty: string; my_role: string; created_at: string;
+  payment_method_hint: string | null; kind: 'cart' | 'service';
+  service_request: ServiceRequestData | null; proposal: ProposalData | null;
+};
 
 export default async function CabinetPage() {
   const user = await currentUser();
   if (!user) redirect('/login?next=/cabinet');
 
   const orders = await query<OrderRow>(
-    `select o.id, o.status, o.total_minor, o.created_at, o.payment_method_hint,
+    `select o.id, o.status, o.total_minor, o.created_at, o.payment_method_hint, o.kind, o.service_request,
             case when o.client_id = $1 then 'client' else 'conditer' end as my_role,
-            pr.display_name as counterparty
+            pr.display_name as counterparty,
+            (select to_jsonb(x) from (
+               select op.price_minor, op.lead_note, op.terms, op.message, op.status, op.created_at
+               from public.order_proposals op where op.order_id = o.id
+               order by op.created_at desc limit 1
+             ) x) as proposal
      from public.orders o
      join public.profiles pr on pr.id = case when o.client_id = $1 then o.conditer_id else o.client_id end
      where (o.client_id = $1 or o.conditer_id = $1)
@@ -33,7 +48,7 @@ export default async function CabinetPage() {
   return (
     <CabinetDashboard
       user={{ name: user.display_name, roles: user.roles, activeRole: user.active_role_context, permissions: user.permissions }}
-      orders={orders.map((o) => ({ ...o, total_minor: Number(o.total_minor), created_at: String(o.created_at) }))}
+      orders={orders.map((o) => ({ ...o, total_minor: Number(o.total_minor), created_at: String(o.created_at), service_request: o.service_request ?? null, proposal: o.proposal ?? null }))}
       loyaltyPoints={Number(loyalty?.points ?? 0)}
       myProductsCount={Number(myProducts[0]?.count ?? 0)}
       unreadNotifications={Number(unreadNotifications[0]?.count ?? 0)}
