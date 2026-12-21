@@ -26,8 +26,11 @@ export async function catalogSearch(params: CatalogSearchParams, currentUserId: 
   const where: string[] = [`p.is_active = true`, `p.moderation_state = 'approved'`];
   const args: unknown[] = [currentUserId];
   if (city) {
+    // CityPicker кладёт в URL slug (tula); в profiles.city хранится название («Тула»).
+    // Резолвим slug по справочнику cities, оставляя совместимость с прямым названием.
     args.push(city);
-    where.push(`pr.city = $${args.length}::text`);
+    const cityArg = `$${args.length}`;
+    where.push(`pr.city = coalesce((select name from public.cities where slug = ${cityArg}), ${cityArg})`);
   }
 
   if (catSlug) {
@@ -123,7 +126,8 @@ export async function conditerOptions(city: string = ''): Promise<{ id: string; 
     return query<{ id: string; name: string }>(
       `select distinct p.conditer_id as id, pr.display_name as name
        from public.products p join public.profiles pr on pr.id = p.conditer_id
-       where p.is_active = true and p.moderation_state = 'approved' and pr.city = $1::text
+       where p.is_active = true and p.moderation_state = 'approved'
+         and pr.city = coalesce((select name from public.cities where slug = $1), $1)
        order by name`,
       [city]
     );

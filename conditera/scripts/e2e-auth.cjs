@@ -111,5 +111,6 @@ async function pgCleanup() {
   }
 
   await browser.close();
+  await pgCleanup(); // не оставляем тестовых пользователей после прогона
   console.log(process.exitCode ? '[e2e-auth] ЕСТЬ ОШИБКИ' : '[e2e-auth] всё ок');
 })();

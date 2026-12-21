@@ -51,6 +51,20 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
     [product.id]
   );
 
+  // Сопутствующие предложения — из контекста заказа: упаковка и декор (категория «Декор и упаковка»),
+  // только реальные активные карточки каталога, не рекламный набор.
+  const related = await query<{ id: string; slug: string; title: string; price_minor: number; photo: string | null }>(
+    `select p2.id, p2.slug, p2.title, p2.price_minor,
+            (p2.photos->0->>'url') as photo
+     from public.products p2
+     join public.categories c2 on c2.id = p2.category_id
+     where p2.is_active = true and p2.moderation_state = 'approved' and p2.id <> $1
+       and (c2.slug in ('toppers','candles','boxes') or c2.parent_id = (select id from public.categories where slug = 'decor-supplies'))
+     order by case c2.slug when 'boxes' then 1 when 'candles' then 2 when 'toppers' then 3 else 4 end, p2.created_at asc
+     limit 3`,
+    [product.id]
+  );
+
   const photos = product.photos.length > 0 ? product.photos : [{ url: '/products/bento-malenkiy.svg', alt: product.title }];
   const weightLabel = product.weight_g
     ? product.weight_g >= 1000
@@ -158,6 +172,25 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
           ]}
         />
       </section>
+
+      {related.length > 0 && (
+        <section className="mt-10" aria-label="Сопутствующие товары">
+          <h2 className="font-display text-xl font-semibold text-graphite">С этим заказом</h2>
+          <p className="mt-1 text-sm text-warmgray">Упаковка и декор из каталога — добавляются отдельными позициями корзины.</p>
+          <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-3">
+            {related.map((r) => (
+              <Link key={r.id} href={`/product/${encodeURIComponent(r.slug)}`} className="card group flex gap-3 p-3 transition hover:border-berry/40">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={r.photo ?? '/products/bento-malenkiy.svg'} alt={r.title} className="h-20 w-20 shrink-0 rounded-lg object-cover" />
+                <div className="min-w-0">
+                  <p className="truncate text-sm font-medium text-graphite group-hover:text-berry">{r.title}</p>
+                  <p className="mt-1 text-sm font-semibold text-berry">{(r.price_minor / 100).toLocaleString('ru-RU')} ₽</p>
+                </div>
+              </Link>
+            ))}
+          </div>
+        </section>
+      )}
     </div>
   );
 }

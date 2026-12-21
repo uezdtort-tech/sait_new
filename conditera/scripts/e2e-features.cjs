@@ -82,6 +82,8 @@ async function cleanup() {
       await pg.query(`delete from auth.users where id = $1`, [uid]);
     }
   }
+  // товары, созданные тестами от имени тестовых кондитеров
+  await pg.query(`delete from public.products where conditer_id in (select id from auth.users where email like 'feat-%@conditera.ru')`);
   await pg.end();
 }
 
@@ -181,6 +183,7 @@ async function main() {
   check(memberCount === 2, `в организации ${memberCount} активных участников`);
 
   await pg.end();
+  await cleanup(); // не оставляем тестовых пользователей после прогона
   console.log(failures ? `[e2e-features] ЕСТЬ ОШИБКИ: ${failures}` : '[e2e-features] всё ок');
   process.exit(failures ? 1 : 0);
 }

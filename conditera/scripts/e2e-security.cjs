@@ -166,6 +166,7 @@ async function main() {
 
   await pg.end();
   await browser.close();
+  await cleanup(); // не оставляем тестовых пользователей после прогона
   console.log(failures ? `[e2e-security] ЕСТЬ ОШИБКИ: ${failures}` : '[e2e-security] всё ок');
   process.exit(failures ? 1 : 0);
 }
@@ -187,6 +188,12 @@ async function loginViaApi(email, password) {
 async function cleanup() {
   const pg = new Client({ connectionString: 'postgresql://postgres:postgres@127.0.0.1:5432/conditera' });
   await pg.connect();
+  // rl-* — пользователи из теста rate-limit регистраций
+  await pg.query(`delete from public.audit_log where actor_user_id in (select id from auth.users where email like 'rl-%@x.ru')`);
+  await pg.query(`delete from public.notification_deliveries where recipient_user_id in (select id from auth.users where email like 'rl-%@x.ru')`);
+  await pg.query(`delete from public.in_app_notifications where user_id in (select id from auth.users where email like 'rl-%@x.ru')`);
+  await pg.query(`delete from public.user_roles where user_id in (select id from auth.users where email like 'rl-%@x.ru')`);
+  await pg.query(`delete from auth.users where email like 'rl-%@x.ru'`);
   for (const email of ['sec-client-a@conditera.ru', 'sec-client-b@conditera.ru']) {
     const uid = (await pg.query(`select id from auth.users where email = $1`, [email])).rows[0]?.id;
     if (uid) {

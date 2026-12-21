@@ -6,6 +6,7 @@ import { useState } from 'react';
 import { toast } from 'sonner';
 import { apiGet, apiPost } from '@/lib/api-client';
 import { OrderActions } from '@/components/order-actions';
+import { OrderServiceEco } from '@/components/order-service-eco';
 import { MomentsPanel } from '@/components/moments-panel';
 import { OrganizationPanel } from '@/components/organization-panel';
 
@@ -138,6 +139,9 @@ export function CabinetDashboard({ user, orders, loyaltyPoints, myProductsCount,
                     onReview={(review) => submitReview(o.id, review)}
                     onOpenDispute={(category, reason) => disputeAction(o.id, category, reason)}
                   />
+                  {o.status === 'completed' && (
+                    <OrderServiceEco orderId={o.id} myRole={o.my_role as 'client' | 'conditer'} />
+                  )}
                 </div>
               </article>
             ))}

@@ -231,7 +231,7 @@ const CATEGORIES = {
   'chocolate': { title: 'Шоколад и конфеты', children: { 'handmade-candy': 'Ручные конфеты', 'chocolate-sets': 'Наборы шоколада' } },
   'decor-supplies': { title: 'Декор и упаковка', children: { 'toppers': 'Топперы', 'candles': 'Свечи', 'boxes': 'Коробки и подложки' } },
   'ingredients-tools': { title: 'Ингредиенты и инвентарь', children: { 'ingredients': 'Ингредиенты', 'tools': 'Инвентарь' } },
-  'celebration-services': { title: 'Услуги праздника', children: { 'sweet-tables': 'Сладкие столы', 'visiting-confectioner': 'Выездной кондитер', 'master-classes': 'Мастер-классы', 'venues': 'Площадки' } },
+  'celebration-services': { title: 'Услуги праздника', children: { 'sweet-tables': 'Сладкие столы', 'visiting-confectioner': 'Выездной кондитер', 'master-classes': 'Мастер-классы', 'venues': 'Площадки', 'delivery': 'Доставка' } },
 };
 let catCount = 0;
 for (const [slug, c] of Object.entries(CATEGORIES)) {
@@ -303,6 +303,14 @@ const PRODUCTS = [
   ['anna@conditera.ru', 'desserts-zeffir', 'Зефир яблочный ручной (15 шт.)', 'zeffir-15', 89000, 450, 'На натуральном яблочном пюре, без искусственных красителей.', ['яйца']],
   ['studio@conditera.ru', 'sweet-tables', 'Сладкий стол «Праздник в уезде» (20 гостей)', 'sweet-stol-20', 340000, 6000, 'Полное оформление сладкого стола: капкейки, макарони, пудинги, декор.', ['глютен', 'яйца', 'молоко', 'орехи']],
   ['anna@conditera.ru', 'gingerbread', 'Пряники имбирные росписные (10 шт.)', 'pryaniki-10', 79000, 500, 'Роспись глазурью по теме праздника, съедобные и подарок.', ['глютен', 'яйца']],
+  ['studio@conditera.ru', 'toppers', 'Топпер персонализированный «Уездный стиль»', 'topper-personalizirovannyy', 35000, 30, 'Пищевая плёнка-вафельная печать с именем и датой, крепление на палочку. Возвратная упаковка — крафт-конверт.', []],
+  ['studio@conditera.ru', 'candles', 'Набор свечей-цифр «Праздник»', 'nabor-svechey-cifr', 45000, 60, 'Свечи-цифры без запаха, безопасная подложка. Поставляется в многоразовом боксе.', []],
+  ['studio@conditera.ru', 'boxes', 'Коробка-подложка «Бенто» с многоразовой тарой', 'korobka-bento-mnogorazovaya', 15000, 120, 'Крафт-коробка с подложкой; тара возвращается кондитеру — залог учитывается при заказе.', []],
+  ['anna@conditera.ru', 'ingredients', 'Посыпка ягодная натуральная (100 г)', 'posypka-yagodnaya-100g', 15000, 100, 'Сублимированная клубника и малина без сахара, для декора и начинок. Срок и партия указаны на упаковке.', []],
+  ['anna@conditera.ru', 'ingredients', 'Мастика сахарная белая (500 г)', 'mastika-saharnaya-500g', 28000, 500, 'Эластичная мастика для покрытия и фигурок, ванильный аромат. Герметичная упаковка.', []],
+  ['anna@conditera.ru', 'tools', 'Набор насадок для крема (6 шт.)', 'nabor-nasadok-6', 89000, 210, 'Нержавеющая сталь: розы, листья, звёзды, бордюр. Совместимо с кулинарными мешками.', []],
+  ['anna@conditera.ru', 'tools', 'Кондитерский мешок многоразовый (50 см)', 'meshok-konditerskiy-50', 25000, 90, 'Плотный ТПУ-мешок с закрытым носиком, моется в посудомоечной машине.', []],
+  ['anna@conditera.ru', 'delivery', 'Доставка заказа курьером по Туле', 'dostavka-tula-courier', 50000, 0, 'Аккуратная перевозка в термокоробе, окно 2 часа по согласованию. Оплата доставки — вместе с заказом.', []],
   ['studio@conditera.ru', 'chocolate-sets', 'Набор ручных конфет «Уездный шоколад» (16 шт.)', 'konfety-16', 219000, 320, 'Начинки: пралине, карамель, ягодные ганашы. Сезонная коробка.', ['молоко', 'орехи', 'соя']],
   ['anna@conditera.ru', 'visiting-confectioner', 'Выездной кондитер на праздник (3 часа)', 'vyezd-konditer-3h', 500000, 0, 'Живое изготовление десертов на площадке, оборудование и расходники включены.', []],
   ['studio@conditera.ru', 'master-classes', 'Мастер-класс «Капкейки своими руками»', 'mk-kapkeyki', 180000, 0, 'Групповой мастер-класс до 10 человек, всё оборудование предоставляется.', ['глютен', 'яйца', 'молоко']],
@@ -324,7 +332,7 @@ const PHOTO_BY_SLUG = {
   'mk-kapkeyki': '/images/p-mk.jpg',
 };
 // Разброс дат создания для витринных меток «Новинка» (seed владеет демо-товарами)
-const CREATED_OFFSETS_HOURS = { 'bento-malenkiy': 36, 'kapkeyki-yagoda-9': 60, 'konfety-16': 80 };
+const CREATED_OFFSETS_HOURS = { 'bento-malenkiy': 36, 'kapkeyki-yagoda-9': 60, 'konfety-16': 80, 'korobka-bento-mnogorazovaya': 2, 'nabor-svechey-cifr': 3, 'topper-personalizirovannyy': 4 };
 // Демо-галереи (до 10 фото, главное — первое загруженное) — витрина показывает переключение миниатюр
 const GALLERY_BY_SLUG = {
   'tor-medovik-uezdnyy': [
@@ -353,14 +361,25 @@ const SUGAR_SUBS_BY_SLUG = {
 };
 let prodCount = 0;
 for (const [i, [email, cat, title, slug, price, weight, desc, allergens]] of PRODUCTS.entries()) {
-  const pid = 'b0000000-0000-4000-8000-' + String(i + 1).padStart(12, '0');
-  productIds[slug] = pid;
+  // Стабильные id: существующий слаг обновляется по своему фактическому id,
+  // новый слаг получает первый свободный номер — порядок массива не влияет на идентичность.
   const userId = DEMO_USERS.find(u => u[1] === email)?.[0];
   const catId = (await up(`select id from public.categories where slug=$1`, [cat])).rows[0]?.id;
   const mainPhoto = PHOTO_BY_SLUG[slug] ?? `/products/${slug}.svg`;
   const photos = JSON.stringify(GALLERY_BY_SLUG[slug] ?? [{ url: mainPhoto, kind: 'photo', alt: title }]);
   const sugarSubs = SUGAR_SUBS_BY_SLUG[slug] ?? [];
   const offsetHours = CREATED_OFFSETS_HOURS[slug];
+  const existingRow = (await up(`select id from public.products where slug=$1`, [slug])).rows[0];
+  let pid = existingRow?.id;
+  if (!pid) {
+    for (let n = 1; n < 1000; n++) {
+      const candidate = 'b0000000-0000-4000-8000-' + String(n).padStart(12, '0');
+      const taken = (await up(`select 1 from public.products where id=$1`, [candidate])).rows[0];
+      if (!taken) { pid = candidate; break; }
+    }
+  }
+  if (!pid) throw new Error('Не найден свободный id для товара ' + slug);
+  productIds[slug] = pid;
   await up(`insert into public.products(id, conditer_id, category_id, title, slug, description, price_minor, weight_g, photos, allergens, sugar_substitutes, is_active, moderation_state, min_lead_hours)
     values ($1,$2,$3,$4,$5,$6,$7,$8,$9::jsonb,$10::text[],$11::text[],true,'approved',$12)
     on conflict (slug) do update set title = excluded.title, description = excluded.description, price_minor = excluded.price_minor,

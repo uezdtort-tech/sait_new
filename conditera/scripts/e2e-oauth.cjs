@@ -66,6 +66,33 @@ async function configMock(profile, nonceMode = 'good') {
   await fetch(`http://127.0.0.1:${MOCK_PORT}/config`, { method: 'POST', body: JSON.stringify({ profile, nonceMode }) });
 }
 
+
+// Очистка vk-пользователя за тестом (vk-test@mail.ru) — не оставляем запись после прогона
+async function cleanupOauth() {
+  const c = new Client({ connectionString: 'postgresql://postgres:postgres@127.0.0.1:5432/conditera' });
+  await c.connect();
+  // все тестовые oauth-пользователи: Яндекс (olya-test), VK (vk-test), Google (google-test)
+  const uids = (await c.query(`select id from auth.users where email in ('olya-test@yandex.ru','vk-test@mail.ru','google-test@gmail.com')`)).rows.map((r) => r.id);
+  for (const uid of uids) {
+    for (const [t, cols] of Object.entries({
+      audit_log: ['actor_user_id'], notification_deliveries: ['recipient_user_id'],
+      in_app_notifications: ['user_id'], user_roles: ['user_id'], media: ['owner_id'],
+      loyalty_transactions: ['account_id'], loyalty_accounts: ['user_id'],
+      notification_preferences: ['user_id'],
+    })) {
+      for (const col of cols) {
+        await c.query(`delete from public.${t} where ${col} = $1`, [uid]).catch(() => {});
+      }
+    }
+    await c.query(`delete from auth.refresh_tokens where user_id = $1`, [uid]).catch(() => {});
+    await c.query(`delete from auth.sessions where user_id = $1`, [uid]).catch(() => {});
+    await c.query(`delete from auth.identities where user_id = $1`, [uid]).catch(() => {});
+    await c.query(`delete from public.profiles where id = $1`, [uid]).catch(() => {});
+    await c.query(`delete from auth.users where id = $1`, [uid]).catch(() => {});
+  }
+  await c.end();
+}
+
 (async () => {
   const db = await pg();
   const mails = `email like '%@yandex.ru' or email like '%@mail.ru' or email like '%@gmail.com'`;
@@ -172,6 +199,7 @@ async function configMock(profile, nonceMode = 'good') {
   console.log('[next] восстановлен без тестовых секретов');
   const st2 = await fetch(`${BASE}/api/auth/oauth/status`).then((r) => r.json());
   console.log('[next] провайдеры:', JSON.stringify(st2.data.providers.map((p) => `${p.provider}=${p.configured}`)));
+  await cleanupOauth(); // не оставляем тестового vk-пользователя после прогона
   console.log(process.exitCode ? '[e2e-oauth] ЕСТЬ ОШИБКИ' : '[e2e-oauth] всё ок');
   process.exit(process.exitCode ?? 0);
 })();

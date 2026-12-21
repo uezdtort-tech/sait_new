@@ -39,12 +39,12 @@ export function SiteHeader({ items, user }: { items: HeaderItem[]; user: HeaderU
   return (
     <>
     <header className="sticky top-0 z-40 bg-milk/95 backdrop-blur border-b border-line">
-      <div className="mx-auto flex max-w-7xl items-center gap-4 px-4 py-3">
+      <div className="mx-auto flex max-w-7xl items-center gap-2 px-3 py-3 sm:gap-4 sm:px-4">
         {/* Лого: сердце + антиква + «CAKE STUDIO» */}
         <Link href="/" className="flex flex-col items-center shrink-0 leading-none" aria-label="Conditera — на главную">
           <Heart className="h-4 w-4 fill-berry text-berry -mb-0.5" aria-hidden />
-          <span className="font-display text-2xl font-semibold text-berry">Conditera</span>
-          <span className="text-[9px] font-semibold tracking-[0.35em] text-warmgray uppercase">Cake Studio</span>
+          <span className="font-display text-xl font-semibold text-berry sm:text-2xl">Conditera</span>
+          <span className="hidden text-[9px] font-semibold tracking-[0.35em] text-warmgray uppercase sm:block">Cake Studio</span>
         </Link>
 
         {/* Навигация из menu_items, активный пункт — ягодная пилюля */}
@@ -88,8 +88,8 @@ export function SiteHeader({ items, user }: { items: HeaderItem[]; user: HeaderU
           </div>
         </form>
 
-        <div className="ml-auto flex items-center gap-1">
-          <ThemeSwitcher />
+        <div className="ml-auto flex items-center gap-0 sm:gap-1">
+          <div className="hidden sm:block"><ThemeSwitcher /></div>
           <Link href="/assistant" className="rounded-full p-2.5 text-graphite-soft hover:bg-powder-soft touch-target" title="AI-помощник" aria-label="AI-помощник">
             <Sparkles className="h-5 w-5 text-berry" />
           </Link>
@@ -133,7 +133,7 @@ export function SiteHeader({ items, user }: { items: HeaderItem[]; user: HeaderU
                   <span className="absolute -right-0.5 -top-0.5 flex h-5 w-5 items-center justify-center rounded-full bg-berry text-[10px] font-bold text-white">{cartCount}</span>
                 )}
               </Link>
-              <button onClick={() => setAuthOpen(true)} className="btn-primary ml-1">Войти</button>
+              <button onClick={() => setAuthOpen(true)} className="btn-primary ml-1 !px-3 !py-1.5 text-xs sm:!px-4 sm:!py-2 sm:text-sm">Войти</button>
             </>
           )}
         </div>

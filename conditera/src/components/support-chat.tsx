@@ -11,7 +11,7 @@ import { apiGet, apiPost } from '@/lib/api-client';
 import { toast } from 'sonner';
 import { SendHorizontal } from 'lucide-react';
 
-type Thread = { id: string; subject: string; status: string; updated_at?: string; creator?: string };
+type Thread = { id: string; subject: string; status: string; updated_at?: string; creator?: string; kind?: string };
 type Msg = { id: string; sender_id: string | null; sender_kind: string; body: string; created_at: string };
 
 export function SupportChat() {
@@ -156,7 +156,10 @@ export function SupportChat() {
                 className={`w-full rounded-lg px-3 py-2 text-left hover:bg-milk-deep ${activeThread === t.id ? 'bg-milk-deep font-medium' : ''}`}
               >
                 {t.subject}
-                <span className="block text-xs text-warmgray">{t.creator ? `от ${t.creator}` : ''} · {t.status}</span>
+                <span className="block text-xs text-warmgray">
+                  {t.kind === 'service' && <span className="mr-1 rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-medium text-emerald-800">обслуживание заказа</span>}
+                  {t.creator ? `от ${t.creator}` : ''} · {t.status}
+                </span>
               </button>
             </li>
           ))}

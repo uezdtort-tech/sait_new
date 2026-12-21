@@ -1,6 +1,7 @@
 // E2E полноценного профиля: регистрация с выбором роли и телефоном → шапка профиля,
 // личные данные, контакты/адрес, уведомления, аватар (загрузка/выдача/удаление), смена пароля.
 const { chromium } = require('playwright');
+const { Client } = require('pg');
 
 const BASE = 'http://127.0.0.1:3000';
 let failures = 0;
@@ -26,7 +27,70 @@ const PASS2 = 'Profile2!pass';
 // 1x1 PNG (валидные magic bytes)
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64');
 
+// Очистка за тестом: без неё каждый прогон оставлял нового «Пётр С. Профилев»
+// (причина наблюдаемых повторяющихся профилей). Удаляются только тестовые записи
+// prof-*@conditera.ru и имена Петра Профилева — реальные пользователи не затрагиваются.
+async function cleanupTestUsers(emailExact) {
+  const pg = new Client({ connectionString: 'postgresql://postgres:postgres@127.0.0.1:5432/conditera' });
+  await pg.connect();
+  const sel = emailExact
+    ? `select id from auth.users where email = $1 or email like 'prof-%@conditera.ru'`
+    : `select id from auth.users where email like 'prof-%@conditera.ru'`;
+  const uids = (await pg.query(sel, emailExact ? [emailExact] : [])).rows.map((r) => r.id);
+  // плюс имена тестового пользователя, если email менялся в прошлых прогонах
+  const byName = (await pg.query(
+    `select id from public.profiles where display_name in ('Пётр Профилев','Пётр С. Профилев')`
+  )).rows.map((r) => r.id);
+  const ids = [...new Set([...uids, ...byName])];
+  for (const uid of ids) {
+    const orderIds = (await pg.query(`select id from public.orders where client_id = $1`, [uid])).rows.map((r) => r.id);
+    for (const t of ['order_items', 'order_status_history', 'order_disputes', 'direct_settlements']) {
+      await pg.query(`delete from public.${t} where order_id = any($1::uuid[])`, [orderIds.length ? orderIds : ['00000000-0000-0000-0000-000000000000']]);
+    }
+    await pg.query(`delete from public.orders where client_id = $1`, [uid]);
+    const threadIds = (await pg.query(`select id from public.chat_threads where created_by_user_id = $1`, [uid])).rows.map((r) => r.id);
+    if (threadIds.length) await pg.query(`delete from public.chat_messages where thread_id = any($1::uuid[])`, [threadIds]);
+    // таблица → колонка-владелец (фактические имена колонок по FK-схеме)
+    const OWNED = {
+      chat_threads: ['created_by_user_id', 'assigned_support_id'], chat_messages: ['sender_id'],
+      eco_events: ['actor_id'], order_disputes: ['opened_by', 'resolved_by'],
+      cake_offers: ['conditer_id'], cake_projects: ['client_id'], favorites: ['user_id'],
+      reviews: ['author_id', 'conditer_id'], loyalty_accounts: ['user_id'],
+      notification_deliveries: ['recipient_user_id'], notification_preferences: ['user_id'],
+      in_app_notifications: ['user_id'], audit_log: ['actor_user_id'],
+      ai_conversations: ['owner_user_id'], ai_feedback: ['user_id'], ai_tool_calls: ['user_id'],
+      voice_consents: ['user_id'], voice_sessions: ['user_id'],
+      telegram_link_codes: ['user_id'], telegram_user_links: ['user_id'],
+      event_plans: ['user_id'], recipe_purchases: ['buyer_id'], partners: ['user_id'],
+      payouts: ['payee_id', 'decided_by'], channel_posts: ['created_by'], financial_ledger_entries: ['actor_user_id'],
+      user_roles: ['user_id'], profile_avatars: ['user_id'], media: ['owner_id'],
+    };
+    for (const [t, cols] of Object.entries(OWNED)) {
+      for (const col of cols) {
+        await pg.query(`delete from public.${t} where ${col} = $1`, [uid]).catch(() => {});
+      }
+    }
+    // loyalty_accounts: PK = user_id; transactions ссылаются на него (ON DELETE CASCADE)
+    await pg.query(`delete from public.loyalty_transactions where account_id = $1`, [uid]).catch(() => {});
+    await pg.query(`delete from public.organizations where owner_user_id = $1`, [uid]).catch(() => {});
+    await pg.query(`delete from auth.refresh_tokens where user_id = $1`, [uid]);
+    await pg.query(`delete from auth.sessions where user_id = $1`, [uid]);
+    await pg.query(`delete from auth.identities where user_id = $1`, [uid]);
+    await pg.query(`delete from public.profiles where id = $1`, [uid]);
+    await pg.query(`delete from auth.users where id = $1`, [uid]);
+  }
+  // возвращаем фактический остаток тестовых пользователей, а не число удалённых
+  const after = emailExact
+    ? await pg.query(`select count(*)::int n from auth.users where email = $1 or email like 'prof-%@conditera.ru'`, [emailExact])
+    : await pg.query(`select count(*)::int n from auth.users where email like 'prof-%@conditera.ru'`);
+  const byNameLeft = await pg.query(`select count(*)::int n from public.profiles where display_name in ('Пётр Профилев','Пётр С. Профилев')`);
+  await pg.end();
+  return after.rows[0].n + byNameLeft.rows[0].n;
+}
+
 async function main() {
+  const removed = await cleanupTestUsers(null); // зачистка накопленных прошлых прогонов
+  if (removed) console.log(`  [cleanup] удалено ${removed} тестовых пользователя(ей) прошлых прогонов`);
   const browser = await chromium.launch();
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
   const page = await ctx.newPage();
@@ -177,6 +241,8 @@ async function main() {
   check(badRoleStatus === 400, `роль admin при регистрации → 400 (${badRoleStatus})`);
 
   await browser.close();
+  const left = await cleanupTestUsers(EMAIL);
+  check(left === 0, `очистка за тестом: тестовых пользователей в БД не осталось (${left})`);
   console.log(failures ? `[e2e-profile] ЕСТЬ ОШИБКИ: ${failures}` : '[e2e-profile] всё ок');
   process.exit(failures ? 1 : 0);
 }

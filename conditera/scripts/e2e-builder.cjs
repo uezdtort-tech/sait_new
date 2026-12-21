@@ -257,6 +257,7 @@ async function main() {
   await c.end();
 
   await browser.close();
+  await pgCleanup(); // не оставляем тестовых пользователей после прогона
   console.log(failures ? `[e2e-builder] ЕСТЬ ОШИБКИ: ${failures}` : '[e2e-builder] всё ок');
   process.exit(failures ? 1 : 0);
 }

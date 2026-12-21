@@ -21,7 +21,7 @@ export default async function ConditersPage({ searchParams }: { searchParams: Pr
      from public.profiles pr
      join public.user_roles ur on ur.user_id = pr.id
      join public.roles ro on ro.id = ur.role_id
-     where ro.slug in ('conditer','studio') and pr.account_state = 'active' and ($1::text = '' or pr.city = $1::text)
+     where ro.slug in ('conditer','studio') and pr.account_state = 'active' and ($1::text = '' or pr.city = coalesce((select name from public.cities where slug = $1), $1))
      order by rating_count desc, products desc`,
     [city]
   );

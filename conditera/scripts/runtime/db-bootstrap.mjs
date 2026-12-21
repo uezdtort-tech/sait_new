@@ -89,6 +89,14 @@ if (!existsSync(resolve(pgData, '.conditera-db-created'))) {
   appendFileSync(resolve(pgData, '.conditera-db-created'), new Date().toISOString());
 }
 
+// Права контуров внутри conditera — строго после существования базы
+// (миграционный контур создаёт схему журнала и прикладные схемы)
+try {
+  psql(`GRANT CREATE ON DATABASE conditera TO conditera_migrator;`, 'conditera');
+  psql(`GRANT USAGE, CREATE ON SCHEMA public TO conditera_migrator;`, 'conditera');
+  psql(`GRANT USAGE ON SCHEMA public TO conditera_app;`, 'conditera');
+} catch (e) { console.error('[bootstrap] контуры conditera:', e.message); }
+
 console.log('[bootstrap] включение расширений (vector, pg_trgm, unaccent, pgcrypto, btree_gin)...');
 for (const ext of ['pgcrypto', 'pg_trgm', 'unaccent', 'btree_gin', 'vector']) {
   try { psql(`CREATE EXTENSION IF NOT EXISTS ${ext}`, 'conditera'); } catch (e) { console.error(`[bootstrap] ${ext}:`, e.message); }
