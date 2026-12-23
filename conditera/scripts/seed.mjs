@@ -274,6 +274,7 @@ for (const [name, allergens, factor] of FILLINGS) {
 // ================= 7. Меню (header: пилюли + dropdown-группы; footer: 5 колонок) =================
 // Пункты навигации хранятся в БД; группы — представление в site-header/site-footer по slug.
 const MENU = [
+  ['menu-wish', 'Описать желание', '/wish', 'header', 0],
   ['menu-catalog', 'Каталог', '/catalog', 'header', 1], ['menu-constructor', 'Конструктор', '/constructor', 'header', 2],
   ['menu-conditers', 'Кондитеры', '/conditers', 'header', 3], ['menu-recipes', 'Рецепты', '/recipes', 'header', 4],
   ['menu-loyalty', 'Бонусы', '/loyalty', 'header', 5], ['menu-delivery', 'Доставка', '/delivery', 'header', 6],
@@ -282,6 +283,7 @@ const MENU = [
   ['menu-workshop', 'Мастерская', '/workshop', 'header', 11], ['menu-cabinet', 'Кабинет', '/cabinet', 'header', 12],
   ['menu-partners', 'Партнёрам и бизнесу', '/partners', 'header', 13], ['menu-suppliers', 'Поставщикам', '/partners#suppliers', 'header', 14],
   ['menu-corporate', 'Корпоративным', '/partners#corporate', 'header', 15], ['menu-venues', 'Площадки', '/partners#venues', 'header', 16],
+  ['foot-wish', 'Описать желание', '/wish', 'footer', 0],
   ['foot-delivery', 'Доставка', '/delivery', 'footer', 1], ['foot-payment', 'Оплата', '/payment', 'footer', 2],
   ['foot-return', 'Возврат', '/terms#disputes', 'footer', 3], ['foot-faq', 'FAQ', '/faq', 'footer', 4],
   ['foot-about', 'О нас', '/about', 'footer', 5], ['foot-contact', 'Контакты', '/about#contact', 'footer', 6],

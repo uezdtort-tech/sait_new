@@ -6,7 +6,7 @@
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { Suspense, useState } from 'react';
-import { Heart, LogOut, Search, ShoppingCart, UserRound, Sparkles, ChefHat, ShieldCheck, ChevronDown } from 'lucide-react';
+import { Heart, LogOut, Search, ShoppingCart, UserRound, Sparkles, ChefHat, ShieldCheck, ChevronDown, Menu, X, Wand2 } from 'lucide-react';
 import { useCartStore } from '@/lib/cart-store';
 import { apiPost } from '@/lib/api-client';
 import { AuthModal } from '@/components/auth-modal';
@@ -22,7 +22,7 @@ const GROUPS: { label: string; slugs: string[] }[] = [
   { label: 'Профессионалам', slugs: ['menu-for-pros', 'menu-workshop', 'menu-cabinet'] },
   { label: 'Бизнесу', slugs: ['menu-partners', 'menu-suppliers', 'menu-corporate', 'menu-venues'] },
 ];
-const PRIMARY = ['menu-catalog', 'menu-constructor', 'menu-conditers'];
+const PRIMARY = ['menu-wish', 'menu-catalog', 'menu-constructor', 'menu-conditers'];
 
 export function SiteHeader({ items, user }: { items: HeaderItem[]; user: HeaderUser }) {
   const router = useRouter();
@@ -32,6 +32,7 @@ export function SiteHeader({ items, user }: { items: HeaderItem[]; user: HeaderU
   const [busy, setBusy] = useState(false);
   const [authOpen, setAuthOpen] = useState(false);
   const [openGroup, setOpenGroup] = useState<string | null>(null);
+  const [mobileOpen, setMobileOpen] = useState(false);
 
   const bySlug = new Map(items.map((i) => [i.slug, i]));
   const primary = PRIMARY.map((s) => bySlug.get(s)).filter(Boolean) as HeaderItem[];
@@ -77,9 +78,12 @@ export function SiteHeader({ items, user }: { items: HeaderItem[]; user: HeaderU
               className={
                 isActive(m)
                   ? 'inline-flex items-center gap-1.5 rounded-full bg-berry px-4 py-2 text-sm font-semibold text-white touch-target'
-                  : 'rounded-full px-3 py-2 text-sm text-graphite-soft hover:text-graphite hover:bg-powder-soft touch-target'
+                  : m.slug === 'menu-wish'
+                    ? 'inline-flex items-center gap-1.5 rounded-full bg-berry-tint px-4 py-2 text-sm font-semibold text-berry-deep hover:bg-berry hover:text-white touch-target'
+                    : 'rounded-full px-3 py-2 text-sm text-graphite-soft hover:text-graphite hover:bg-powder-soft touch-target'
               }
             >
+              {m.slug === 'menu-wish' && <Wand2 className="h-4 w-4" aria-hidden />}
               {m.title}
             </Link>
           ))}
@@ -201,22 +205,64 @@ export function SiteHeader({ items, user }: { items: HeaderItem[]; user: HeaderU
         </div>
       </div>
 
-      {/* Мобильная строка навигации: основные + группы как отдельные чипсы */}
-      <div className="lg:hidden border-t border-line px-4 py-2 flex gap-1 overflow-x-auto">
-        {[
-          ...primary,
-          ...(GROUPS.flatMap((g) => g.slugs.map((s) => bySlug.get(s)).filter(Boolean)) as HeaderItem[]),
-        ]
-          .filter((m, i, arr) => arr.findIndex((x) => x.slug === m.slug) === i)
-          .map((m) => (
+      {/* Мобильная навигация (ТЗ §5.4): главное действие «Описать желание» + компактные пилюли
+          «Каталог / Конструктор / Кондитеры» + раскрывающееся группированное меню (без длинной ленты) */}
+      <div className="lg:hidden border-t border-line px-3 py-2">
+        <div className="flex items-center gap-2">
+          <Link
+            href="/wish"
+            onClick={() => setOpenGroup(null)}
+            className={`flex-1 rounded-xl px-3 py-2 text-sm font-semibold text-center touch-target ${pathname.startsWith('/wish') ? 'bg-berry text-white' : 'bg-berry-tint text-berry-deep'}`}
+          >
+            <Wand2 className="mr-1.5 inline h-4 w-4" aria-hidden /> Описать желание
+          </Link>
+          <button
+            type="button"
+            onClick={() => setMobileOpen(!mobileOpen)}
+            aria-expanded={mobileOpen}
+            aria-label={mobileOpen ? 'Закрыть меню' : 'Открыть меню'}
+            className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-line touch-target ${mobileOpen ? 'bg-berry text-white' : 'bg-card text-graphite'}`}
+          >
+            {mobileOpen ? <X className="h-5 w-5" aria-hidden /> : <Menu className="h-5 w-5" aria-hidden />}
+          </button>
+        </div>
+        <div className="mt-2 flex gap-1 overflow-x-auto">
+          {primary.map((m) => (
             <Link
               key={m.slug}
               href={m.path}
-              className={`whitespace-nowrap rounded-full px-3 py-1.5 text-sm ${isActive(m) ? 'bg-berry text-white font-semibold' : 'text-graphite-soft hover:bg-powder-soft'}`}
+              className={`whitespace-nowrap rounded-full px-3 py-1.5 text-sm touch-target ${isActive(m) ? 'bg-berry text-white font-semibold' : 'text-graphite-soft hover:bg-powder-soft'}`}
             >
               {m.title}
             </Link>
           ))}
+        </div>
+        {mobileOpen && (
+          <nav aria-label="Мобильное меню" className="mt-2 rounded-2xl border border-line bg-card p-3 shadow-lg">
+            {GROUPS.map((g) => {
+              const its = g.slugs.map((s) => bySlug.get(s)).filter(Boolean) as HeaderItem[];
+              if (its.length === 0) return null;
+              return (
+                <div key={g.label} className="border-b border-line py-2 last:border-b-0">
+                  <p className="px-2 text-xs font-bold uppercase tracking-wide text-warmgray">{g.label}</p>
+                  <ul className="mt-1">
+                    {its.map((m) => (
+                      <li key={m.slug}>
+                        <Link
+                          href={m.path}
+                          onClick={() => setMobileOpen(false)}
+                          className={`block rounded-xl px-3 py-2.5 text-sm touch-target ${isActive(m) ? 'bg-berry-tint font-semibold text-berry-deep' : 'text-graphite-soft hover:bg-powder-soft'}`}
+                        >
+                          {m.title}
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              );
+            })}
+          </nav>
+        )}
       </div>
     </header>
     {/* Модалка вне <header>: backdrop-blur шапки создаёт containing block и ломает fixed-оверлей */}

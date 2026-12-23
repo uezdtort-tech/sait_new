@@ -1,0 +1,38 @@
+// Оркестратор e2e-сценариев Conditera («npm run test:e2e»): запускает реальные
+// браузерные проверки и падает, если хотя бы один сценарий не прошёл.
+// Сценарии ТЗ §14.3: wish (A/B), service-market, security (E), auth, builder, cabinet-wishes.
+import { spawnSync } from 'node:child_process';
+import { existsSync } from 'node:fs';
+import { resolve } from 'node:path';
+
+const scenarios = [
+  'e2e-auth.cjs',
+  'e2e-wish.cjs',
+  'e2e-wish-history.cjs',
+  'e2e-service-market.cjs',
+  'e2e-security.cjs',
+  'e2e-builder.cjs',
+  'e2e-features.cjs',
+  'e2e-mobile.cjs',
+];
+
+let failed = 0;
+for (const s of scenarios) {
+  const p = resolve(import.meta.dirname, s);
+  if (!existsSync(p)) {
+    console.error(`[e2e-all] ✗ ${s}: файл не найден`);
+    failed += 1;
+    continue;
+  }
+  console.log(`\n=== ${s} ===`);
+  const r = spawnSync(process.execPath, [p], { stdio: 'inherit', cwd: resolve(import.meta.dirname, '..') });
+  if (r.status !== 0) {
+    console.error(`[e2e-all] ✗ ${s} завершился с кодом ${r.status}`);
+    failed += 1;
+  }
+  // Пауза между сценариями: rate limit регистраций/входов считается по IP (10/60с, скользящее окно) —
+  // сценарии регистрируют демо-пользователей и не должны ловить лимит друг друга.
+  await new Promise((res) => setTimeout(res, 70_000));
+}
+console.log(failed === 0 ? '\n[e2e-all] все сценарии прошли' : `\n[e2e-all] ПАВШИХ СЦЕНАРИЕВ: ${failed}`);
+process.exit(failed === 0 ? 0 : 1);

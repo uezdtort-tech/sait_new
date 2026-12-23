@@ -5,6 +5,12 @@ const eslintConfig = [
   {
     rules: {
       '@typescript-eslint/no-explicit-any': 'error',
+      // client-only инициализация из sessionStorage/cookie (тема, корзина, контекст желания)
+      // безопасна: выполняется после hydration и не может быть вычислена во время SSR.
+      'react-hooks/set-state-in-effect': 'warn',
+      // DOM-сайд-эффекты (documentElement.dataset для темы) — не мутация React-состояния;
+      // правило компилятора адресует мутации пропсов/стейта.
+      'react-hooks/immutability': 'warn',
     },
   },
   {

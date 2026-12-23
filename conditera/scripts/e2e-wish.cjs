@@ -32,7 +32,7 @@ async function login(page, email) {
   await dlg.locator('#auth-email').fill(email);
   await dlg.locator('#auth-password').fill('Demo1234!');
   await dlg.getByRole('button', { name: 'Войти', exact: true }).click();
-  await page.waitForURL('**/cabinet**', { timeout: 15000 });
+  await page.waitForURL(/\/cabinet/, { timeout: 15000 });
 }
 
 async function makeWish(page, text, budget = '', date = '') {
@@ -56,7 +56,9 @@ async function main() {
   await makeWish(gp, 'Нужен торт на день рождения дочери, ей 7 лет, любит клубнику и единорогов', '3500', '2027-03-20');
   const productsVisible = await gp.locator('#wish-products').isVisible().catch(() => false);
   check(productsVisible, 'гостю показаны готовые изделия из каталога');
-  check(await gp.locator('#wish-services').count() >= 0, 'секции результата отрисованы');
+  const servicesShown = await gp.locator('#wish-services').isVisible().catch(() => false);
+  check(servicesShown || (await gp.getByText('Ничего не подошло').isVisible().catch(() => false)), 'результат содержит услуги или понятный путь к индивидуальному заказу');
+  check(await gp.getByText(/согласовании|согласования/).first().isVisible().catch(() => false), 'дата трактуется как пожелание для согласования — не гарантия слота');
   await gp.screenshot({ path: `${OUT}/01-wish-products.png`, fullPage: true });
   const wishRowsGuest = (await pg(`select count(*)::int as n from public.wishes where text like '%единорогов%'`)).rows[0].n;
   check(wishRowsGuest === 0, 'гостевое желание не персистится (без идентичности)');
@@ -80,7 +82,7 @@ async function main() {
 
   console.log('--- 3. Желание без готовых вариантов → индивидуальный заказ ---');
   await makeWish(cp, 'Аэродизайн из крема на коробке торта, сюрреалистичный пейзаж');
-  const builderCard = await cp.getByRole('link', { name: /Описать индивидуальный заказ/ }).isVisible().catch(() => false);
+  const builderCard = await cp.getByRole('button', { name: /Описать индивидуальный заказ/ }).isVisible().catch(() => false);
   check(builderCard, 'нет готовых вариантов → предложен индивидуальный заказ (конструктор)');
   await cp.screenshot({ path: `${OUT}/03-wish-custom.png`, fullPage: true });
   const clarifyBlock = await cp.getByText(/Уточните, пожалуйста/).isVisible().catch(() => false);
@@ -113,6 +115,17 @@ async function main() {
   )).rows[0];
   // Сумма в кабинете обязана совпадать с БД (никаких фиктивных чисел)
   check(earnText.replace(/\u00A0/g, ' ').includes('9 890') && Number(dbEarn.e) === 989000 && dbEarn.n === '2', `БД = UI: заработок 9 890 ₽ из ${dbEarn.n} завершённых заказов (earned=${dbEarn.e})`);
+
+  console.log('--- 6. Уточнение для custom и честный бюджет ---');
+  const cg = await browser.newContext({ viewport: { width: 1360, height: 900 } });
+  const cgp = await cg.newPage();
+  // 6a: описание без признаков повода/даты/бюджета — clarify показывается и для custom (баг §6.2 исправлен)
+  await makeWish(cgp, 'Хочу что-нибудь по-настоящему необычное и запоминающееся');
+  check(await cgp.getByText('Уточните, пожалуйста', { exact: false }).first().isVisible().catch(() => false), 'уточнение отображается для custom-интента');
+  // 6b: бюджет 500 ₽ — ниже всех цен: честная нота в summary, не подмена результата
+  await makeWish(cgp, 'Нужен большой праздничный торт с ягодами на день рождения дочери', '500');
+  check(await cgp.getByText(/Вариантов в указанном бюджете не нашлось|дороже бюджета/).first().isVisible().catch(() => false), 'бюджет трактуется честно: нет вариантов в бюджете — об этом сказано');
+  await cgp.screenshot({ path: `${OUT}/05-wish-clarify-custom.png`, fullPage: true });
 
   await browser.close();
   await pg(`delete from public.wishes where user_id = (select id from auth.users where email = 'client@conditera.ru')`);

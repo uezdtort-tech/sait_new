@@ -7,14 +7,16 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "next lint",
+    "lint": "eslint src --max-warnings 50",
     "typecheck": "tsc --noEmit",
     "db:status": "node scripts/runtime/db-status.mjs",
     "db:start": "node scripts/runtime/db-start.mjs",
     "db:stop": "node scripts/runtime/db-stop.mjs",
     "db:migrate": "node scripts/runtime/db-migrate.mjs",
     "db:seed": "node scripts/runtime/db-seed.mjs",
-    "db:bootstrap": "node scripts/runtime/db-bootstrap.mjs"
+    "db:bootstrap": "node scripts/runtime/db-bootstrap.mjs",
+    "test": "node scripts/unit-tests.mjs",
+    "test:e2e": "node scripts/e2e-all.mjs"
   },
   "dependencies": {
     "@tanstack/react-query": "^5.62.0",
@@ -37,6 +39,7 @@
   },
   "devDependencies": {
     "@eslint/eslintrc": "^3.3.7",
+    "@playwright/test": "1.52.0",
     "@tailwindcss/postcss": "^4.3.5",
     "@types/bcryptjs": "^2.4.6",
     "@types/node": "^24.0.0",
@@ -46,6 +49,7 @@
     "@types/react-dom": "^19.1.0",
     "eslint": "^9.39.5",
     "eslint-config-next": "^16.5.1",
+    "playwright": "1.52.0",
     "tailwindcss": "^4.3.5",
     "typescript": "^5.7.0"
   }

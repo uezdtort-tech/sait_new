@@ -3,6 +3,7 @@
 // Панель желания (§1–§2): покупатель описывает потребность своими словами,
 // показывает референс, указывает бюджет и срок. Система сама подбирает пути:
 // готовые изделия / услуги кондитеров / индивидуальный заказ. Без изучения архитектуры.
+import { useRouter } from 'next/navigation';
 import { useRef, useState } from 'react';
 import Link from 'next/link';
 import { apiPost, apiUpload } from '@/lib/api-client';
@@ -10,7 +11,7 @@ import { money } from '@/lib/money';
 import { toast } from 'sonner';
 import { Loader2, Sparkles, Wand2 } from 'lucide-react';
 
-type Item = { id: string; slug: string; title: string; price_minor: number; photo: string; conditer_name: string; city: string | null; kind: 'good' | 'service' };
+type Item = { id: string; slug: string; title: string; price_minor: number; photo: string; conditer_name: string; city: string | null; kind: 'good' | 'service'; over_budget?: boolean };
 
 type MatchResult = {
   wish_id?: string | null;
@@ -22,12 +23,17 @@ type MatchResult = {
   suggest_builder: boolean;
 };
 
-export function WishIntake({ defaultCity, authorized, initialText }: { defaultCity: string | null; authorized: boolean; initialText?: string }) {
-  const [text, setText] = useState(initialText ?? '');
-  const [budget, setBudget] = useState('');
-  const [eventDate, setEventDate] = useState('');
-  const [city, setCity] = useState(defaultCity ?? '');
-  const [refs, setRefs] = useState<string[]>([]);
+export function WishIntake({ defaultCity, authorized, initialText, initialWish }: {
+  defaultCity: string | null; authorized: boolean; initialText?: string;
+  initialWish?: { text: string; budget: string; event_date: string; city: string; refs: { url: string }[] } | null;
+}) {
+  // ?from=<wishId>: повторный подбор с исходными условиями — контекст не вводится заново
+  const router = useRouter();
+  const [text, setText] = useState(initialWish?.text ?? initialText ?? '');
+  const [budget, setBudget] = useState(initialWish?.budget ?? '');
+  const [eventDate, setEventDate] = useState(initialWish?.event_date ?? '');
+  const [city, setCity] = useState(initialWish?.city || defaultCity || '');
+  const [refs, setRefs] = useState<string[]>(initialWish?.refs.map((r) => r.url) ?? []);
   const [uploading, setUploading] = useState(false);
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<MatchResult | null>(null);
@@ -131,8 +137,9 @@ export function WishIntake({ defaultCity, authorized, initialText }: { defaultCi
 
       {result && (
         <div className="mt-8 space-y-6">
-          {/* Уточняющий вопрос — не блокирует, а повышает точность */}
-          {result.clarify && !result.intent.includes('custom') && (
+          {/* Уточняющий вопрос — для любого намерения (ТЗ §6.2): не блокирует, а повышает точность.
+              Ответ отправляется вместе с исходным описанием — контекст не теряется. */}
+          {result.clarify && (
             <div className="rounded-2xl border border-amber-300 bg-amber-50 p-4">
               <p className="text-sm text-amber-900">{result.clarify}</p>
               <div className="mt-2 flex gap-2">
@@ -161,6 +168,7 @@ export function WishIntake({ defaultCity, authorized, initialText }: { defaultCi
                       <Link href={`/product/${encodeURIComponent(p.slug)}`} className="line-clamp-1 text-sm font-semibold text-graphite hover:text-berry">{p.title}</Link>
                       <p className="mt-0.5 text-xs text-warmgray">{p.conditer_name}{p.city ? ` · ${p.city}` : ''}</p>
                       <p className="mt-1 font-bold text-graphite">{money(p.price_minor)}</p>
+                      {p.over_budget && <p className="mt-0.5 text-[11px] text-amber-700">Дороже указанного бюджета</p>}
                     </div>
                   </article>
                 ))}
@@ -193,8 +201,17 @@ export function WishIntake({ defaultCity, authorized, initialText }: { defaultCi
           {result.suggest_builder && (
             <section className="rounded-2xl border border-dashed border-berry/50 bg-berry-tint p-5 text-center" aria-label="Индивидуальный заказ">
               <p className="font-semibold text-graphite">Ничего не подошло или хочется что-то уникальное?</p>
-              <p className="mx-auto mt-1 max-w-xl text-sm text-graphite-soft">Опишите индивидуальный заказ — заявку увидят кондитеры, и вы получите предложения с ценой и сроком. Выберете лучшее.</p>
-              <Link href="/constructor" className="btn-primary mt-3 inline-flex items-center justify-center px-4">Описать индивидуальный заказ</Link>
+              <p className="mx-auto mt-1 max-w-xl text-sm text-graphite-soft">Опишите индивидуальный заказ — заявку увидят кондитеры, и вы получите предложения с ценой и сроком. Контекст вашего желания перенесётся в конструктор автоматически.</p>
+              <button
+                onClick={() => {
+                  // Передача контекста желания в конструктор (ТЗ §6.8): без повторного ввода
+                  try { sessionStorage.setItem('conditera.wish.pref', JSON.stringify({ text, answer: answer.trim(), budget, eventDate, city, refs })); } catch { /* приватный режим */ }
+                  router.push('/constructor');
+                }}
+                className="btn-primary mt-3 inline-flex items-center justify-center px-4"
+              >
+                Описать индивидуальный заказ
+              </button>
             </section>
           )}
 

@@ -77,6 +77,27 @@ async function main() {
   const meTampered = await apiReq({ access: tampered, csrf: tokensA.csrf }, 'POST', '/api/orders', { items: [{ productId: '00000000-0000-0000-0000-000000000000', qty: 1 }], delivery_method: 'pickup', contact_name: 'X', contact_phone: '+7 900', payment_method_hint: 'cash' });
   check(meTampered.status === 401, `защищённый маршрут с испорченным токеном → 401 (получено ${meTampered.status})`);
 
+  console.log('--- 2b. Мутация без CSRF-токена и с подменённым Origin ---');
+  // E6: мутирующий запрос без x-csrf-token отклоняется (double-submit)
+  const noCsrf = await fetch(`${BASE}/api/wish/match`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', cookie: `conditera-access=${tokensA.access}; conditera-csrf=${tokensA.csrf}` },
+    body: JSON.stringify({ text: 'проверка мутации без csrf-токена' }),
+  });
+  check([403, 401].includes(noCsrf.status), `мутация без CSRF-токена → 401/403 (получено ${noCsrf.status})`);
+  // E6b: Origin чужого сайта — отклоняется same-origin сверкой
+  const foreignOrigin = await fetch(`${BASE}/api/wish/match`, {
+    method: 'POST',
+    headers: {
+      'content-type': 'application/json',
+      cookie: `conditera-access=${tokensA.access}; conditera-csrf=${tokensA.csrf}`,
+      'x-csrf-token': tokensA.csrf,
+      origin: 'https://evil.example',
+    },
+    body: JSON.stringify({ text: 'проверка мутации с чужим origin' }),
+  });
+  check([403, 401].includes(foreignOrigin.status), `мутация с чужим Origin → 401/403 (получено ${foreignOrigin.status})`);
+
   console.log('--- 3. Ownership: чужие заказы и проекты ---');
   const prod = (await pg.query(`select p.id, p.price_minor, p.conditer_id from public.products p join public.profiles pr on pr.id = p.conditer_id where p.is_active and p.moderation_state = 'approved' and pr.display_name like 'Анна%' limit 1`)).rows[0];
   const createOrder = (tokens, key) => apiReq(tokens, 'POST', '/api/orders', {

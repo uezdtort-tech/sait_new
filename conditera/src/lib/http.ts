@@ -39,8 +39,27 @@ export async function currentUser(): Promise<SessionUser | null> {
 // ---------- CSRF ----------
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 
+// Same-origin сверка Origin/Referer для браузерных мутаций (ТЗ §10.3): если заголовок
+// присутствует, его origin должен совпадать с Host. Сервер-сервер клиенты (без Origin)
+// проходят дальше — для них остаётся обязательный double-submit токен.
+function sameOrigin(req: Request): boolean {
+  const origin = req.headers.get('origin') ?? null;
+  const referer = req.headers.get('referer');
+  const source = origin ?? (referer ? new URL(referer).origin : null);
+  if (!source) return true;
+  const host = req.headers.get('host');
+  if (!host) return false;
+  try {
+    const hostUrl = new URL(`https://${host}`);
+    return new URL(source).host === hostUrl.host;
+  } catch {
+    return false;
+  }
+}
+
 export async function checkCsrf(req: Request): Promise<boolean> {
   if (SAFE_METHODS.has(req.method)) return true;
+  if (!sameOrigin(req)) return false;
   const store = await cookies();
   const cookieToken = store.get(CSRF_COOKIE)?.value;
   const headerToken = req.headers.get('x-csrf-token');

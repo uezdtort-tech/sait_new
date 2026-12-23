@@ -57,7 +57,7 @@ async function register(page, name, email) {
   await dlg.locator('#auth-reg-email').fill(email);
   await dlg.locator('#auth-reg-password').fill('Demo1234!');
   await dlg.getByRole('button', { name: 'Зарегистрироваться' }).click();
-  await page.waitForURL('**/cabinet**', { timeout: 15000 });
+  await page.waitForURL(/\/cabinet/, { timeout: 15000 });
 }
 
 async function login(page, email) {
@@ -68,7 +68,7 @@ async function login(page, email) {
   await dlg.locator('#auth-email').fill(email);
   await dlg.locator('#auth-password').fill('Demo1234!');
   await dlg.getByRole('button', { name: 'Войти', exact: true }).click();
-  await page.waitForURL('**/cabinet**', { timeout: 15000 });
+  await page.waitForURL(/\/cabinet/, { timeout: 15000 });
 }
 
 const CSRF = `document.cookie.match(/(?:^|;\\s*)conditera-csrf=([^;]+)/)?.[1] || ''`;

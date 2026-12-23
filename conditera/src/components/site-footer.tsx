@@ -7,7 +7,7 @@ export type FooterItem = { slug: string; title: string; path: string };
 // Подвал: лого + слоган, пять групп ссылок (покупатели / профессионалы / партнёры /
 // о платформе / правовая информация), соцсети, подписка на новинки.
 const COLUMNS: { title: string; slugs: string[] }[] = [
-  { title: 'Покупателям', slugs: ['foot-catalog', 'foot-constructor', 'foot-conditers', 'foot-loyalty', 'foot-delivery', 'foot-faq'] },
+  { title: 'Покупателям', slugs: ['foot-wish', 'foot-catalog', 'foot-constructor', 'foot-conditers', 'foot-loyalty', 'foot-delivery', 'foot-faq'] },
   { title: 'Профессионалам', slugs: ['foot-for-pros', 'foot-workshop', 'foot-recipes', 'foot-loyalty-pro'] },
   { title: 'Партнёрам', slugs: ['foot-partners', 'foot-suppliers', 'foot-corporate', 'foot-couriers'] },
   { title: 'О платформе', slugs: ['foot-about', 'foot-reviews', 'foot-contact', 'foot-terms'] },

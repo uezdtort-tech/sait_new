@@ -49,7 +49,7 @@ async function login(page, email, password) {
   await dlg.locator('#auth-email').fill(email);
   await dlg.locator('#auth-password').fill(password);
   await dlg.getByRole('button', { name: 'Войти', exact: true }).click();
-  await page.waitForURL('**/cabinet**', { timeout: 15000 });
+  await page.waitForURL(/\/cabinet/, { timeout: 15000 });
 }
 async function logout(page) {
   await page.getByRole('button', { name: 'Выйти' }).first().click();
@@ -73,7 +73,7 @@ async function main() {
   await dialog.getByRole('tab', { name: 'Регистрация' }).click();
   await dialog.locator('#auth-name').fill('Ева Конструктор');
   await dialog.locator('#auth-reg-phone').fill('+7 900 000-00-00');
-  await dialog.locator('#auth-reg-email').fill('eva-builder@conditera.ru');
+  await dialog.locator('#auth-reg-email').fill('eva-builder-' + Date.now().toString(36) + '@conditera.ru');
   await dialog.locator('#auth-reg-password').fill('EvaBuilder2026!');
   await dialog.getByRole('button', { name: 'Зарегистрироваться' }).click();
   await client.waitForURL('**/cabinet', { timeout: 15000 }).catch(async () => {
@@ -160,7 +160,7 @@ async function main() {
   await login(cond, 'anna@conditera.ru', 'Demo1234!');
   await cond.goto(`${BASE}/workshop`, { waitUntil: 'domcontentloaded' });
   await cond.waitForSelector('text=Заявки', { timeout: 15000 });
-  check(await cond.locator('text=День рождения мамы').first().isVisible().catch(() => false), 'заявка Евы видна в инбоксе мастерской');
+  check(await cond.locator('article:visible', { hasText: 'День рождения мамы' }).first().isVisible().catch(() => false), 'заявка Евы видна в инбоксе мастерской');
   await cond.screenshot({ path: `${OUT}/02-workshop.png`, fullPage: true });
   await cond.locator('article', { hasText: 'День рождения мамы' }).getByRole('button').first().click();
   await cond.waitForSelector('text=Декор:', { timeout: 8000 });

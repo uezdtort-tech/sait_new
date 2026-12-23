@@ -133,6 +133,7 @@ export function CabinetDashboard({ user, orders, loyaltyPoints, myProductsCount,
             </span>
           )}
           <Link href="/my-projects" className="rounded-lg border border-line px-4 py-2 font-medium text-graphite hover:bg-powder-soft touch-target">Мои проекты (конструктор)</Link>
+          <Link href="/cabinet/wishes" className="rounded-lg border border-berry px-4 py-2 font-medium text-berry-deep hover:bg-berry-tint touch-target">Мои желания</Link>
           {unreadNotifications > 0 && (
             <Link href="/cabinet/notifications" className="rounded-lg border border-amber-400 bg-amber-50 px-4 py-2 font-medium text-amber-800 touch-target">
               Уведомления: {unreadNotifications}

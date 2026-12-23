@@ -6,7 +6,7 @@
 // пищевые ограничения, бюджетный диапазон, город/адрес/способ/окно получения, референсы, комментарий.
 // Ориентировочная стоимость помечена как ОРИЕНТИР — не финальная цена (ТЗ §3.3).
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { apiGet, apiPost } from '@/lib/api-client';
@@ -52,6 +52,29 @@ export function CakeBuilder({ authorized }: { authorized: boolean }) {
   });
   const [decorations, setDecorations] = useState<Decoration[]>([]);
   const set = (k: keyof typeof form, v: string | number) => setForm((p) => ({ ...p, [k]: v }));
+
+  // Контекст желания из панели (ТЗ §6.8): подставляем описание, бюджет, дату, город и референсы
+  // один раз при монтировании, если поля ещё пустые; покупатель не вводит то же дважды.
+  const [wishApplied, setWishApplied] = useState(false);
+  useEffect(() => {
+    if (wishApplied) return;
+    setWishApplied(true);
+    try {
+      const raw = sessionStorage.getItem('conditera.wish.pref');
+      if (!raw) return;
+      sessionStorage.removeItem('conditera.wish.pref');
+      const pref = JSON.parse(raw) as { text?: string; answer?: string; budget?: string; eventDate?: string; city?: string; refs?: string[] };
+      setForm((p) => ({
+        ...p,
+        comment: [pref.text, pref.answer].filter(Boolean).join('\n').slice(0, 1000) || p.comment,
+        budget_min: pref.budget ? String(Math.max(0, Math.round(Number(pref.budget) * 0.8))) : p.budget_min,
+        budget_max: pref.budget || p.budget_max,
+        event_date: pref.eventDate || p.event_date,
+        city: pref.city || p.city,
+        ref_urls: pref.refs?.length ? pref.refs.join('\n') : p.ref_urls,
+      }));
+    } catch { /* повреждённый pref — просто не применяем */ }
+  }, [wishApplied]);
 
   // Ориентир цены: та же логика, что на сервере (fixed + per_kg × вес)
   const estimate = useMemo(() => {
