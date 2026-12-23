@@ -68,7 +68,7 @@ export default function CheckoutPage() {
   return (
     <div className="mx-auto max-w-6xl px-4 py-6">
       <h1 className="font-display text-3xl font-semibold text-graphite">Корзина</h1>
-      <div className="mt-6 grid gap-8 lg:grid-cols-[1fr_360px]">
+      <div className="mt-6 grid gap-8 lg:grid-cols-[1fr_360px] grid-cols-1">
         <form onSubmit={submit} className="space-y-6">
           {/* Позиции со степперами */}
           <section className="card divide-y divide-line" aria-label="Товары в корзине">
@@ -103,7 +103,7 @@ export default function CheckoutPage() {
           {/* Получение */}
           <section className="card p-5" aria-label="Получение">
             <p className="text-sm font-bold text-graphite">Получение</p>
-            <div className="mt-3 grid gap-3 sm:grid-cols-2">
+            <div className="mt-3 grid gap-3 sm:grid-cols-2 grid-cols-1">
               <label className="chip cursor-pointer">
                 <input type="radio" name="dm" checked={deliveryMethod === 'pickup'} onChange={() => setDeliveryMethod('pickup')} className="accent-berry" /> Самовывоз (бесплатно)
               </label>
@@ -135,7 +135,7 @@ export default function CheckoutPage() {
           {/* Контакты и способ расчёта */}
           <section className="card p-5" aria-label="Контакты">
             <p className="text-sm font-bold text-graphite">Контактные данные</p>
-            <div className="mt-3 grid gap-3 sm:grid-cols-2">
+            <div className="mt-3 grid gap-3 sm:grid-cols-2 grid-cols-1">
               <div>
                 <label className="text-xs text-warmgray" htmlFor="cn">Имя и фамилия</label>
                 <input id="cn" required value={name} onChange={(e) => setName(e.target.value)} className="input-base mt-1 text-sm" />

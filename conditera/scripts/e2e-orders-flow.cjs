@@ -110,7 +110,11 @@ async function main() {
   await cond.goto(`${BASE}/cabinet`, { waitUntil: 'domcontentloaded' });
   const condCard3 = cond.locator('article', { hasText: dbOrder.id.slice(0, 8) });
   const fpInput = condCard3.locator(`#fp-${dbOrder.id}`);
-  await fpInput.setInputFiles('/tmp/cake-result.png');
+  const photoPath = '/tmp/cake-result.png';
+  if (!require('fs').existsSync(photoPath)) {
+    require('fs').copyFileSync(require('path').resolve(__dirname, '..', 'public', 'images', 'p-mk.jpg'), photoPath);
+  }
+  await fpInput.setInputFiles(photoPath);
   await cond.waitForTimeout(1500);
   const ph = (await pg(`select fulfilment_photos from public.orders where id = $1`, [dbOrder.id])).rows[0];
   check((ph?.fulfilment_photos ?? []).length === 0, 'фото пока в локальном состоянии (в БД на переходе «Готов»)');

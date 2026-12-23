@@ -209,7 +209,7 @@ export function ProfileView({ profile, ownedRoles, allRoleSlugs, createdAt }: {
           }}
           className="mt-4 space-y-4"
         >
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid gap-4 sm:grid-cols-2 grid-cols-1">
             <div>
               <label htmlFor="pf-phone" className={labelCls}>Телефон</label>
               <input id="pf-phone" type="tel" value={contacts.phone} onChange={(e) => setContacts({ ...contacts, phone: e.target.value })} className={inputCls} placeholder="+7 900 000-00-00" />
@@ -272,7 +272,7 @@ export function ProfileView({ profile, ownedRoles, allRoleSlugs, createdAt }: {
             <label htmlFor="pf-pw-cur" className={labelCls}>Текущий пароль</label>
             <input id="pf-pw-cur" type="password" required value={pw.current} onChange={(e) => setPw({ ...pw, current: e.target.value })} className={inputCls} autoComplete="current-password" />
           </div>
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid gap-4 sm:grid-cols-2 grid-cols-1">
             <div>
               <label htmlFor="pf-pw-new" className={labelCls}>Новый пароль (мин. 8 символов)</label>
               <input id="pf-pw-new" type="password" required minLength={8} value={pw.next} onChange={(e) => setPw({ ...pw, next: e.target.value })} className={inputCls} autoComplete="new-password" />

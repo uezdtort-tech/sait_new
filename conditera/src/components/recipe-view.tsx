@@ -46,7 +46,7 @@ export function RecipeView({ recipe, hasAccess, user, reviews }: {
       <p className="mt-1 text-sm text-warmgray">Автор: <a href={`/conditer/${recipe.conditerId}`} className="link-action">{recipe.conditerName}</a>{recipe.allergens.length > 0 && ` · аллергены: ${recipe.allergens.join(', ')}`}</p>
 
       {hasAccess ? (
-        <div className="mt-6 grid gap-6 sm:grid-cols-2">
+        <div className="mt-6 grid gap-6 sm:grid-cols-2 grid-cols-1">
           <section aria-labelledby="ing-title">
             <h2 id="ing-title" className="font-semibold text-graphite">Ингредиенты</h2>
             <ul className="mt-2 space-y-1 text-sm text-graphite-700">

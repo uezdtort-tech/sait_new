@@ -134,7 +134,7 @@ export default async function CatalogPage({ searchParams }: { searchParams: Prom
       </div>
       {hint && <p className="mt-3 rounded-xl border border-line bg-card p-3 text-sm text-graphite-soft">{hint}</p>}
 
-      <div className="mt-6 grid gap-6 lg:grid-cols-[260px_1fr]">
+      <div className="mt-6 grid gap-6 lg:grid-cols-[260px_1fr] grid-cols-1">
         {/* Сайдбар фильтров по референсу */}
         <aside aria-label="Фильтры каталога">
           <form action="/catalog" method="get" className="space-y-5">
@@ -261,7 +261,7 @@ export default async function CatalogPage({ searchParams }: { searchParams: Prom
               </p>
             </div>
           ) : (
-            <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+            <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3 grid-cols-1">
               {cards.map((p) => <ProductCard key={p.slug} p={p} />)}
             </div>
           )}

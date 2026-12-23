@@ -122,7 +122,7 @@ export function AdminPanel() {
 
       {tab === 'dictionary' && (
         <div className="mt-4">
-          <div className="card p-4 grid gap-2 sm:grid-cols-6" aria-label="Новая позиция словаря">
+          <div className="card p-4 grid gap-2 sm:grid-cols-6 grid-cols-1" aria-label="Новая позиция словаря">
             <select aria-label="Тип позиции" className="input-base" value={newComp.kind} onChange={(e) => setNewComp((c) => ({ ...c, kind: e.target.value }))}>
               {Object.entries(KIND_RU).map(([k, t]) => <option key={k} value={k}>{t}</option>)}
             </select>

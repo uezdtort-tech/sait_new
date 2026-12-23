@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { ShoppingCart } from 'lucide-react';
 import { FavoriteButton } from '@/components/favorite-button';
 import { AddToCartButton } from '@/components/add-to-cart-button';
+import { ProductPhoto } from '@/components/product-photo';
 
 export type ProductCardData = {
   productId: string;
@@ -29,11 +30,10 @@ function formatWeight(g: number | null | undefined): string | null {
 export function ProductCard({ p }: { p: ProductCardData }) {
   const weight = formatWeight(p.weightG);
   return (
-    <article className="group flex flex-col overflow-hidden rounded-2xl border border-line bg-card transition hover:shadow-md">
-      <div className="relative">
+    <article className="group flex min-w-0 flex-col overflow-hidden rounded-2xl border border-line bg-card transition hover:shadow-md">
+      <div className="relative min-w-0">
         <Link href={`/product/${p.slug}`} className="block overflow-hidden">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={p.photo} alt={p.title} className="aspect-[4/3] w-full object-cover transition group-hover:scale-[1.02]" loading="lazy" />
+          <ProductPhoto src={p.photo} alt={p.title} className="aspect-[4/3] w-full object-cover transition group-hover:scale-[1.02]" />
         </Link>
         {p.kind === 'service' && (
           <span className="absolute left-3 top-3 rounded-full bg-berry-tint px-3 py-1 text-xs font-semibold text-berry" title="Услуга: заказ через заявку и согласование условий">
@@ -71,7 +71,7 @@ export function ProductCard({ p }: { p: ProductCardData }) {
           </p>
         )}
         <div className="mt-auto flex items-end justify-between pt-3">
-          <p className="text-lg font-bold text-graphite">
+          <p className="num text-lg font-bold text-graphite">
             {p.kind === 'service' ? 'от ' : ''}{new Intl.NumberFormat('ru-RU').format(Math.round(p.priceMinor / 100))}
             <span className="ml-1 text-sm font-semibold text-warmgray">₽</span>
           </p>

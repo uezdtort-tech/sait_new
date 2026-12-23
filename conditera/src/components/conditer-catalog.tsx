@@ -232,7 +232,7 @@ export function ConditerCatalog({ products, categories }: { products: Product[];
       </div>
 
       {showForm && (
-        <form onSubmit={submitForm} className="mt-4 grid gap-3 rounded-2xl border border-line bg-card p-5 sm:grid-cols-2">
+        <form onSubmit={submitForm} className="mt-4 grid gap-3 rounded-2xl border border-line bg-card p-5 sm:grid-cols-2 grid-cols-1">
           {editingId && <p className="sm:col-span-2 rounded-lg bg-powder-soft p-2 text-sm text-graphite-700">Редактирование карточки. Изменения применяются сразу (история в аудите платформы).</p>}
           <div className="sm:col-span-2">
             <label className="text-sm text-graphite-700" htmlFor="cc-title">Название</label>
@@ -285,7 +285,7 @@ export function ConditerCatalog({ products, categories }: { products: Product[];
                 {options.length === 0 && <p className="mt-1 text-xs text-warmgray">Опций нет — можно оставить только базовую цену.</p>}
                 <div className="mt-2 space-y-2">
                   {options.map((o, i) => (
-                    <div key={i} className="grid gap-2 rounded-lg border border-line bg-white p-2 sm:grid-cols-[1.2fr_0.7fr_1.2fr_auto]">
+                    <div key={i} className="grid gap-2 rounded-lg border border-line bg-white p-2 sm:grid-cols-[1.2fr_0.7fr_1.2fr_auto] grid-cols-1">
                       <input value={o.name} onChange={(e) => updateOption(i, { name: e.target.value })} placeholder="Название опции" className="rounded border border-line bg-milk p-2 text-sm" aria-label={`Опция ${i + 1}: название`} />
                       <input type="number" min="1" step="1" value={o.price_minor ? String(o.price_minor / 100) : ''} onChange={(e) => updateOption(i, { price_minor: Math.round(Number(e.target.value) * 100) })} placeholder="Цена, ₽" className="rounded border border-line bg-milk p-2 text-sm" aria-label={`Опция ${i + 1}: цена`} />
                       <input value={o.note ?? ''} onChange={(e) => updateOption(i, { note: e.target.value })} placeholder="Пояснение (необязательно)" className="rounded border border-line bg-milk p-2 text-sm" aria-label={`Опция ${i + 1}: пояснение`} />

@@ -38,7 +38,7 @@ export default async function ReviewsPage() {
 
       {reviews.length > 0 && avg != null ? (
         <>
-          <div className="mt-6 grid gap-4 sm:grid-cols-3">
+          <div className="mt-6 grid gap-4 sm:grid-cols-3 grid-cols-1">
             <div className="card p-5 text-center">
               <p className="font-mono text-3xl font-semibold text-berry">{avg.toFixed(1)}</p>
               <p className="mt-1 text-xs text-warmgray">средняя оценка из 5</p>

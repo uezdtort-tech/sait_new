@@ -68,9 +68,9 @@ export default async function HomePage() {
     <div className="mx-auto max-w-7xl px-4 py-6">
       {/* Главный экран: описание потребности своими словами + реальный визуал */}
       <section className="overflow-hidden rounded-3xl border border-line bg-card" aria-label="Главный экран">
-        <div className="grid gap-6 p-6 sm:p-10 lg:grid-cols-[1.15fr_0.85fr] lg:items-center">
+        <div className="grid grid-cols-1 gap-6 p-6 sm:p-10 lg:grid-cols-[1.15fr_0.85fr] lg:items-center">
           <HeroWish />
-          <div className="grid gap-3">
+          <div className="grid grid-cols-1 gap-3">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src="/images/hero-cake.jpg" alt="Торт ручной работы от кондитера платформы" className="h-44 w-full rounded-2xl object-cover sm:h-56 lg:h-44" />
             <div className="grid grid-cols-2 gap-3">
@@ -101,7 +101,7 @@ export default async function HomePage() {
       {/* Способы начать: альтернативные входы в единую систему */}
       <section className="mt-10" aria-labelledby="ways-title">
         <h2 id="ways-title" className="font-display text-2xl font-semibold text-graphite sm:text-3xl">Способы начать</h2>
-        <div className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-4 grid-cols-1">
           {WAYS.map((w) => {
             const Icon = w.icon;
             return (
@@ -129,7 +129,7 @@ export default async function HomePage() {
           </div>
           <Link href="/conditers" className="link-action shrink-0">Все кондитеры →</Link>
         </div>
-        <div className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-4 grid-cols-1">
           {conditers.map((c) => (
             <article key={c.id} className="card flex flex-col overflow-hidden">
               <div className="flex items-center gap-3 border-b border-line p-4">
@@ -190,7 +190,7 @@ export default async function HomePage() {
           </div>
           <Link href="/catalog" className="link-action shrink-0">Смотреть все →</Link>
         </div>
-        <div className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-4 grid-cols-1">
           {products.map((p) => <ProductCard key={p.slug} p={p} />)}
         </div>
       </section>
@@ -205,7 +205,7 @@ export default async function HomePage() {
             </div>
             <Link href="/catalog?type=service" className="link-action shrink-0">Все услуги →</Link>
           </div>
-          <div className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-4 grid-cols-1">
             {services.map((s) => (
               <article key={s.id} className="card flex flex-col overflow-hidden">
                 <Link href={`/product/${encodeURIComponent(s.slug)}`}>
@@ -229,7 +229,7 @@ export default async function HomePage() {
 
       {/* Конструктор тортов: индивидуальное изделие */}
       <section className="mt-12 overflow-hidden rounded-3xl bg-powder-soft" aria-labelledby="builder-title">
-        <div className="grid gap-6 p-6 sm:p-10 lg:grid-cols-[1fr_0.9fr] lg:items-center">
+        <div className="grid grid-cols-1 gap-6 p-6 sm:p-10 lg:grid-cols-[1fr_0.9fr] lg:items-center">
           <div>
             <h2 id="builder-title" className="font-display text-2xl font-semibold text-graphite sm:text-3xl">Конструктор торта</h2>
             <p className="mt-2 max-w-xl text-sm leading-relaxed text-graphite-soft sm:text-base">
@@ -254,7 +254,7 @@ export default async function HomePage() {
       <section className="mt-12" aria-labelledby="how-title">
         <h2 id="how-title" className="font-display text-2xl font-semibold text-graphite sm:text-3xl">Как это работает</h2>
         <p className="mt-1 text-sm text-graphite-soft">От описания желания до готового результата — пять понятных шагов</p>
-        <ol className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
+        <ol className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-5 grid-cols-1">
           {STEPS.map((s, i) => {
             const Icon = s.icon;
             return (
@@ -281,7 +281,7 @@ export default async function HomePage() {
             </div>
             <Link href="/reviews" className="link-action shrink-0">Все отзывы →</Link>
           </div>
-          <div className="mt-5 grid gap-4 lg:grid-cols-3">
+          <div className="mt-5 grid gap-4 lg:grid-cols-3 grid-cols-1">
             {reviews.map((r) => (
               <figure key={r.id} className="card flex flex-col p-5">
                 <div className="flex items-center gap-1" aria-label={`Оценка ${r.rating} из 5`}>
@@ -318,7 +318,7 @@ export default async function HomePage() {
           покупатели, кондитеры, мастерские и цифровые помощники в одном пространстве. Часть направлений
           уже работает, часть — в развитии; мы честно разделяем эти состояния.
         </p>
-        <div className="mt-6 grid gap-6 lg:grid-cols-2">
+        <div className="mt-6 grid gap-6 lg:grid-cols-2 grid-cols-1">
           <div>
             <p className="flex items-center gap-2 text-sm font-bold text-emerald-700">
               <CheckCircle2 className="h-4 w-4" aria-hidden /> Доступно сегодня
@@ -365,7 +365,7 @@ export default async function HomePage() {
 
       {/* Доверие: подтверждённые принципы платформы */}
       <section className="mt-12 card p-6" aria-label="Почему нам доверяют">
-        <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4 text-sm">
+        <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4 text-sm">
           <div className="flex items-start gap-3">
             <Truck className="mt-0.5 h-6 w-6 shrink-0 text-berry" aria-hidden />
             <p className="text-graphite-soft"><strong className="text-graphite">Прямой расчёт</strong> с кондитером — СБП, карта или наличные</p>
@@ -387,7 +387,7 @@ export default async function HomePage() {
 
       {/* Кондитерам: приглашение и развитие — без обещаний гарантированного дохода */}
       <section className="mt-12 overflow-hidden rounded-3xl bg-berry-tint" aria-labelledby="pros-title">
-        <div className="grid gap-6 p-6 sm:p-10 lg:grid-cols-2">
+        <div className="grid grid-cols-1 gap-6 p-6 sm:p-10 lg:grid-cols-2">
           <div className="rounded-2xl bg-card p-6 shadow-sm">
             <h3 className="font-display text-xl font-semibold text-graphite">Пекёте торты? Ваше место здесь</h3>
             <p className="mt-2 text-sm leading-relaxed text-graphite-soft">

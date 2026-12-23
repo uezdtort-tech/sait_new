@@ -77,8 +77,8 @@ export default function CityPicker() {
         title="Выбор города"
       >
         <MapPin size={15} className="text-berry" aria-hidden />
-        <span className="hidden max-w-28 truncate sm:inline">{label}</span>
-        <ChevronDown size={14} aria-hidden className="hidden sm:block" />
+        <span className="hidden max-w-28 truncate xl:inline">{label}</span>
+        <ChevronDown size={14} aria-hidden className="hidden xl:block" />
       </button>
       {open && (
         <div role="listbox" aria-label="Города" className="absolute left-0 top-full z-50 mt-1 w-56 overflow-hidden rounded-xl border border-stone-200 bg-white shadow-lg">

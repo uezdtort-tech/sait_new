@@ -3,7 +3,7 @@
 /*
   Дизайн-система Conditera по референсу (декабрь 2026):
   Молочный #FAF7F2 · Графит #292725 · Ягодный #A52E50 · Пудровый #EAD9D9 · Тёплый серый #9C9580
-  Заголовки — антиква Playfair Display, текст — Manrope.
+  Заголовки — антиква Playfair Display, интерфейсный текст — Geist, цены/числа — Geist Mono.
 */
 @theme {
   --color-milk: #FAF7F2;
@@ -19,8 +19,9 @@
   --color-warmgray: #9C9580;
   --color-line: #EFE7DF;
 
-  --font-sans: var(--font-manrope), -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+  --font-sans: var(--font-geist), -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
   --font-serif: var(--font-playfair), "Playfair Display", Georgia, serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
 
   --radius-card: 16px;
   --radius-pill: 999px;
@@ -77,6 +78,23 @@ body {
   background: var(--bg);
   color: var(--fg);
   font-family: var(--font-sans);
+}
+
+/* ---------- Доступность: видимый фокус для клавиатурной навигации (ТЗ §6) ---------- */
+:focus-visible {
+  outline: 2px solid var(--color-berry);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+/* В тёмной теме акцент уже контрастный — оставляем, но приглушаем offset-фон */
+html.dark :focus-visible {
+  outline-color: var(--color-berry);
+}
+
+/* Числовые показатели (цены, счётчики): Geist Mono по ТЗ §4.2 */
+.num {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
 }
 
 /* Типографика референса: заголовки — антиква */

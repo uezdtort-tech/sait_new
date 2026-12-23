@@ -136,7 +136,7 @@ export default async function ConditerPage({ params }: { params: Promise<{ id: s
       {cards.length === 0 ? (
         <p className="mt-3 text-sm text-warmgray">Пока нет опубликованных изделий.</p>
       ) : (
-        <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-4 grid-cols-1">
           {cards.map((p) => <ProductCard key={p.slug} p={p} />)}
         </div>
       )}

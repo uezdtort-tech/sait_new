@@ -120,7 +120,7 @@ export function OrderActions({
         </div>
         {showNegotiate ? (
           <div className="rounded-xl border border-line bg-white p-3">
-            <div className="grid gap-3 sm:grid-cols-2">
+            <div className="grid gap-3 sm:grid-cols-2 grid-cols-1">
               <div>
                 <label className="text-xs text-stone-600" htmlFor={`neg-price-${order.id}`}>Окончательная цена, ₽</label>
                 <input id={`neg-price-${order.id}`} type="number" min="1" value={negotiate.price_rub} onChange={(e) => setNegotiate({ ...negotiate, price_rub: e.target.value })} className="mt-1 w-full rounded-lg border border-line bg-milk p-2 text-sm" />
@@ -212,7 +212,7 @@ export function OrderActions({
         </div>
         {showNegotiate && (
           <div className="rounded-xl border border-line bg-white p-3">
-            <div className="grid gap-3 sm:grid-cols-2">
+            <div className="grid gap-3 sm:grid-cols-2 grid-cols-1">
               <div>
                 <label className="text-xs text-stone-600" htmlFor={`neg2-price-${order.id}`}>Новая цена, ₽</label>
                 <input id={`neg2-price-${order.id}`} type="number" min="1" value={negotiate.price_rub} onChange={(e) => setNegotiate({ ...negotiate, price_rub: e.target.value })} className="mt-1 w-full rounded-lg border border-line bg-milk p-2 text-sm" />

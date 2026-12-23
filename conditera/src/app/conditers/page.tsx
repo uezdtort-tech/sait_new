@@ -39,7 +39,7 @@ export default async function ConditersPage({ searchParams }: { searchParams: Pr
       <p className="mt-2 max-w-2xl text-sm text-graphite-soft">
         Все исполнители платформы: реальные профили, подтверждённые заказы и отзывы покупателей. Расчёт — напрямую с исполнителем.
       </p>
-      <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {conditers.map((c) => (
           <Link key={c.id} href={`/conditer/${c.id}`} className="card group flex items-center gap-4 p-5 transition hover:border-berry/40 hover:shadow-sm">
             <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-berry-tint font-display text-xl font-semibold text-berry" aria-hidden>

@@ -7,8 +7,10 @@ export const dynamic = 'force-dynamic';
 export const metadata = buildSeoMetadata({ title: 'Опишите желание', description: 'Опишите, что хотите получить, своими словами — Conditera подберёт готовые изделия, услуги кондитеров или организует индивидуальный заказ через конструктор.', path: '/wish' });
 
 // Панель желания: единая точка входа для потребности покупателя (§1–§2).
-// Поддерживает предзаполнение описания из главного экрана (?text=).
-type WishSearchParams = { text?: string; from?: string };
+// Поддерживает предзаполнение из главного экрана: ?text= и опциональные детали
+// мини-панели HeroWish (?budget=, ?date=YYYY-MM-DD, ?city=) — данные передаются
+// в полную панель через тот же механизм предзаполнения, что и история желаний.
+type WishSearchParams = { text?: string; from?: string; budget?: string; date?: string; city?: string };
 
 export default async function WishPage({ searchParams }: { searchParams: Promise<WishSearchParams> }) {
   const sp = await searchParams;
@@ -16,6 +18,15 @@ export default async function WishPage({ searchParams }: { searchParams: Promise
   const profile = user
     ? await queryOne<{ city: string | null }>(`select city from public.profiles where id = $1`, [user.id])
     : null;
+
+  // Предзаполнение из мини-панели первого экрана (только валидные значения, refs пуст)
+  const queryBudget = sp.budget && /^\d{1,7}$/.test(sp.budget.replace(/\s/g, '')) ? sp.budget.replace(/\s/g, '') : '';
+  const queryDate = sp.date && /^\d{4}-\d{2}-\d{2}$/.test(sp.date) ? sp.date : '';
+  const queryCity = sp.city ? sp.city.trim().slice(0, 60) : '';
+  let initialWish: { text: string; budget: string; event_date: string; city: string; refs: { url: string }[] } | null = null;
+  if ((sp.text || queryBudget || queryDate || queryCity) && !sp.from) {
+    initialWish = { text: (sp.text ?? '').slice(0, 300), budget: queryBudget, event_date: queryDate, city: queryCity, refs: [] };
+  }
 
   // История желаний (ТЗ §6.3): повторный подбор со своими исходными условиями (?from=<wishId>)
   let fromWish: { text: string; budget: string; event_date: string; city: string; refs: { url: string }[] } | null = null;
@@ -42,7 +53,7 @@ export default async function WishPage({ searchParams }: { searchParams: Promise
         defaultCity={profile?.city ?? null}
         authorized={Boolean(user)}
         initialText={(sp.text ?? '').slice(0, 300)}
-        initialWish={fromWish}
+        initialWish={fromWish ?? initialWish}
       />
     </div>
   );

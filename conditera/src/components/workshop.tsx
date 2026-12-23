@@ -107,7 +107,7 @@ export function Workshop() {
                     <p className="mt-1 text-sm text-graphite-soft">Декор: {p.decorations.map((d) => `${d.name ?? ''} (${d.position ?? ''}, ${d.scale ?? ''})`).join('; ')}</p>
                   )}
                   {p.my_offers === 0 && (
-                    <div className="mt-3 grid gap-2 sm:grid-cols-2" aria-label="Форма предложения">
+                    <div className="mt-3 grid gap-2 sm:grid-cols-2 grid-cols-1" aria-label="Форма предложения">
                       <input aria-label="Цена предложения, ₽" type="number" min="1" placeholder="Цена, ₽" className="input-base" value={offer.price} onChange={(e) => setOffer((f) => ({ ...f, price: e.target.value }))} />
                       <input aria-label="Срок изготовления, дней" type="number" min="0" placeholder="Срок изготовления, дней" className="input-base" value={offer.lead_days} onChange={(e) => setOffer((f) => ({ ...f, lead_days: e.target.value }))} />
                       <textarea aria-label="Состав и объём" placeholder="Состав, вес, что входит в цену" className="input-base sm:col-span-2" rows={2} value={offer.composition} onChange={(e) => setOffer((f) => ({ ...f, composition: e.target.value }))} />

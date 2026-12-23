@@ -59,7 +59,7 @@ export default async function FavoritesPage() {
           Пока пусто. Отмечайте понравившиеся изделия сердечком в <a href="/catalog" className="link-action">каталоге</a> — они появятся здесь.
         </div>
       ) : (
-        <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4 grid-cols-1">
           {cards.map((p) => <ProductCard key={p.slug} p={p} />)}
         </div>
       )}

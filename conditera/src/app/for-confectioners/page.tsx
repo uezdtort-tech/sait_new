@@ -39,7 +39,7 @@ export default async function ForConfectionersPage() {
     <div className="mx-auto max-w-6xl px-4 py-8">
       {/* Hero */}
       <section className="overflow-hidden rounded-3xl bg-berry-tint">
-        <div className="grid gap-6 p-6 sm:p-10 lg:grid-cols-[1.2fr_0.8fr] lg:items-center">
+        <div className="grid gap-6 p-6 sm:p-10 lg:grid-cols-[1.2fr_0.8fr] lg:items-center grid-cols-1">
           <div>
             <p className="inline-flex items-center gap-2 rounded-full bg-card px-3 py-1 text-xs font-semibold text-berry-deep">
               <ChefHat className="h-3.5 w-3.5" aria-hidden /> Пространство профессионалов
@@ -75,7 +75,7 @@ export default async function ForConfectionersPage() {
       {/* Возможности */}
       <section className="mt-10" aria-labelledby="feat-title">
         <h2 id="feat-title" className="font-display text-2xl font-semibold text-graphite sm:text-3xl">Что вы получаете</h2>
-        <div className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-3 grid-cols-1">
           {FEATURES.map((f) => {
             const Icon = f.icon;
             return (
@@ -94,7 +94,7 @@ export default async function ForConfectionersPage() {
       {/* Как начать */}
       <section className="mt-10" aria-labelledby="start-title">
         <h2 id="start-title" className="font-display text-2xl font-semibold text-graphite sm:text-3xl">Как начать</h2>
-        <ol className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <ol className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-4 grid-cols-1">
           {STEPS.map((s) => (
             <li key={s.n} className="card flex flex-col gap-2 p-5">
               <span className="font-mono text-xs font-semibold text-warmgray">{s.n}</span>
@@ -110,7 +110,7 @@ export default async function ForConfectionersPage() {
 
       {/* Растём вместе: развитие мастерской без обещаний дохода */}
       <section id="grow" className="mt-10 scroll-mt-24 overflow-hidden rounded-3xl bg-powder-soft">
-        <div className="grid gap-6 p-6 sm:p-10 lg:grid-cols-[1fr_0.8fr] lg:items-center">
+        <div className="grid gap-6 p-6 sm:p-10 lg:grid-cols-[1fr_0.8fr] lg:items-center grid-cols-1">
           <div>
             <h2 className="font-display text-2xl font-semibold text-graphite sm:text-3xl">Растём вместе</h2>
             <p className="mt-2 max-w-xl text-sm leading-relaxed text-graphite-soft sm:text-base">

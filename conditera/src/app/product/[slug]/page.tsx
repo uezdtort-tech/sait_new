@@ -144,7 +144,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
       ]} />
       <script type="application/ld+json" dangerouslySetInnerHTML={jsonLdScript(productLd)} />
 
-      <div className="mt-4 grid gap-8 lg:grid-cols-[1.1fr_1fr]">
+      <div className="mt-4 grid gap-8 lg:grid-cols-[1.1fr_1fr] grid-cols-1">
         {/* Галерея: главное фото = первое загруженное, миниатюры ниже, клик меняет главное */}
         <div>
           <ProductGallery photos={photos} title={product.title} />
@@ -222,7 +222,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
             </div>
           )}
 
-          <ul className="grid gap-3 rounded-2xl border border-line bg-card p-4 text-sm sm:grid-cols-3">
+          <ul className="grid gap-3 rounded-2xl border border-line bg-card p-4 text-sm sm:grid-cols-3 grid-cols-1">
             <li className="flex items-start gap-2 text-graphite-soft">
               <Clock className="mt-0.5 h-5 w-5 shrink-0 text-berry" aria-hidden />
               <span>На заказ<br />от {product.min_lead_hours} ч</span>

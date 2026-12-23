@@ -145,7 +145,7 @@ export function SupportChat() {
   const { threads, is_support } = data.data;
 
   return (
-    <div className="grid gap-4 lg:grid-cols-[280px_1fr]">
+    <div className="grid gap-4 lg:grid-cols-[280px_1fr] grid-cols-1">
       <aside className="rounded-xl border border-line bg-card p-4" aria-label="Список обращений">
         <h2 className="text-sm font-semibold text-graphite">{is_support ? 'Обращения пользователей' : 'Мои обращения'}</h2>
         <ul className="mt-2 space-y-1 text-sm scroll-list">

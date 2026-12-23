@@ -22,7 +22,7 @@ export default async function RecipesPage() {
       <p className="mt-2 text-sm text-graphite-soft">
         Авторы публикуют проверенные рецептуры. Покупка открывает полный состав и технологию — доступ сохраняется навсегда. Автор получает оплату прямым расчётом (СБП) по подтверждению покупателя.
       </p>
-      <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3 grid-cols-1">
         {recipes.map((r) => (
           <article key={r.id} className="flex flex-col rounded-2xl border border-line bg-card p-5">
             <h2 className="font-semibold text-graphite">{r.title}</h2>

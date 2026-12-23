@@ -40,7 +40,7 @@ export default async function WishDetailPage({ params }: { params: Promise<{ id:
       <section className="card mt-5 p-5">
         <p className="text-sm text-warmgray">Описание</p>
         <p className="mt-1 whitespace-pre-line text-sm leading-relaxed text-graphite">{w.text}</p>
-        <dl className="mt-4 grid gap-2 text-sm sm:grid-cols-3">
+        <dl className="mt-4 grid gap-2 text-sm sm:grid-cols-3 grid-cols-1">
           <div><dt className="text-xs text-warmgray">Бюджет</dt><dd className="text-graphite">{w.budget_minor ? `до ${money(Number(w.budget_minor))}` : 'не указан'}</dd></div>
           <div><dt className="text-xs text-warmgray">Дата события</dt><dd className="text-graphite">{w.event_date ? new Date(`${w.event_date}T00:00:00Z`).toLocaleDateString('ru-RU') : 'не указана'}</dd></div>
           <div><dt className="text-xs text-warmgray">Город</dt><dd className="text-graphite">{w.city ?? 'не указан'}</dd></div>

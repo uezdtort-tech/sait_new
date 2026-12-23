@@ -6,20 +6,27 @@ import { SITE_NAME, SITE_DESCRIPTION, appBaseUrlForSeo, absoluteUrl, jsonLdScrip
 import type { Metadata } from 'next';
 import { Providers } from '@/components/providers';
 import { Analytics } from '@/components/analytics';
-import { Playfair_Display, Manrope } from 'next/font/google';
+import { Playfair_Display, Geist, Geist_Mono } from 'next/font/google';
 import './globals.css';
 
-// Шрифты референса: антиква для заголовков и логотипа, гротеск для текста (self-hosted на сборке)
+// Шрифты (ТЗ §4.2): Geist — интерфейсный текст, Geist Mono — цены и числовые показатели,
+// антиква (Playfair Display) — заголовки и логотип до подключения фирменных файлов
+// Brokgauz & Efron (файлы в проект не переданы; подключение = положить woff2 в public/fonts
+// и заменить var(--font-serif) в globals.css). Self-hosted на сборке через next/font.
 const playfair = Playfair_Display({
   subsets: ['cyrillic', 'latin'],
   weight: ['500', '600', '700'],
   variable: '--font-playfair',
   display: 'swap',
 });
-const manrope = Manrope({
+const geist = Geist({
   subsets: ['cyrillic', 'latin'],
-  weight: ['400', '500', '600', '700'],
-  variable: '--font-manrope',
+  variable: '--font-geist',
+  display: 'swap',
+});
+const geistMono = Geist_Mono({
+  subsets: ['cyrillic', 'latin'],
+  variable: '--font-geist-mono',
   display: 'swap',
 });
 
@@ -62,7 +69,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const footer = menuItems.filter((m) => m.location === 'footer');
 
   return (
-    <html lang="ru" suppressHydrationWarning className={`${playfair.variable} ${manrope.variable}`}>
+    <html lang="ru" suppressHydrationWarning className={`${playfair.variable} ${geist.variable} ${geistMono.variable}`}>
       <head>
         {/* Цветовая схема без вспышки: применяется до первой отрисовки (localStorage → data-scheme) */}
         <script

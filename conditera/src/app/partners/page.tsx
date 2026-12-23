@@ -26,7 +26,7 @@ export default function PartnersPage() {
         <h2 id="now-title" className="flex items-center gap-2 font-display text-2xl font-semibold text-graphite">
           <CheckCircle2 className="h-5 w-5 text-emerald-600" aria-hidden /> Доступно сегодня
         </h2>
-        <div className="mt-4 grid gap-4 sm:grid-cols-2">
+        <div className="mt-4 grid gap-4 sm:grid-cols-2 grid-cols-1">
           <div className="card p-5">
             <p className="flex items-center gap-2 font-semibold text-graphite"><Truck className="h-5 w-5 text-berry" aria-hidden /> Услуги кондитеров и доставки</p>
             <p className="mt-2 text-sm leading-relaxed text-graphite-soft">
@@ -54,7 +54,7 @@ export default function PartnersPage() {
         <p className="mt-1 text-sm text-graphite-soft">
           Направления проектируются; если вы представляете одну из этих областей — мы будем рады обсудить пилотное сотрудничество.
         </p>
-        <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3 grid-cols-1">
           {[
             { id: 'suppliers', icon: Boxes, title: 'Поставщики ингредиентов и декора', text: 'B2B-витрины сырья, упаковки, декора и оборудования для мастерских: каталог с оптовыми условиями и повторными заказами.', anchor: 'suppliers' },
             { id: 'corporate', icon: Building2, title: 'Корпоративные заказы', text: 'Регулярные поставки десертов в офисы и крупные мероприятия: тарифы, документы, централизованная оплата — отдельного контура ещё нет.', anchor: 'corporate' },

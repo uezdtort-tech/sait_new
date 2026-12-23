@@ -97,7 +97,7 @@ export function WishIntake({ defaultCity, authorized, initialText, initialWish }
           Своими словами: что за событие, кому и что нужно. Мы сами подберём готовые изделия, услуги кондитеров
           или организуем индивидуальный заказ — вам не нужно разбираться в категориях и выбирать исполнителя вручную.
         </p>
-        <div className="mt-5 grid gap-4">
+        <div className="mt-5 grid gap-4 grid-cols-1">
           <textarea
             value={text}
             onChange={(e) => setText(e.target.value)}
@@ -106,7 +106,7 @@ export function WishIntake({ defaultCity, authorized, initialText, initialWish }
             className="w-full rounded-xl border border-line bg-white p-3 text-sm"
             aria-label="Описание желания"
           />
-          <div className="grid gap-4 sm:grid-cols-3">
+          <div className="grid gap-4 sm:grid-cols-3 grid-cols-1">
             <div>
               <label className="text-sm text-graphite-700" htmlFor="wish-budget">Бюджет, ₽ (необязательно)</label>
               <input id="wish-budget" type="number" min="0" step="100" value={budget} onChange={(e) => setBudget(e.target.value)} placeholder="до 3500" className="mt-1 w-full rounded-lg border border-line bg-white p-2 text-sm" />
@@ -160,7 +160,7 @@ export function WishIntake({ defaultCity, authorized, initialText, initialWish }
           {result.products.length > 0 && (
             <section aria-labelledby="wish-products">
               <h2 id="wish-products" className="font-display text-xl font-semibold text-graphite">Готовые изделия</h2>
-              <div className="mt-3 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+              <div className="mt-3 grid gap-4 sm:grid-cols-2 lg:grid-cols-4 grid-cols-1">
                 {result.products.map((p) => (
                   <article key={p.id} className="overflow-hidden rounded-2xl border border-line bg-card">
                     <Link href={`/product/${encodeURIComponent(p.slug)}`}>
@@ -182,7 +182,7 @@ export function WishIntake({ defaultCity, authorized, initialText, initialWish }
           {result.services.length > 0 && (
             <section aria-labelledby="wish-services">
               <h2 id="wish-services" className="font-display text-xl font-semibold text-graphite">Услуги кондитеров</h2>
-              <div className="mt-3 grid gap-3 sm:grid-cols-2">
+              <div className="mt-3 grid gap-3 sm:grid-cols-2 grid-cols-1">
                 {result.services.map((s) => (
                   <article key={s.id} className="flex items-center gap-3 rounded-2xl border border-line bg-card p-3">
                     <Link href={`/product/${encodeURIComponent(s.slug)}`} className="shrink-0">

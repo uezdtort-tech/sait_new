@@ -169,12 +169,12 @@ export function CakeBuilder({ authorized }: { authorized: boolean }) {
   const field = 'label block text-sm font-medium text-graphite mb-1';
 
   return (
-    <div className="grid gap-6 lg:grid-cols-[1fr_300px]">
+    <div className="grid gap-6 lg:grid-cols-[1fr_300px] grid-cols-1">
       <div className="space-y-4">
         {/* 1. Изделие и повод */}
         <section className="card p-5" aria-labelledby="cb-1">
           <h2 id="cb-1" className="flex items-center gap-2 font-display text-lg font-semibold text-graphite"><ClipboardList className="h-5 w-5 text-berry" /> 1. Изделие и повод</h2>
-          <div className="mt-3 grid gap-3 sm:grid-cols-2">
+          <div className="mt-3 grid gap-3 sm:grid-cols-2 grid-cols-1">
             <div><label className={field} htmlFor="cb-type">Тип изделия</label>
               <select id="cb-type" className="input-base" value={form.product_type} onChange={(e) => set('product_type', e.target.value)}>
                 {['Торт', 'Капкейки', 'Десерты', 'Пирог', 'Набор'].map((t) => <option key={t}>{t}</option>)}
@@ -191,7 +191,7 @@ export function CakeBuilder({ authorized }: { authorized: boolean }) {
         {/* 2. Форма и размер */}
         <section className="card p-5" aria-labelledby="cb-2">
           <h2 id="cb-2" className="flex items-center gap-2 font-display text-lg font-semibold text-graphite"><Ruler className="h-5 w-5 text-berry" /> 2. Форма, ярусы и вес</h2>
-          <div className="mt-3 grid gap-3 sm:grid-cols-2">
+          <div className="mt-3 grid gap-3 sm:grid-cols-2 grid-cols-1">
             <div className="sm:col-span-2"><span className={field}>Форма</span>
               <div className="flex flex-wrap gap-2">
                 {byKind('shape').map((c) => (
@@ -213,7 +213,7 @@ export function CakeBuilder({ authorized }: { authorized: boolean }) {
         {/* 3. Вкусы и покрытие */}
         <section className="card p-5" aria-labelledby="cb-3">
           <h2 id="cb-3" className="flex items-center gap-2 font-display text-lg font-semibold text-graphite"><Cake className="h-5 w-5 text-berry" /> 3. Вкусовые сочетания</h2>
-          <div className="mt-3 grid gap-3 sm:grid-cols-2">
+          <div className="mt-3 grid gap-3 sm:grid-cols-2 grid-cols-1">
             {([
               ['base', 'Основа', 'cb-base'], ['filling', 'Начинка', 'cb-filling'],
               ['soaking', 'Пропитка', 'cb-soak'], ['coating', 'Покрытие', 'cb-coat'],
@@ -252,7 +252,7 @@ export function CakeBuilder({ authorized }: { authorized: boolean }) {
               {decorations.map((d, i) => {
                 const item = byKind('decor').find((c) => c.id === d.component_id);
                 return (
-                  <div key={i} className="rounded-xl border border-line bg-powder-soft/40 p-3 grid gap-2 sm:grid-cols-2">
+                  <div key={i} className="rounded-xl border border-line bg-powder-soft/40 p-3 grid gap-2 sm:grid-cols-2 grid-cols-1">
                     <div className="sm:col-span-2 flex items-center gap-2 justify-between">
                       <select aria-label={`Элемент ${i + 1}: состав`} className="input-base !w-auto flex-1" value={d.component_id}
                         onChange={(e) => setDecorations((p) => p.map((x, j) => (j === i ? { ...x, component_id: e.target.value } : x)))}>
@@ -281,7 +281,7 @@ export function CakeBuilder({ authorized }: { authorized: boolean }) {
               })}
             </div>
           </div>
-          <div className="mt-4 grid gap-3 sm:grid-cols-2">
+          <div className="mt-4 grid gap-3 sm:grid-cols-2 grid-cols-1">
             <div><label className={field} htmlFor="cb-insc">Надпись (точный текст)</label>
               <input id="cb-insc" className="input-base" maxLength={200} placeholder="«С Днём Рождения, Анна!»" value={form.inscription} onChange={(e) => set('inscription', e.target.value)} /></div>
             <div><label className={field} htmlFor="cb-diet">Пищевые ограничения и аллергены</label>
@@ -292,7 +292,7 @@ export function CakeBuilder({ authorized }: { authorized: boolean }) {
         {/* 5. Получение и бюджет */}
         <section className="card p-5" aria-labelledby="cb-5">
           <h2 id="cb-5" className="flex items-center gap-2 font-display text-lg font-semibold text-graphite"><Truck className="h-5 w-5 text-berry" /> 5. Получение и бюджет</h2>
-          <div className="mt-3 grid gap-3 sm:grid-cols-2">
+          <div className="mt-3 grid gap-3 sm:grid-cols-2 grid-cols-1">
             <div><span className={field}>Способ получения</span>
               <div className="flex gap-2">
                 {([['courier', 'Доставка'], ['pickup', 'Самовывоз'], ['pickup_point', 'Пункт выдачи']] as const).map(([v, t]) => (
@@ -320,7 +320,7 @@ export function CakeBuilder({ authorized }: { authorized: boolean }) {
         {/* 6. Референсы и пожелания */}
         <section className="card p-5" aria-labelledby="cb-6">
           <h2 id="cb-6" className="flex items-center gap-2 font-display text-lg font-semibold text-graphite"><Sparkles className="h-5 w-5 text-berry" /> 6. Референсы и пожелания</h2>
-          <div className="mt-3 grid gap-3">
+          <div className="mt-3 grid gap-3 grid-cols-1">
             <div><label className={field} htmlFor="cb-refs">Референс-фотографии (ссылки, до 5)</label>
               <textarea id="cb-refs" className="input-base" rows={2} placeholder="по одной ссылке в строке" value={form.ref_urls} onChange={(e) => set('ref_urls', e.target.value)} /></div>
             <div><label className={field} htmlFor="cb-comment">Комментарий мастеру</label>

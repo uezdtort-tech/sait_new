@@ -118,7 +118,7 @@ export function ServiceRequest({ service, authorized }: { service: ServiceCard; 
         Это заявка, а не оплата: кондитер рассмотрит её и предложит окончательную цену и срок. Предварительная стоимость ниже — ориентир.
       </p>
 
-      <div className="mt-4 grid gap-3 sm:grid-cols-2">
+      <div className="mt-4 grid gap-3 sm:grid-cols-2 grid-cols-1">
         <div>
           <label className="text-sm text-graphite-700" htmlFor="sv-date">Дата события (необязательно)</label>
           <input id="sv-date" type="date" value={form.event_date} onChange={(e) => set('event_date', e.target.value)} className="mt-1 w-full rounded-lg border border-line bg-white p-2 text-sm" />
@@ -152,7 +152,7 @@ export function ServiceRequest({ service, authorized }: { service: ServiceCard; 
         <textarea id="sv-wish" required value={form.wish} onChange={(e) => set('wish', e.target.value)} rows={3} className="mt-1 w-full rounded-lg border border-line bg-white p-2 text-sm" placeholder="Опишите задачу: программа, место, количество гостей, особые требования" />
       </div>
 
-      <div className="mt-3 grid gap-3 sm:grid-cols-3">
+      <div className="mt-3 grid gap-3 sm:grid-cols-3 grid-cols-1">
         {[1, 2, 3].map((n) => (
           <div key={n}>
             <label className="text-sm text-graphite-700" htmlFor={`sv-ref${n}`}>Референс {n} (ссылка)</label>
@@ -161,7 +161,7 @@ export function ServiceRequest({ service, authorized }: { service: ServiceCard; 
         ))}
       </div>
 
-      <div className="mt-4 grid gap-3 sm:grid-cols-2">
+      <div className="mt-4 grid gap-3 sm:grid-cols-2 grid-cols-1">
         <div>
           <label className="text-sm text-graphite-700" htmlFor="sv-delivery">Способ получения</label>
           <select id="sv-delivery" value={form.delivery_method} onChange={(e) => set('delivery_method', e.target.value)} className="mt-1 w-full rounded-lg border border-line bg-white p-2 text-sm">
