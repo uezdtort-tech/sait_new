@@ -12,3 +12,4 @@ runtime/pgvector-src/
 .DS_Store
 next-env.d.ts
 .zcode-site/
+runtime/pg

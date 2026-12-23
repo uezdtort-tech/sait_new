@@ -1,7 +1,8 @@
 import { currentUser } from '@/lib/http';
+import { buildSeoMetadata } from '@/lib/seo';
 import { CakeBuilder } from '@/components/cake-builder';
 
-export const metadata = { title: 'Конструктор торта', description: 'Cake Builder: соберите структурированное пожелание — кондитеры пришлют предложения с точной ценой и составом.' };
+export const metadata = buildSeoMetadata({ title: 'Конструктор торта', description: 'Cake Builder: соберите структурированное пожелание — параметры торта, бюджет и срок. Кондитеры пришлют предложения с точной ценой и составом, вы выберете лучшее.', path: '/constructor' });
 export const dynamic = 'force-dynamic';
 
 export default async function ConstructorPage() {

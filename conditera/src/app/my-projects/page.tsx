@@ -1,8 +1,9 @@
 import { redirect } from 'next/navigation';
+import { buildSeoMetadata } from '@/lib/seo';
 import { currentUser } from '@/lib/http';
 import { MyProjects } from '@/components/my-projects';
 
-export const metadata = { title: 'Мои проекты', description: 'Проекты из конструктора и предложения кондитеров.' };
+export const metadata = buildSeoMetadata({ title: 'My-projects', description: 'Личный раздел платформы Conditera.', path: '/my-projects', robots: 'noindex' });
 export const dynamic = 'force-dynamic';
 
 export default async function MyProjectsPage() {

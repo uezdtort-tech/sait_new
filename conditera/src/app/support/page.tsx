@@ -1,6 +1,7 @@
 import { SupportChat } from '@/components/support-chat';
+import { buildSeoMetadata } from '@/lib/seo';
 
-export const metadata = { title: 'Поддержка' };
+export const metadata = buildSeoMetadata({ title: 'Поддержка', description: 'Поддержка Conditera: помощь покупателям и кондитерам — вопросы по заказам, заявкам, спорам и работе платформы.', path: '/support' });
 export const dynamic = 'force-dynamic';
 
 export default function SupportPage() {

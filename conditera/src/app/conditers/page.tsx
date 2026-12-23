@@ -1,9 +1,10 @@
 import Link from 'next/link';
+import { buildSeoMetadata } from '@/lib/seo';
 import { query } from '@/lib/db';
 import { BadgeCheck } from 'lucide-react';
 
 export const dynamic = 'force-dynamic';
-export const metadata = { title: 'Кондитеры' };
+export const metadata = buildSeoMetadata({ title: 'Кондитеры', description: 'Кондитеры и мастерские Conditera: витрины с реальными изделиями, подтверждёнными отзывами и рейтингами — выбирайте исполнителя по фактам.', path: '/conditers' });
 
 // Каталог исполнителей платформы: реальные кондитеры/студии с их товарами и рейтингами.
 // Поддерживает фильтр по выбранному городу (?city=).

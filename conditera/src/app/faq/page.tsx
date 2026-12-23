@@ -1,7 +1,8 @@
 import Link from 'next/link';
+import { buildSeoMetadata } from '@/lib/seo';
 import { ChevronRight, Search } from 'lucide-react';
 
-export const metadata = { title: 'FAQ — Conditera' };
+export const metadata = buildSeoMetadata({ title: 'FAQ — частые вопросы', description: 'Частые вопросы о Conditera: как описать желание и заказать торт, как выбрать кондитера, как проходит согласование цены, оплата и решение споров.', path: '/faq' });
 
 // FAQ по реальным процессам платформы: только подтверждённые механизмы (прямой расчёт,
 // подтверждение оплаты кондитером, модерация карточек и отзывов, бонусы, конструктор).

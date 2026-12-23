@@ -4,6 +4,7 @@
 // показывает референс, указывает бюджет и срок. Система сама подбирает пути:
 // готовые изделия / услуги кондитеров / индивидуальный заказ. Без изучения архитектуры.
 import { useRouter } from 'next/navigation';
+import { trackEvent } from '@/lib/analytics';
 import { useRef, useState } from 'react';
 import Link from 'next/link';
 import { apiPost, apiUpload } from '@/lib/api-client';
@@ -78,6 +79,8 @@ export function WishIntake({ defaultCity, authorized, initialText, initialWish }
     setBusy(false);
     if (res.ok) {
       setResult(res.data);
+      // Аналитика (ТЗ §17): обезличенное событие органической конверсии панели желания
+      trackEvent('wish_submit', { intent: res.data.intent ?? '' });
       window.scrollTo({ top: result ? 0 : 300, behavior: 'smooth' });
     } else {
       setErr(res.error.message);

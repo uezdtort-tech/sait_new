@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { query, queryOne } from '@/lib/db';
 import { currentUser } from '@/lib/http';
+import { buildSeoMetadata } from '@/lib/seo';
 import { ProductCard } from '@/components/product-card';
 import { HeroWish } from '@/components/hero-wish';
 import { homeCategories, categoriesTotal, homeConditers, homeServices, homeReviews, homeStats } from '@/lib/home-data';
@@ -12,6 +13,8 @@ import {
 } from 'lucide-react';
 
 export const dynamic = 'force-dynamic';
+
+export const metadata = buildSeoMetadata({ title: 'Conditera — торты, которые создают настроение', description: 'Платформа «Уездный кондитер»: опишите желание своими словами — подберём готовые изделия, услуги кондитеров или организуем индивидуальный заказ. Прямой расчёт с исполнителем.', path: '/' });
 
 // Способы начать: альтернативные входы в единую систему (§3.2), не отдельные сервисы
 const WAYS = [

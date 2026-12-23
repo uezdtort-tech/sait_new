@@ -1,9 +1,10 @@
 import { redirect } from 'next/navigation';
+import { buildSeoMetadata } from '@/lib/seo';
 import { currentUser } from '@/lib/http';
 import { can } from '@/lib/rbac';
 import { AdminPanel } from '@/components/admin-panel';
 
-export const metadata = { title: 'Админ-панель' };
+export const metadata = buildSeoMetadata({ title: 'Admin', description: 'Личный раздел платформы Conditera.', path: '/admin', robots: 'noindex' });
 export const dynamic = 'force-dynamic';
 
 export default async function AdminPage() {

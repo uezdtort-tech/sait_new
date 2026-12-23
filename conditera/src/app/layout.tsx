@@ -2,8 +2,10 @@ import { query } from '@/lib/db';
 import { SiteHeader } from '@/components/site-header';
 import { SiteFooter } from '@/components/site-footer';
 import { currentUser } from '@/lib/http';
+import { SITE_NAME, SITE_DESCRIPTION, appBaseUrlForSeo, absoluteUrl, jsonLdScript } from '@/lib/seo';
 import type { Metadata } from 'next';
 import { Providers } from '@/components/providers';
+import { Analytics } from '@/components/analytics';
 import { Playfair_Display, Manrope } from 'next/font/google';
 import './globals.css';
 
@@ -21,12 +23,27 @@ const manrope = Manrope({
   display: 'swap',
 });
 
+// Единая SEO-база (ТЗ §6): metadataBase резолвит относительные OG-URL;
+// canonical и OG отдельных страниц собираются через buildSeoMetadata из lib/seo.
 export const metadata: Metadata = {
+  metadataBase: new URL(appBaseUrlForSeo()),
   title: {
     default: 'Conditera — торты, которые создают настроение',
     template: '%s | Conditera',
   },
-  description: 'Авторские десерты от лучших кондитеров: торты, капкейки, десерты и услуги праздника. Прямой расчёт с исполнителем.',
+  description: SITE_DESCRIPTION,
+  openGraph: {
+    type: 'website',
+    siteName: SITE_NAME,
+    locale: 'ru_RU',
+    description: SITE_DESCRIPTION,
+    images: [{ url: '/og-default.png', width: 1200, height: 630, alt: 'Conditera — платформа «Уездный кондитер»' }],
+  },
+  twitter: {
+    card: 'summary_large_image',
+    description: SITE_DESCRIPTION,
+    images: ['/og-default.png'],
+  },
 };
 
 export const dynamic = 'force-dynamic';
@@ -53,6 +70,34 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             __html: `try{var s=localStorage.getItem('conditera-scheme');if(s&&['berry','caramel','mint','lavender','cocoa'].indexOf(s)>=0)document.documentElement.dataset.scheme=s;}catch(e){}`,
           }}
         />
+        {/* Structured data (ТЗ §9): только подтверждённые факты о платформе — без адресов и телефонов,
+            которых нет в проекте. SearchAction отражает реальный поиск по каталогу. */}
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={jsonLdScript({
+            '@context': 'https://schema.org',
+            '@graph': [
+              {
+                '@type': 'Organization',
+                name: SITE_NAME,
+                url: appBaseUrlForSeo(),
+                logo: { '@type': 'ImageObject', url: absoluteUrl('/og-default.png'), width: 1200, height: 630 },
+                description: SITE_DESCRIPTION,
+              },
+              {
+                '@type': 'WebSite',
+                name: SITE_NAME,
+                url: appBaseUrlForSeo(),
+                inLanguage: 'ru-RU',
+                potentialAction: {
+                  '@type': 'SearchAction',
+                  target: { '@type': 'EntryPoint', urlTemplate: `${appBaseUrlForSeo()}/catalog?q={search_term_string}` },
+                  'query-input': 'required name=search_term_string',
+                },
+              },
+            ],
+          })}
+        />
       </head>
       <body className="min-h-screen flex flex-col bg-milk text-graphite antialiased">
         <Providers>
@@ -60,6 +105,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           <main className="flex-1 w-full">{children}</main>
           <SiteFooter items={footer} />
         </Providers>
+        <Analytics />
       </body>
     </html>
   );

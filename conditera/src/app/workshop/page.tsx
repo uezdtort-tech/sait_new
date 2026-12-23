@@ -1,9 +1,10 @@
 import { redirect } from 'next/navigation';
+import { buildSeoMetadata } from '@/lib/seo';
 import { currentUser } from '@/lib/http';
 import { hasRole } from '@/lib/rbac';
 import { Workshop } from '@/components/workshop';
 
-export const metadata = { title: 'Мастерская', description: 'Заявки конструктора, предложения и производство — рабочее место кондитера.' };
+export const metadata = buildSeoMetadata({ title: 'Workshop', description: 'Личный раздел платформы Conditera.', path: '/workshop', robots: 'noindex' });
 export const dynamic = 'force-dynamic';
 
 export default async function WorkshopPage() {

@@ -1,4 +1,5 @@
-export const metadata = { title: 'Доставка' };
+import { buildSeoMetadata } from '@/lib/seo';
+export const metadata = buildSeoMetadata({ title: 'Доставка', description: 'Передача заказа на Conditera: сроки изготовления у каждого предложения, самовывоз у кондитера или доставка — условия фиксируются с исполнителем до оплаты.', path: '/delivery' });
 
 // Информация о доставке — соответствует реализованной модели заказов (самовывоз/курьер/пункт выдачи)
 export default function DeliveryPage() {

@@ -10,6 +10,7 @@ type RecipeView = {
   id: string; title: string; description: string; priceMinor: number; allergens: string[];
   ingredients: { name: string; amount: string }[]; steps: { n: number; text: string; minutes?: number }[];
   conditerName: string;
+  conditerId: string;
 };
 
 export function RecipeView({ recipe, hasAccess, user, reviews }: {
@@ -42,7 +43,7 @@ export function RecipeView({ recipe, hasAccess, user, reviews }: {
     <div className="mx-auto max-w-3xl px-4 py-6">
       <h1 className="text-2xl font-bold text-graphite">{recipe.title}</h1>
       <p className="mt-2 text-graphite-soft">{recipe.description}</p>
-      <p className="mt-1 text-sm text-warmgray">Автор: {recipe.conditerName}{recipe.allergens.length > 0 && ` · аллергены: ${recipe.allergens.join(', ')}`}</p>
+      <p className="mt-1 text-sm text-warmgray">Автор: <a href={`/conditer/${recipe.conditerId}`} className="link-action">{recipe.conditerName}</a>{recipe.allergens.length > 0 && ` · аллергены: ${recipe.allergens.join(', ')}`}</p>
 
       {hasAccess ? (
         <div className="mt-6 grid gap-6 sm:grid-cols-2">

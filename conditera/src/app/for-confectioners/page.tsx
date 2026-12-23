@@ -1,11 +1,12 @@
 import Link from 'next/link';
+import { buildSeoMetadata } from '@/lib/seo';
 import { queryOne } from '@/lib/db';
 import {
   Store, CalendarDays, ClipboardList, Wallet, ArrowRight, BookOpen, Bot, CheckCircle2,
   ShieldCheck, Sparkles, ChefHat, TrendingUp,
 } from 'lucide-react';
 
-export const metadata = { title: 'Профессионалам — Conditera' };
+export const metadata = buildSeoMetadata({ title: 'Профессионалам', description: 'Conditera для кондитеров и мастерских: витрина с каталогом, заявки из панели желания и конструктора, панель производства, прямой расчёт с покупателем.', path: '/for-confectioners' });
 export const dynamic = 'force-dynamic';
 
 // Возможности кондитера: только реально работающие функции платформы (ТЗ §8, §12)

@@ -1,4 +1,5 @@
-export const metadata = { title: 'Правила платформы' };
+import { buildSeoMetadata } from '@/lib/seo';
+export const metadata = buildSeoMetadata({ title: 'Правила платформы', description: 'Правила Conditera: роли участников (покупатели, кондитеры, мастерские, поставщики), порядок заказов, расчётов и разрешения споров.', path: '/terms' });
 
 export default function TermsPage() {
   return (

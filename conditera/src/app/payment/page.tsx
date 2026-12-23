@@ -1,6 +1,7 @@
 import Link from 'next/link';
+import { buildSeoMetadata } from '@/lib/seo';
 
-export const metadata = { title: 'Оплата' };
+export const metadata = buildSeoMetadata({ title: 'Оплата', description: 'Расчёты на Conditera: прямой расчёт с кондитером после подтверждения выполнения заказа — платформа не удерживает средства и не принимает предоплату.', path: '/payment' });
 
 // Информация об оплате — первая платёжная модель: прямой расчёт покупатель↔кондитер
 export default function PaymentPage() {

@@ -1,6 +1,7 @@
 import Link from 'next/link';
+import { buildSeoMetadata } from '@/lib/seo';
 
-export const metadata = { title: 'О платформе' };
+export const metadata = buildSeoMetadata({ title: 'О платформе', description: 'Как устроена Conditera: опишите желание своими словами — платформа подберёт готовые изделия, услуги кондитеров или организует индивидуальный заказ. Прямые заказы и честные условия.', path: '/about' });
 
 export default function AboutPage() {
   return (

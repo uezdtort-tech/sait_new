@@ -1,9 +1,10 @@
 import Link from 'next/link';
+import { buildSeoMetadata } from '@/lib/seo';
 import { query } from '@/lib/db';
 import { money } from '@/lib/http';
 
 export const dynamic = 'force-dynamic';
-export const metadata = { title: 'Маркетплейс рецептов' };
+export const metadata = buildSeoMetadata({ title: 'Рецепты', description: 'Авторские рецепты кондитеров Conditera: полный состав и технология с шагами — доступ к детали раскрывается после покупки рецепта.', path: '/recipes' });
 
 type Recipe = { id: string; title: string; description: string; price_minor: number; conditer_name: string; allergens: string[] };
 

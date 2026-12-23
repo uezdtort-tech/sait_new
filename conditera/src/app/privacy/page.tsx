@@ -1,4 +1,5 @@
-export const metadata = { title: 'Конфиденциальность' };
+import { buildSeoMetadata } from '@/lib/seo';
+export const metadata = buildSeoMetadata({ title: 'Конфиденциальность', description: 'Политика конфиденциальности Conditera: какие данные собирает платформа, как они используются и защищаются.', path: '/privacy' });
 
 export default function PrivacyPage() {
   return (

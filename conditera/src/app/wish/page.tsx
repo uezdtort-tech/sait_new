@@ -1,9 +1,10 @@
 import { queryOne } from '@/lib/db';
+import { buildSeoMetadata } from '@/lib/seo';
 import { currentUser } from '@/lib/http';
 import { WishIntake } from '@/components/wish-intake';
 
 export const dynamic = 'force-dynamic';
-export const metadata = { title: 'Опишите желание' };
+export const metadata = buildSeoMetadata({ title: 'Опишите желание', description: 'Опишите, что хотите получить, своими словами — Conditera подберёт готовые изделия, услуги кондитеров или организует индивидуальный заказ через конструктор.', path: '/wish' });
 
 // Панель желания: единая точка входа для потребности покупателя (§1–§2).
 // Поддерживает предзаполнение описания из главного экрана (?text=).

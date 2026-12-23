@@ -1,9 +1,10 @@
 import { currentUser } from '@/lib/http';
+import { buildSeoMetadata } from '@/lib/seo';
 import { query } from '@/lib/db';
 import { redirect } from 'next/navigation';
 
 export const dynamic = 'force-dynamic';
-export const metadata = { title: 'Бонусная программа' };
+export const metadata = buildSeoMetadata({ title: 'Бонусная программа', description: 'Бонусная программа Conditera: бонусы покупателям за заказы и подтверждённые отзывы, выгоды при повторных обращениях к кондитерам платформы.', path: '/loyalty' });
 
 export default async function LoyaltyPage() {
   const user = await currentUser();

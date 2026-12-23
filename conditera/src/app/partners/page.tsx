@@ -1,7 +1,8 @@
 import Link from 'next/link';
+import { buildSeoMetadata } from '@/lib/seo';
 import { Boxes, Building2, MapPin, Truck, Gift, ClipboardList, RefreshCcw, Send, CheckCircle2, Clock3 } from 'lucide-react';
 
-export const metadata = { title: 'Партнёрам и бизнесу — Conditera' };
+export const metadata = buildSeoMetadata({ title: 'Партнёрам и бизнесу', description: 'Conditera для бизнеса: сладкие столы и корпоративные подарки от кондитеров платформы, партнёрская программа для организаций.', path: '/partners' });
 
 // Направления экосистемы: доступное сегодня и в развитии — честные статусы (ТЗ §3.11, §9).
 // Каждый блок заканчивается понятным действием, ни одна секция не притворяется работающей.

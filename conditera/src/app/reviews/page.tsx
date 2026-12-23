@@ -1,8 +1,9 @@
 import Link from 'next/link';
+import { buildSeoMetadata } from '@/lib/seo';
 import { query } from '@/lib/db';
 import { Star, MessageSquareDashed } from 'lucide-react';
 
-export const metadata = { title: 'Отзывы — Conditera' };
+export const metadata = buildSeoMetadata({ title: 'Отзывы', description: 'Отзывы покупателей о кондитерах Conditera — только подтверждённые отзывы после реальных заказов, без искусственных рейтингов.', path: '/reviews' });
 export const dynamic = 'force-dynamic';
 
 // Страница отзывов: только реальные, прошедшие модерацию отзывы покупателей (БД).

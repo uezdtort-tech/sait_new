@@ -1,7 +1,10 @@
 import { notFound } from 'next/navigation';
 import Link from 'next/link';
+import type { Metadata } from 'next';
 import { query, queryOne } from '@/lib/db';
 import { currentUser } from '@/lib/http';
+import { buildSeoMetadata, truncateDescription, absoluteUrl, jsonLdScript } from '@/lib/seo';
+import { Breadcrumbs } from '@/components/breadcrumbs';
 import { AddToCart } from '@/components/add-to-cart';
 import { ServiceRequest } from '@/components/service-request';
 import { FavoriteButton } from '@/components/favorite-button';
@@ -15,9 +18,33 @@ type Product = {
   id: string; slug: string; title: string; description: string; price_minor: number; weight_g: number | null;
   photos: { url: string; alt?: string }[]; allergens: string[]; sugar_substitutes: string[]; composition_note: string | null;
   min_lead_hours: number; availability_note: string | null; conditer_id: string; conditer_name: string; conditer_city: string | null;
-  category_title: string; kind: 'good' | 'service'; price_note: string | null;
+  category_title: string; category_slug: string; kind: 'good' | 'service'; price_note: string | null;
   service_options: { name: string; price_minor: number; note?: string }[] | null; service_terms: string | null;
 };
+
+// Индивидуальные метаданные карточки (ТЗ §7): только реальные название/цена/город/исполнитель.
+// Отдельный лёгкий запрос — generateMetadata и страница выполняются параллельно.
+export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
+  const { slug: raw } = await params;
+  const slug = decodeURIComponent(raw);
+  const row = await queryOne<{ title: string; description: string; price_minor: number; photos: { url: string; alt?: string }[]; kind: 'good' | 'service'; city: string | null; conditer_name: string }>(
+    `select p.title, p.description, p.price_minor, p.photos, p.kind, pr.city, pr.display_name as conditer_name
+     from public.products p join public.profiles pr on pr.id = p.conditer_id
+     where p.slug = $1 and p.is_active = true and p.moderation_state = 'approved'`,
+    [slug]
+  ).catch(() => null);
+  if (!row) return buildSeoMetadata({ title: 'Предложение кондитера', description: 'Карточка предложения на платформе Conditera — авторские десерты и услуги кондитеров.', path: `/product/${encodeURIComponent(slug)}` });
+  const photo = row.photos?.[0]?.url ?? null;
+  const cityPart = row.city ? ` в ${row.city}` : '';
+  const title = row.kind === 'service'
+    ? `${row.title} — услуга кондитера${cityPart}`
+    : `${row.title}${cityPart ? ` — заказать${cityPart.replace(' в ', ' ')}` : ''}`;
+  const priceRub = Math.round(row.price_minor / 100);
+  const description = truncateDescription(
+    `${row.title} от кондитера ${row.conditer_name}${row.city ? ` (${row.city})` : ''}: ${row.description} Цена от ${priceRub} ₽ — оформление на платформе, расчёт напрямую с исполнителем.`
+  );
+  return buildSeoMetadata({ title, description, path: `/product/${encodeURIComponent(slug)}`, image: photo });
+}
 type Review = { text: string; rating: number; taste_rating: number | null; author: string; created_at: string };
 
 export default async function ProductPage({ params }: { params: Promise<{ slug: string }> }) {
@@ -27,7 +54,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
   const product = await queryOne<Product>(
     `select p.id, p.slug, p.title, p.description, p.price_minor, p.weight_g, p.photos, p.allergens, p.sugar_substitutes, p.composition_note,
             p.min_lead_hours, p.availability_note, p.conditer_id, pr.display_name as conditer_name, pr.city as conditer_city,
-            c.title as category_title, p.kind, p.price_note, p.service_options, p.service_terms
+            c.title as category_title, c.slug as category_slug, p.kind, p.price_note, p.service_options, p.service_terms
      from public.products p
      join public.profiles pr on pr.id = p.conditer_id
      join public.categories c on c.id = p.category_id
@@ -76,11 +103,46 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
       : `${product.weight_g} г`
     : null;
 
+  // Structured data (ТЗ §9): изделие — Product+Offer, услуга — Service (тип не подменяется).
+  // Рейтинг и отзывы — только реальные одобренные отзывы; availability не выдумываем.
+  const ratingCount = ratingRow ? Number(ratingRow.count) : 0;
+  const ratingAvg = ratingCount > 0 ? Number(ratingRow?.avg) : null;
+  const productLd: Record<string, unknown> = {
+    '@context': 'https://schema.org',
+    '@type': isService ? 'Service' : 'Product',
+    name: product.title,
+    description: truncateDescription(product.description, 300),
+    image: photos.filter((p) => p.url).map((p) => absoluteUrl(p.url)).slice(0, 4),
+    category: product.category_title,
+    provider: {
+      '@type': 'Person',
+      name: product.conditer_name,
+      ...(product.conditer_city ? { address: { '@type': 'PostalAddress', addressLocality: product.conditer_city } } : {}),
+    },
+    offers: isService
+      ? { '@type': 'Offer', price: (product.price_minor / 100).toFixed(0), priceCurrency: 'RUB' }
+      : { '@type': 'Offer', price: (product.price_minor / 100).toFixed(2), priceCurrency: 'RUB', url: absoluteUrl(`/product/${encodeURIComponent(product.slug)}`), itemCondition: 'https://schema.org/NewCondition' },
+  };
+  if (ratingAvg != null) {
+    productLd.aggregateRating = { '@type': 'AggregateRating', ratingValue: ratingAvg.toFixed(1), reviewCount: ratingCount, bestRating: '5', worstRating: '1' };
+    productLd.review = reviews.slice(0, 3).map((r) => ({
+      '@type': 'Review',
+      author: { '@type': 'Person', name: r.author },
+      reviewBody: r.text,
+      reviewRating: { '@type': 'Rating', ratingValue: r.rating, bestRating: '5', worstRating: '1' },
+      datePublished: new Date(r.created_at).toISOString().slice(0, 10),
+    }));
+  }
+
   return (
     <div className="mx-auto max-w-7xl px-4 py-6">
-      <nav aria-label="Навигация по каталогу" className="text-sm text-warmgray">
-        <Link href="/catalog" className="hover:text-berry">Каталог</Link> <span aria-hidden>›</span> {product.category_title}
-      </nav>
+      <Breadcrumbs items={[
+        { label: 'Главная', href: '/' },
+        { label: 'Каталог', href: '/catalog' },
+        { label: product.category_title, href: `/catalog?cat=${encodeURIComponent(product.category_slug)}` },
+        { label: product.title },
+      ]} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={jsonLdScript(productLd)} />
 
       <div className="mt-4 grid gap-8 lg:grid-cols-[1.1fr_1fr]">
         {/* Галерея: главное фото = первое загруженное, миниатюры ниже, клик меняет главное */}
