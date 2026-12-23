@@ -14,6 +14,7 @@ type CabinetUser = { name: string; roles: string[]; activeRole: string; permissi
 type Order = {
   id: string; status: string; total_minor: number; counterparty: string; my_role: string; created_at: string;
   payment_method_hint: string | null; kind: 'cart' | 'service';
+  fulfilment_photos?: { url: string; alt: string }[] | null;
   service_request?: { base_price_minor?: number; event_date?: string | null; participants?: number | null; wish?: string; ref_urls?: string[]; selected_options?: { name: string; price_minor: number; note?: string }[]; agreed_terms?: string; agreed_lead?: string; agreed_message?: string } | null;
   proposal?: { price_minor: number; lead_note: string | null; terms: string; message: string | null; status: string; created_at: string } | null;
 };
@@ -54,9 +55,9 @@ export function CabinetDashboard({ user, orders, loyaltyPoints, myProductsCount,
     }
   }
 
-  async function statusAction(orderId: string, status: string, note?: string) {
+  async function statusAction(orderId: string, status: string, note?: string, extras?: { fulfilment_photos?: { url: string; alt: string }[] }) {
     setBusyId(orderId);
-    const res = await apiPost<{ message: string }>(`/api/orders/${orderId}/status`, { status, note });
+    const res = await apiPost<{ message: string }>(`/api/orders/${orderId}/status`, { status, note, ...extras });
     setBusyId(null);
     if (res.ok) {
       toast.success(res.data.message);
@@ -208,7 +209,7 @@ export function CabinetDashboard({ user, orders, loyaltyPoints, myProductsCount,
                     canConfirmPayment={canConfirmPayment}
                     onReportPayment={(comment) => paymentAction(o.id, 'report', { comment })}
                     onConfirmPayment={(note) => paymentAction(o.id, 'confirm', { note })}
-                    onStatus={(status, note) => statusAction(o.id, status, note)}
+                    onStatus={(status, note, extras) => statusAction(o.id, status, note, extras)}
                     onReview={(review) => submitReview(o.id, review)}
                     onOpenDispute={(category, reason) => disputeAction(o.id, category, reason)}
                     onNegotiate={(p) => negotiateAction(o.id, p)}

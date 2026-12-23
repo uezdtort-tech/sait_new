@@ -23,7 +23,7 @@ export default async function CabinetPage() {
   if (!user) redirect('/login?next=/cabinet');
 
   const orders = await query<OrderRow>(
-    `select o.id, o.status, o.total_minor, o.created_at, o.payment_method_hint, o.kind, o.service_request,
+    `select o.id, o.status, o.total_minor, o.created_at, o.payment_method_hint, o.kind, o.fulfilment_photos, o.service_request,
             case when o.client_id = $1 then 'client' else 'conditer' end as my_role,
             pr.display_name as counterparty,
             (select to_jsonb(x) from (

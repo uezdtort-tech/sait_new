@@ -3,9 +3,11 @@
 import { useState } from 'react';
 import { Star } from 'lucide-react';
 import { money } from '@/lib/money';
+import { apiFetch } from '@/lib/api-client';
 
 type Order = {
   id: string; status: string; total_minor: number; counterparty: string; my_role: string; created_at: string;
+  fulfilment_photos?: { url: string; alt: string }[] | null;
   payment_method_hint: string | null; kind: 'cart' | 'service';
   service_request?: { base_price_minor?: number; event_date?: string | null; participants?: number | null; wish?: string; ref_urls?: string[]; selected_options?: { name: string; price_minor: number; note?: string }[]; agreed_terms?: string; agreed_lead?: string; agreed_message?: string } | null;
   proposal?: { price_minor: number; lead_note: string | null; terms: string; message: string | null; status: string; created_at: string } | null;
@@ -21,7 +23,7 @@ export function OrderActions({
   order: Order; busy: boolean; myRole: 'client' | 'conditer'; canConfirmPayment: boolean;
   onReportPayment: (comment: string) => void;
   onConfirmPayment: (note: string) => void;
-  onStatus: (status: string, note?: string) => void;
+  onStatus: (status: string, note?: string, extras?: { fulfilment_photos?: { url: string; alt: string }[] }) => void;
   onReview: (review: { rating: number; text: string }) => void;
   onOpenDispute: (category: string, reason: string) => void;
   onNegotiate: (p: { price_rub: string; lead_note: string; terms: string; message: string }) => void;
@@ -34,6 +36,23 @@ export function OrderActions({
   const [disputeReason, setDisputeReason] = useState('');
   const [rating, setRating] = useState(5);
   const [reviewText, setReviewText] = useState('');
+  // Фотографии готового изделия: кондитер прикладывает при переводе в «Готов», покупатель видит их
+  const [photos, setPhotos] = useState<{ url: string; alt: string }[]>(order.fulfilment_photos ?? []);
+  const [uploadErr, setUploadErr] = useState<string | null>(null);
+
+  async function uploadPhotos(files: FileList | null) {
+    if (!files?.length) return;
+    setUploadErr(null);
+    const next: { url: string; alt: string }[] = [...photos];
+    for (const f of [...files].slice(0, 3 - photos.length)) {
+      const form = new FormData();
+      form.append('file', f, f.name);
+      const res = await apiFetch<{ url: string }>('/api/upload', { method: 'POST', body: form });
+      if (res.ok) next.push({ url: res.data.url, alt: 'Готовое изделие — фото к заказу' });
+      else setUploadErr(res.error.message);
+    }
+    setPhotos(next);
+  }
   // Согласование условий (кондитер)
   const [showNegotiate, setShowNegotiate] = useState(false);
   const [negotiate, setNegotiate] = useState({ price_rub: String(order.total_minor / 100), lead_note: '', terms: '', message: '' });
@@ -295,9 +314,59 @@ export function OrderActions({
 
   if (order.status === 'in_progress' && myRole === 'conditer') {
     return (
-      <button onClick={() => onStatus('ready')} className="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-700 touch-target">
-        {isService ? 'Услуга оказана — готова к передаче' : 'Изделие готово'}
-      </button>
+      <div className="space-y-2">
+        {!isService && (
+          <div className="rounded-xl border border-line bg-milk-deep p-3">
+            <label htmlFor={`fp-${order.id}`} className="text-xs text-warmgray">
+              Фото готового изделия (до 3) — покупатель увидит их до подтверждения передачи
+            </label>
+            <input
+              id={`fp-${order.id}`}
+              type="file"
+              accept="image/png,image/jpeg,image/webp,image/gif"
+              multiple
+              onChange={(e) => { void uploadPhotos(e.target.files); e.target.value = ''; }}
+              disabled={photos.length >= 3}
+              className="mt-1 block w-full text-sm text-graphite-soft file:mr-3 file:rounded-lg file:border-0 file:bg-berry file:px-3 file:py-1.5 file:text-sm file:font-medium file:text-white"
+            />
+            {photos.length > 0 && (
+              <div className="mt-2 flex gap-2">
+                {photos.map((p, i) => (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img key={i} src={p.url} alt={p.alt} className="h-16 w-16 rounded-lg border border-line object-cover" />
+                ))}
+              </div>
+            )}
+            {uploadErr && <p className="mt-1 text-xs text-red-700">{uploadErr}</p>}
+          </div>
+        )}
+        <button
+          onClick={() => onStatus('ready', undefined, !isService && photos.length > 0 ? { fulfilment_photos: photos } : undefined)}
+          className="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-700 touch-target"
+        >
+          {isService ? 'Услуга оказана — готова к передаче' : photos.length > 0 ? 'Изделие готово — отправить фото покупателю' : 'Изделие готово'}
+        </button>
+      </div>
+    );
+  }
+
+  // Покупатель видит фото готового изделия в статусах «Готов»/«Доставка»/«Завершён»
+  if (!isService && myRole === 'client' && (order.fulfilment_photos ?? []).length > 0 && ['ready', 'delivering'].includes(order.status)) {
+    return (
+      <div className="space-y-2">
+        <p className="text-sm text-graphite-soft">Фото готового изделия от кондитера:</p>
+        <div className="flex flex-wrap gap-2">
+          {(order.fulfilment_photos ?? []).map((p, i) => (
+            // eslint-disable-next-line @next/next/no-img-element
+            <a key={i} href={p.url} target="_blank" rel="noreferrer">
+              <img src={p.url} alt={p.alt} className="h-24 w-24 rounded-xl border border-line object-cover" />
+            </a>
+          ))}
+        </div>
+        {order.status === 'delivering' && myRole === 'client' && (
+          <p className="text-sm text-graphite-soft">Проверьте изделие при получении — фото выше показывают факт исполнения. После подтверждения передачи заказ завершится.</p>
+        )}
+      </div>
     );
   }
 
@@ -325,6 +394,19 @@ export function OrderActions({
   if (order.status === 'completed' && myRole === 'client') {
     return (
       <>
+        {!isService && (order.fulfilment_photos ?? []).length > 0 && (
+          <div className="space-y-2">
+            <p className="text-sm text-graphite-soft">Фото готового изделия (архив заказа):</p>
+            <div className="flex flex-wrap gap-2">
+              {(order.fulfilment_photos ?? []).map((p, i) => (
+                // eslint-disable-next-line @next/next/no-img-element
+                <a key={i} href={p.url} target="_blank" rel="noreferrer">
+                  <img src={p.url} alt={p.alt} className="h-24 w-24 rounded-xl border border-line object-cover" />
+                </a>
+              ))}
+            </div>
+          </div>
+        )}
         <div className="flex flex-wrap gap-2">
         <button onClick={() => setShowReview((v) => !v)} className="rounded-lg border border-berry px-4 py-2 text-sm font-medium text-berry-deep hover:bg-berry-tint touch-target">
           {showReview ? 'Скрыть форму отзыва' : 'Оставить отзыв'}

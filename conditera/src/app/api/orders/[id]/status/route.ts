@@ -50,6 +50,27 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
       return HTTP.forbidden(`Действие доступно только стороне «${rule.party === 'client' ? 'покупатель' : 'кондитер'}»`, 'WRONG_PARTY');
     }
 
+    // Фотографии готового изделия (Этап 3): прикладывает ТОЛЬКО кондитер и ТОЛЬКО при переводе
+    // в 'ready'; ссылки — только на собственные загрузки /api/media/ или статику платформы.
+    let fulfilmentPhotos: { url: string; alt: string }[] | null = null;
+    if (Array.isArray(body.fulfilment_photos)) {
+      if (toStatus !== 'ready' || myParty !== 'conditer') {
+        return HTTP.badRequest('Фотографии готового изделия прикладывает кондитер при переводе в «Готов»');
+      }
+      fulfilmentPhotos = (body.fulfilment_photos as unknown[])
+        .slice(0, 3)
+        .map((p) => {
+          const rec = p as { url?: unknown; alt?: unknown };
+          const url = typeof rec?.url === 'string' ? rec.url : '';
+          const alt = typeof rec?.alt === 'string' ? rec.alt : '';
+          return url.startsWith('/api/media/') || url.startsWith('/products/')
+            ? { url: url.slice(0, 500), alt: alt.slice(0, 120) }
+            : null;
+        })
+        .filter((x): x is { url: string; alt: string } => x != null);
+      if (fulfilmentPhotos.length === 0) return HTTP.badRequest('Ссылки на фото недопустимы: используйте загруженные снимки');
+    }
+
     try {
       const result = await withTransaction(async (c) => {
         // Атомарный переход с проверкой машины состояний в SQL
@@ -59,10 +80,11 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
                payment_reported_at = case when $2 = 'payment_reported' then now() else o.payment_reported_at end,
                payment_confirmed_at = case when $2 = 'payment_confirmed' then now() else o.payment_confirmed_at end,
                completed_at = case when $2 = 'completed' then now() else o.completed_at end,
-               cancelled_at = case when $2 = 'cancelled' then now() else o.cancelled_at end
+               cancelled_at = case when $2 = 'cancelled' then now() else o.cancelled_at end,
+               fulfilment_photos = case when $2 = 'ready' and $3::jsonb <> '[]'::jsonb then $3::jsonb else o.fulfilment_photos end
            where o.id = $1 and public.order_transition_allowed(o.status, $2)
            returning status`,
-          [id, toStatus]
+          [id, toStatus, JSON.stringify(fulfilmentPhotos ?? [])]
         );
         if (res.rowCount === 0) {
           throw Object.assign(new Error('ORDER_STATE_CONFLICT'), { code: 'ORDER_STATE_CONFLICT' });

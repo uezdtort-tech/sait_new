@@ -10,6 +10,7 @@ const scenarios = [
   'e2e-wish.cjs',
   'e2e-wish-history.cjs',
   'e2e-service-market.cjs',
+  'e2e-orders-flow.cjs',
   'e2e-security.cjs',
   'e2e-builder.cjs',
   'e2e-features.cjs',
