@@ -33,7 +33,7 @@ export function NewsletterForm() {
   }
 
   return (
-    <form onSubmit={submit} className="mt-3 flex items-stretch gap-2">
+    <form onSubmit={submit} className="mt-3 flex flex-wrap items-stretch gap-2">
       <input
         type="email"
         required
@@ -41,7 +41,7 @@ export function NewsletterForm() {
         onChange={(e) => setEmail(e.target.value)}
         placeholder="Ваш email"
         aria-label="Email для рассылки новинок"
-        className="input-base flex-1"
+        className="input-base min-w-28 flex-1"
       />
       <button type="submit" disabled={busy} className="btn-primary !min-h-0 py-2 text-sm">
         {busy ? '…' : 'Подписаться'}

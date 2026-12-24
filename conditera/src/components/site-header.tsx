@@ -5,7 +5,7 @@
 // Группы — представление над menu_items: пункты не дублируются, ни один не ведёт в пустоту.
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { Suspense, useState } from 'react';
+import { Suspense, useEffect, useRef, useState } from 'react';
 import { Heart, LogOut, Search, ShoppingCart, UserRound, Sparkles, ChefHat, ShieldCheck, ChevronDown, Menu, X, Wand2 } from 'lucide-react';
 import { useCartStore } from '@/lib/cart-store';
 import { apiPost } from '@/lib/api-client';
@@ -36,6 +36,11 @@ export function SiteHeader({ items, user }: { items: HeaderItem[]; user: HeaderU
 
   const bySlug = new Map(items.map((i) => [i.slug, i]));
   const primary = PRIMARY.map((s) => bySlug.get(s)).filter(Boolean) as HeaderItem[];
+  // Активная мобильная пилюля может лежать за краем скролл-полосы — выводим её в видимую область
+  const activePillRef = useRef<HTMLAnchorElement | null>(null);
+  useEffect(() => {
+    activePillRef.current?.scrollIntoView({ inline: 'center', block: 'nearest' });
+  }, [pathname]);
 
   async function logout() {
     setBusy(true);
@@ -236,6 +241,7 @@ export function SiteHeader({ items, user }: { items: HeaderItem[]; user: HeaderU
             <Link
               key={m.slug}
               href={m.path}
+              ref={isActive(m) ? activePillRef : undefined}
               className={`whitespace-nowrap rounded-full px-3 py-1.5 text-sm touch-target ${isActive(m) ? 'bg-berry text-white font-semibold' : 'text-graphite-soft hover:bg-powder-soft'}`}
             >
               {m.title}

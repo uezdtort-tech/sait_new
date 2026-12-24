@@ -4,8 +4,28 @@ import { NewsletterForm } from '@/components/newsletter-form';
 
 export type FooterItem = { slug: string; title: string; path: string };
 
-// Подвал: лого + слоган, пять групп ссылок (покупатели / профессионалы / партнёры /
-// о платформе / правовая информация), соцсети, подписка на новинки.
+/*
+  Подвал по ТЗ §6.2: тёмный шоколадный фон с лёгкой зернистой фактурой, кремовая
+  типографика, аккуратные разделители. Палитра футера фиксирована (фирменная
+  структура не зависит от темы сайта): шоколад #2A2018, крем #F3EADC/#CBBBA8,
+  осветлённый ягодный для фирменного знака #E3809E.
+
+  Группы ссылок фиксированы (четыре композиционные колонки + правовой блок) — CMS
+  не может создать случайную пятую колонку. CMS-пункт, не входящий в композицию,
+  попадает в предусмотренную группу «О платформе», если его путь ещё не
+  представлен в футере (дубли по полному пути отфильтровываются: /payment,
+  /privacy, /terms#disputes уже покрыты правовым блоком).
+*/
+const CHOCO = 'bg-[#2A2018]';
+const CREAM = 'text-[#F3EADC]';
+const CREAM_SOFT = 'text-[#CBBBA8]';
+const CREAM_MUTED = 'text-[#A79B8A]';
+const DIVIDER = 'border-white/10';
+
+// Зернистая фактура: тайловый SVG-шум (feTurbulence), лёгкая непрозрачность
+const GRAIN =
+  "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E\")";
+
 const COLUMNS: { title: string; slugs: string[] }[] = [
   { title: 'Покупателям', slugs: ['foot-wish', 'foot-catalog', 'foot-constructor', 'foot-conditers', 'foot-loyalty', 'foot-delivery', 'foot-faq'] },
   { title: 'Профессионалам', slugs: ['foot-for-pros', 'foot-workshop', 'foot-recipes', 'foot-loyalty-pro'] },
@@ -22,25 +42,36 @@ const LEGAL: { title: string; path: string }[] = [
 
 export function SiteFooter({ items }: { items: FooterItem[] }) {
   const bySlug = new Map(items.map((i) => [i.slug, i]));
+  const usedSlugs = new Set(COLUMNS.flatMap((c) => c.slugs));
+  const usedPaths = new Set([
+    ...LEGAL.map((l) => l.path),
+    ...COLUMNS.flatMap((c) => c.slugs)
+      .map((s) => bySlug.get(s)?.path)
+      .filter((p): p is string => Boolean(p)),
+  ]);
+  // Новые CMS-ссылки (не из композиции, путь ещё не представлен) → группа «О платформе»
+  const extra = items.filter((i) => !usedSlugs.has(i.slug) && !usedPaths.has(i.path));
 
   return (
-    <footer className="mt-auto bg-card border-t border-line">
-      <div className="mx-auto grid max-w-7xl gap-8 px-4 py-10 sm:grid-cols-2 lg:grid-cols-6">
+    <footer className={`relative mt-auto ${CHOCO} ${CREAM_SOFT}`}>
+      {/* Зернистая фактура поверх шоколадного фона */}
+      <div aria-hidden className="pointer-events-none absolute inset-0 opacity-[0.05]" style={{ backgroundImage: GRAIN }} />
+      <div className="relative mx-auto grid max-w-7xl gap-8 px-4 py-10 sm:grid-cols-2 lg:grid-cols-6">
         <div className="lg:col-span-2">
           <div className="flex flex-col items-start leading-none">
-            <Heart className="h-4 w-4 fill-berry text-berry -mb-0.5" aria-hidden />
-            <span className="font-display text-2xl font-semibold text-berry">Conditera</span>
-            <span className="text-[9px] font-semibold tracking-[0.35em] text-warmgray uppercase">Cake Studio</span>
+            <Heart className="h-4 w-4 -mb-0.5 fill-[#E3809E] text-[#E3809E]" aria-hidden />
+            <span className={`font-display text-2xl font-semibold ${CREAM}`}>Conditera</span>
+            <span className={`text-[9px] font-semibold tracking-[0.35em] ${CREAM_MUTED} uppercase`}>Cake Studio</span>
           </div>
-          <p className="mt-4 max-w-xs text-sm text-graphite-soft">
+          <p className="mt-4 max-w-xs text-sm">
             Сладкие моменты в красивом формате: опишите желание — платформа организует исполнение.
           </p>
-          <p className="mt-3 text-sm text-graphite-soft">Мы рядом:</p>
+          <p className="mt-3 text-sm">Мы рядом:</p>
           <div className="mt-2 flex items-center gap-3">
-            <Link href="/support" className="rounded-full p-2 bg-milk-deep text-graphite-soft hover:text-berry touch-target" aria-label="Чат поддержки" title="Чат поддержки">
+            <Link href="/support" className="rounded-full bg-white/10 p-2 hover:bg-white/20 touch-target" aria-label="Чат поддержки" title="Чат поддержки">
               <Send className="h-5 w-5" />
             </Link>
-            <Link href="/assistant" className="rounded-full p-2 bg-milk-deep text-graphite-soft hover:text-berry touch-target" aria-label="AI-помощник" title="AI-помощник">
+            <Link href="/assistant" className="rounded-full bg-white/10 p-2 hover:bg-white/20 touch-target" aria-label="AI-помощник" title="AI-помощник">
               <span className="text-sm font-bold">AI</span>
             </Link>
           </div>
@@ -49,12 +80,14 @@ export function SiteFooter({ items }: { items: FooterItem[] }) {
         {COLUMNS.map((col) => {
           const its = col.slugs.map((s) => bySlug.get(s)).filter(Boolean) as FooterItem[];
           if (its.length === 0) return null;
+          const isLast = col === COLUMNS[COLUMNS.length - 1];
+          const links = isLast ? [...its, ...extra] : its;
           return (
             <nav key={col.title} aria-label={col.title}>
-              <p className="text-sm font-bold text-graphite">{col.title}</p>
-              <ul className="mt-3 space-y-2 text-sm text-graphite-soft">
-                {its.map((i) => (
-                  <li key={i.slug}><Link className="hover:text-berry" href={i.path}>{i.title}</Link></li>
+              <p className={`text-sm font-bold ${CREAM}`}>{col.title}</p>
+              <ul className="mt-3 space-y-2 text-sm">
+                {links.map((i) => (
+                  <li key={i.slug}><Link className="hover:text-white" href={i.path}>{i.title}</Link></li>
                 ))}
               </ul>
             </nav>
@@ -62,23 +95,23 @@ export function SiteFooter({ items }: { items: FooterItem[] }) {
         })}
 
         <div>
-          <p className="text-sm font-bold text-graphite">Будьте в курсе новинок</p>
+          <p className={`text-sm font-bold ${CREAM}`}>Будьте в курсе новинок</p>
           <div className="mt-3"><NewsletterForm /></div>
-          <p className="mt-4 text-sm font-bold text-graphite">Правовая информация</p>
-          <ul className="mt-2 space-y-2 text-xs text-warmgray">
+          <p className={`mt-4 text-sm font-bold ${CREAM}`}>Правовая информация</p>
+          <ul className={`mt-2 space-y-2 text-xs ${CREAM_MUTED}`}>
             {LEGAL.map((l) => (
-              <li key={l.path + l.title}><Link className="hover:text-berry" href={l.path}>{l.title}</Link></li>
+              <li key={l.path + l.title}><Link className="hover:text-white" href={l.path}>{l.title}</Link></li>
             ))}
           </ul>
         </div>
       </div>
 
-      <div className="border-t border-line">
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2 px-4 py-4 text-xs text-warmgray">
+      <div className={`relative border-t ${DIVIDER}`}>
+        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2 px-4 py-4 text-xs text-[#8E8271]">
           <p>© 2026 Conditera. Все права защищены.</p>
           <div className="flex gap-4">
-            <Link href="/privacy" className="hover:text-berry">Конфиденциальность</Link>
-            <Link href="/terms" className="hover:text-berry">Соглашение</Link>
+            <Link href="/privacy" className="hover:text-white">Конфиденциальность</Link>
+            <Link href="/terms" className="hover:text-white">Соглашение</Link>
           </div>
         </div>
       </div>
