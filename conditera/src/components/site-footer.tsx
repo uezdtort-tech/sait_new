@@ -1,6 +1,7 @@
 import Link from 'next/link';
-import { Heart, Send } from 'lucide-react';
+import { Send } from 'lucide-react';
 import { NewsletterForm } from '@/components/newsletter-form';
+import { BrandLogo } from '@/components/brand-logo';
 
 export type FooterItem = { slug: string; title: string; path: string };
 
@@ -58,11 +59,8 @@ export function SiteFooter({ items }: { items: FooterItem[] }) {
       <div aria-hidden className="pointer-events-none absolute inset-0 opacity-[0.05]" style={{ backgroundImage: GRAIN }} />
       <div className="relative mx-auto grid max-w-7xl gap-8 px-4 py-10 sm:grid-cols-2 lg:grid-cols-6">
         <div className="lg:col-span-2">
-          <div className="flex flex-col items-start leading-none">
-            <Heart className="h-4 w-4 -mb-0.5 fill-[#E3809E] text-[#E3809E]" aria-hidden />
-            <span className={`font-display text-2xl font-semibold ${CREAM}`}>Conditera</span>
-            <span className={`text-[9px] font-semibold tracking-[0.35em] ${CREAM_MUTED} uppercase`}>Cake Studio</span>
-          </div>
+          {/* Бренд-блок: единый BrandLogo (dark) — та же композиция, что в шапке, цвета под тёмный фон */}
+          <BrandLogo variant="dark" tagline="always" />
           <p className="mt-4 max-w-xs text-sm">
             Сладкие моменты в красивом формате: опишите желание — платформа организует исполнение.
           </p>

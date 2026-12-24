@@ -12,6 +12,7 @@ import { apiPost } from '@/lib/api-client';
 import { AuthModal } from '@/components/auth-modal';
 import CityPicker from '@/components/city-picker';
 import { ThemeSwitcher } from '@/components/theme-switcher';
+import { BrandLogo } from '@/components/brand-logo';
 
 export type HeaderItem = { slug: string; title: string; path: string };
 export type HeaderUser = { name: string; roles: string[]; activeRole: string } | null;
@@ -67,12 +68,8 @@ export function SiteHeader({ items, user }: { items: HeaderItem[]; user: HeaderU
     <>
     <header className="sticky top-0 z-40 bg-milk/95 backdrop-blur border-b border-line">
       <div className="mx-auto flex max-w-7xl items-center gap-2 px-3 py-3 sm:gap-3 sm:px-4">
-        {/* Лого: сердце + антиква + «CAKE STUDIO» */}
-        <Link href="/" className="flex flex-col items-center shrink-0 leading-none" aria-label="Conditera — на главную">
-          <Heart className="h-4 w-4 fill-berry text-berry -mb-0.5" aria-hidden />
-          <span className="font-display text-xl font-semibold text-berry sm:text-2xl">Conditera</span>
-          <span className="hidden text-[9px] font-semibold tracking-[0.35em] text-warmgray uppercase sm:block">Cake Studio</span>
-        </Link>
+        {/* Лого: единый BrandLogo (light) — ссылка на главную; подпись скрыта < sm (компактная шапка) */}
+        <BrandLogo as="link" variant="light" tagline="adaptive" className="shrink-0" />
 
         {/* Навигация: основные пилюли + dropdown-группы (desktop) */}
         <nav aria-label="Основная навигация" className="hidden xl:flex items-center gap-1" onMouseLeave={() => setOpenGroup(null)}>
@@ -242,7 +239,7 @@ export function SiteHeader({ items, user }: { items: HeaderItem[]; user: HeaderU
               key={m.slug}
               href={m.path}
               ref={isActive(m) ? activePillRef : undefined}
-              className={`whitespace-nowrap rounded-full px-3 py-1.5 text-sm touch-target ${isActive(m) ? 'bg-berry text-white font-semibold' : 'text-graphite-soft hover:bg-powder-soft'}`}
+              className={`shrink-0 whitespace-nowrap rounded-full px-3 py-1.5 text-sm touch-target ${isActive(m) ? 'bg-berry text-white font-semibold' : 'text-graphite-soft hover:bg-powder-soft'}`}
             >
               {m.title}
             </Link>
