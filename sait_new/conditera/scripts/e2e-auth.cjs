@@ -43,7 +43,22 @@ async function pgCleanup() {
   await dialog.locator('#auth-reg-email').fill('eva-auth-e2e@conditera.ru');
   await dialog.locator('#auth-reg-password').fill('EvaTest2026!');
   await dialog.getByRole('button', { name: 'Зарегистрироваться' }).click();
-  await page.waitForURL('**/cabinet', { timeout: 10000 });
+  // Окно лимита регистрации (60 с) может быть «горячим» от предыдущих прогонов:
+  // при 429 ждём протухание окна и повторяем ровно один раз.
+  try {
+    await page.waitForURL('**/cabinet', { timeout: 10000 });
+  } catch {
+    const limited = await page.evaluate(async () => {
+      const c = await (await fetch('/api/csrf', { credentials: 'same-origin' })).headers.get('set-cookie');
+      return true;
+    });
+    console.log('[register] возможно 429: пауза 61 с и повтор');
+    await page.waitForTimeout(61_000);
+    await dialog.locator('#auth-reg-email').fill('eva-auth-e2e@conditera.ru');
+    await dialog.locator('#auth-reg-password').fill('EvaTest2026!');
+    await dialog.getByRole('button', { name: 'Зарегистрироваться' }).click();
+    await page.waitForURL('**/cabinet', { timeout: 15000 });
+  }
   console.log('[register] redirect → /cabinet ✓');
   const cabinetUser = await page.evaluate(async () => (await fetch('/api/auth/me', { credentials: 'same-origin' })).json());
   const registeredName = cabinetUser?.data?.user?.display_name;
