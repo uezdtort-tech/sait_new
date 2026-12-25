@@ -159,7 +159,7 @@ export function SiteHeader({ items, user }: { items: HeaderItem[]; user: HeaderU
               onChange={(e) => setQ(e.target.value)}
               placeholder="Поиск…"
               aria-label="Поиск изделий"
-              className="input-base !rounded-full pr-4 pl-10 py-2"
+              className="input-base !rounded-full text-right pr-4 pl-10 py-2 [&::-webkit-search-cancel-button]:hidden"
             />
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-warmgray" aria-hidden />
           </div>
