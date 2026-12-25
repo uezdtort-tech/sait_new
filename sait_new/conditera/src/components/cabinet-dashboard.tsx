@@ -6,6 +6,7 @@ import { useState } from 'react';
 import { toast } from 'sonner';
 import { apiGet, apiPost } from '@/lib/api-client';
 import { OrderActions } from '@/components/order-actions';
+import { ReorderButton, type ReorderItem } from '@/components/reorder-button';
 import { OrderServiceEco } from '@/components/order-service-eco';
 import { MomentsPanel } from '@/components/moments-panel';
 import { OrganizationPanel } from '@/components/organization-panel';
@@ -17,6 +18,7 @@ type Order = {
   fulfilment_photos?: { url: string; alt: string }[] | null;
   service_request?: { base_price_minor?: number; event_date?: string | null; participants?: number | null; wish?: string; ref_urls?: string[]; selected_options?: { name: string; price_minor: number; note?: string }[]; agreed_terms?: string; agreed_lead?: string; agreed_message?: string } | null;
   proposal?: { price_minor: number; lead_note: string | null; terms: string; message: string | null; status: string; created_at: string } | null;
+  items?: ReorderItem[] | null;
 };
 
 const STATUS_LABELS: Record<string, string> = {
@@ -173,6 +175,10 @@ export function CabinetDashboard({ user, orders, loyaltyPoints, myProductsCount,
                     )}
                     {!['requested', 'negotiating'].includes(o.status) && (
                       <span className="font-bold text-graphite">{new Intl.NumberFormat('ru-RU', { style: 'currency', currency: 'RUB', maximumFractionDigits: 0 }).format(o.total_minor / 100)}</span>
+                    )}
+                    {/* Повтор заказа: покупатель товарного заказа кладёт тот же состав в корзину */}
+                    {o.my_role === 'client' && o.kind === 'cart' && o.items && o.items.length > 0 && (
+                      <ReorderButton items={o.items} />
                     )}
                   </div>
                 </div>

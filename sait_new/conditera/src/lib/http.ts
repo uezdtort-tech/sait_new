@@ -83,13 +83,18 @@ const buckets = globalBuckets.__conditeraRateBuckets ?? new Map<string, Bucket>(
 globalBuckets.__conditeraRateBuckets = buckets;
 
 export function rateLimit(key: string, limit: number, windowMs: number): { allowed: boolean; retryAfterSec: number } {
+  // Множитель только для тестовых/разработческих контуров (CONDITERA_RATE_LIMIT_MULTIPLIER,
+  // задаётся в .env.local и в CI): e2e-прогоны бьют с одного IP и ловят честные 429.
+  // В production переменная не задаётся — лимиты ослабления не получают.
+  const multiplier = Math.max(1, Number(process.env.CONDITERA_RATE_LIMIT_MULTIPLIER) || 1);
+  const effectiveLimit = limit * multiplier;
   const now = Date.now();
   const b = buckets.get(key);
   if (!b || now - b.windowStart > windowMs) {
     buckets.set(key, { count: 1, windowStart: now });
     return { allowed: true, retryAfterSec: 0 };
   }
-  if (b.count >= limit) {
+  if (b.count >= effectiveLimit) {
     return { allowed: false, retryAfterSec: Math.ceil((b.windowStart + windowMs - now) / 1000) };
   }
   b.count++;

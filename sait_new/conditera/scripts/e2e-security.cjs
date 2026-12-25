@@ -5,6 +5,16 @@ const { chromium } = require('playwright');
 const { Client } = require('pg');
 
 const BASE = 'http://127.0.0.1:3000';
+// Множитель лимитов берём из .env.local сервера (dev/CI) или окружения — иначе тест не
+// переполнит окно лимита и не увидит честный 429 (см. CONDITERA_RATE_LIMIT_MULTIPLIER в http.ts).
+function envLocalOf(name) {
+  if (process.env[name]) return process.env[name];
+  try {
+    const { readFileSync } = require('node:fs');
+    const m = readFileSync(require('node:path').resolve(__dirname, '..', '.env.local'), 'utf8').match(new RegExp(`^${name}=(.*)$`, 'm'));
+    return m ? m[1].trim() : undefined;
+  } catch { return undefined; }
+}
 const OUT = '/tmp/e2e-security';
 require('fs').mkdirSync(OUT, { recursive: true });
 let failures = 0;
@@ -179,11 +189,14 @@ async function main() {
   const rl = [];
   const csrf0 = await fetch(`${BASE}/api/csrf`);
   const t0 = /conditera-csrf=([^;]+)/.exec(csrf0.headers.get('set-cookie') ?? '')?.[1] ?? '';
-  for (let i = 0; i < 12; i++) {
+  // Число попыток учитывает CONDITERA_RATE_LIMIT_MULTIPLIER (dev/CI поднимает лимиты ×N):
+  // тест обязан переполнить окно лимита и увидеть честный 429 в любой конфигурации.
+  const rlMultiplier = Math.max(1, Number(envLocalOf('CONDITERA_RATE_LIMIT_MULTIPLIER')) || 1);
+  for (let i = 0; i < 12 * rlMultiplier + 5; i++) {
     const r = await fetch(`${BASE}/api/auth/register`, { method: 'POST', headers: { 'content-type': 'application/json', cookie: `conditera-csrf=${t0}`, 'x-csrf-token': t0 }, body: JSON.stringify({ email: `rl-${i}@x.ru`, password: 'RateLimit123!', display_name: 'RL' }) });
     rl.push(r.status);
   }
-  check(rl.includes(429), `регистрация ограничена по частоте (429 присутствует: ${rl.join(',')})`);
+  check(rl.includes(429), `регистрация ограничена по частоте (429 присутствует: ${rl.filter((c) => c === 429).length}/${rl.length})`);
 
   await pg.end();
   await browser.close();

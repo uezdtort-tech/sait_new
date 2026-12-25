@@ -33,6 +33,7 @@ jobs:
       PGSUPERUSER: postgres
       JWT_SECRET: ci-only-secret-0123456789abcdef
       CONDITERA_ALLOW_DEV_SECRET: '1'
+      CONDITERA_RATE_LIMIT_MULTIPLIER: '10'
       APP_URL: http://127.0.0.1:3000
       BASE_URL: http://127.0.0.1:3000
     steps:

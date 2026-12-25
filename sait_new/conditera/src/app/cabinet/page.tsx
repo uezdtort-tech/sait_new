@@ -12,10 +12,12 @@ type ServiceRequestData = {
   agreed_terms?: string; agreed_lead?: string; agreed_message?: string;
 };
 type ProposalData = { price_minor: number; lead_note: string | null; terms: string; message: string | null; status: string; created_at: string };
+type ReorderItem = { productId: string; slug: string; title: string; priceMinor: number; qty: number; conditerId: string; conditerName: string };
 type OrderRow = {
   id: string; status: string; total_minor: string; counterparty: string; my_role: string; created_at: string;
   payment_method_hint: string | null; kind: 'cart' | 'service';
   service_request: ServiceRequestData | null; proposal: ProposalData | null;
+  items: ReorderItem[] | null;
 };
 
 export default async function CabinetPage() {
@@ -30,7 +32,15 @@ export default async function CabinetPage() {
                select op.price_minor, op.lead_note, op.terms, op.message, op.status, op.created_at
                from public.order_proposals op where op.order_id = o.id
                order by op.created_at desc limit 1
-             ) x) as proposal
+             ) x) as proposal,
+            (select coalesce(jsonb_agg(jsonb_build_object(
+               'productId', oi.product_id, 'slug', p.slug, 'title', oi.title_snapshot,
+               'priceMinor', oi.unit_price_minor, 'qty', oi.qty,
+               'conditerId', o.conditer_id, 'conditerName', pr.display_name
+             )), '[]'::jsonb)
+             from public.order_items oi
+             left join public.products p on p.id = oi.product_id
+             where oi.order_id = o.id) as items
      from public.orders o
      join public.profiles pr on pr.id = case when o.client_id = $1 then o.conditer_id else o.client_id end
      where (o.client_id = $1 or o.conditer_id = $1)

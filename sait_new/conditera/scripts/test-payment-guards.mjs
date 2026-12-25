@@ -81,9 +81,12 @@ const CLIENT = { name: 'Тест Guards', phone: '+7 000 000-00-00' };
 
 async function main() {
   const client = await login('client@conditera.ru');
-  const conditer = await login('anna@conditera.ru');
-  const products = await pg(`select id, conditer_id from public.products where kind='good' and is_active and moderation_state='approved' limit 1`);
+  // Кондитер определяется владельцем продукта (каталог расширяется — жёсткая привязка к Anna не гарантирована)
+  const products = await pg(`select p.id, p.conditer_id, u.email as conditer_email from public.products p
+    join public.profiles pr on pr.id = p.conditer_id join auth.users u on u.id = pr.id
+    where p.kind='good' and p.is_active and p.moderation_state='approved' limit 1`);
   const conditerId = products[0].conditer_id;
+  const conditer = await login(products[0].conditer_email);
   const otherConditer = await pg(
     `select u.id from auth.users u join public.user_roles ur on ur.user_id = u.id join public.roles r on r.id = ur.role_id
      where r.slug = 'conditer' and u.id <> $1 and u.email like '%@conditera.ru' limit 1`, [conditerId]);
@@ -92,9 +95,11 @@ async function main() {
   // ---- Сценарий 1: переход и повторные вызовы (нормальный путь + гонки) ----
   const o1 = await createOrder(client, products[0].id, CLIENT);
   created.push(o1);
-  await api(conditer, 'POST', `/api/orders/${o1}/status`, { status: 'awaiting_payment' });
+  const s1 = await api(conditer, 'POST', `/api/orders/${o1}/status`, { status: 'awaiting_payment' });
+  if (!s1.body?.ok) console.error('[diag] awaiting_payment:', s1.status, JSON.stringify(s1.body).slice(0, 160));
 
   const rep1 = await api(client, 'POST', `/api/orders/${o1}/payment/report`, { comment: 'СБП 14:05, 1990.00 ₽' });
+  if (!rep1.body?.ok) console.error('[diag] report:', rep1.status, JSON.stringify(rep1.body).slice(0, 160));
   check(rep1.status === 200 && rep1.body?.data?.status === 'payment_reported', 'заявление о переводе принято (200, payment_reported)');
 
   const rep2 = await api(client, 'POST', `/api/orders/${o1}/payment/report`, { comment: 'повтор того же заявления' });

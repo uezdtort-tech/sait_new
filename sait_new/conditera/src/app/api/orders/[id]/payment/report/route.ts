@@ -25,7 +25,11 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
       );
       if (!order) return HTTP.notFound('Заказ не найден');
       if (order.client_id !== user.id) return HTTP.forbidden('Заявление об оплате делает только покупатель заказа');
-      if (order.status !== 'awaiting_payment') {
+      // Два легальных исходных состояния (единая модель, ТЗ §11):
+      // 'awaiting_payment' — товарный заказ (принят кондитером без предложения);
+      // 'confirmed' — услуга/индивидуальный заказ после decision accept (состав, цена
+      // и срок согласованы через order_proposals). Заявление о переводе легально из обоих.
+      if (order.status !== 'awaiting_payment' && order.status !== 'confirmed') {
         return HTTP.conflict('Заказ не находится в состоянии ожидания оплаты', 'ORDER_STATE_CONFLICT', { current_state: order.status });
       }
 
@@ -35,7 +39,7 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
         // аудит не дублируются (ранее вставка истории выполнялась безусловно).
         const transition = await c.query(
           `update public.orders set status = 'payment_reported', payment_reported_at = now(), updated_at = now()
-           where id = $1 and status = 'awaiting_payment'
+           where id = $1 and status in ('awaiting_payment', 'confirmed')
            returning id`,
           [id]
         );

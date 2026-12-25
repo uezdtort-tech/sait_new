@@ -6,7 +6,7 @@
 import { readFileSync, existsSync, appendFileSync, mkdirSync } from 'node:fs';
 import { Pool } from 'pg';
 
-const ROOT = '/home/z/my-project/conditera';
+const ROOT = new URL('../../', import.meta.url).pathname.replace(/\/$/, '');
 function envOf(name) {
   if (process.env[name]) return process.env[name];
   const p = `${ROOT}/.env.local`;
