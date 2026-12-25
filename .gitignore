@@ -1,2 +1,7 @@
 skills/
 node_modules/
+
+# локальные артефакты проекта Conditera
+sait_new/conditera/.next/
+sait_new/conditera/.env.local
+sait_new/conditera/tsconfig.tsbuildinfo
