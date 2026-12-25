@@ -16,7 +16,7 @@ type WishInput = {
   answer?: string; // ответ на уточняющий вопрос — присоединяется к описанию
 };
 
-type Item = { id: string; slug: string; title: string; price_minor: number; photo: string; conditer_name: string; city: string | null; kind: 'good' | 'service'; over_budget: boolean };
+type Item = { id: string; slug: string; title: string; price_minor: number; photo: string; conditer_name: string; city: string | null; kind: 'good' | 'service'; over_budget: boolean; over_amount: number; min_lead_hours: number | null; fits_date: boolean | null };
 
 // Реальная календарная дата (отбрасывает 2026-02-31 и подобное — до попадания в PostgreSQL)
 function isValidCalendarDate(s: string): boolean {
@@ -42,7 +42,7 @@ function patternsFrom(text: string): string[] {
   return [...set].slice(0, 10);
 }
 
-async function findItems(kind: 'good' | 'service', patterns: string[], budgetMinor: number | null, city: string | null, limit = 4): Promise<Item[]> {
+async function findItems(kind: 'good' | 'service', patterns: string[], budgetMinor: number | null, city: string | null, hoursLeft: number | null, limit = 4): Promise<Item[]> {
   if (patterns.length === 0) return [];
   const args: unknown[] = [kind];
   const scoreParts: string[] = [];
@@ -63,9 +63,14 @@ async function findItems(kind: 'good' | 'service', patterns: string[], budgetMin
   const budgetPart = budgetMinor
     ? `, (p.price_minor > ${Math.round(budgetMinor)}) asc, abs(p.price_minor - ${Math.round(budgetMinor)})`
     : '';
+  // Дата подбора: изделие успевает к событию, если срок изготовления (мин.) покрывается оставшимися часами.
+  // Слоты кондитера платформа не резервирует — флаг честный ориентир, окончательно подтверждает исполнитель.
+  const fitsSel = hoursLeft != null
+    ? `, case when p.min_lead_hours is null then null when (${hoursLeft} * 60) >= p.min_lead_hours then true else false end as fits_date`
+    : ', null::boolean as fits_date';
   const sql = `
-    select p.id, p.slug, p.title, p.price_minor, coalesce(p.photos->0->>'url', '/products/bento-malenkiy.svg') as photo,
-           p.kind, pr.display_name as conditer_name, pr.city${overSel},
+    select p.id, p.slug, p.title, p.price_minor, p.min_lead_hours, coalesce(p.photos->0->>'url', '/products/bento-malenkiy.svg') as photo,
+           p.kind, pr.display_name as conditer_name, pr.city${overSel}${fitsSel},
            (${scoreParts.join(' + ')}) as score
     from public.products p
     join public.profiles pr on pr.id = p.conditer_id
@@ -76,7 +81,14 @@ async function findItems(kind: 'good' | 'service', patterns: string[], budgetMin
     order by score desc${budgetPart}, p.created_at desc
     limit ${limit}`;
   const { rows } = await withTransaction(async (c) => c.query<Item & { score: number }>(sql, args));
-  return rows.map(({ score: _score, ...item }) => ({ ...item, price_minor: Number(item.price_minor), over_budget: Boolean(item.over_budget) }));
+  return rows.map(({ score: _score, ...item }) => ({
+    ...item,
+    price_minor: Number(item.price_minor),
+    over_budget: Boolean(item.over_budget),
+    over_amount: budgetMinor != null ? Math.max(0, Number(item.price_minor) - Math.round(budgetMinor)) : 0,
+    min_lead_hours: item.min_lead_hours == null ? null : Number(item.min_lead_hours),
+    fits_date: item.fits_date == null ? null : Boolean(item.fits_date),
+  }));
 }
 
 export async function POST(req: Request) {
@@ -97,6 +109,10 @@ export async function POST(req: Request) {
       }
       const eventDate = body?.event_date && isValidCalendarDate(body.event_date) ? body.event_date : null;
       if (body?.event_date && eventDate == null) return HTTP.badRequest('Дата события: укажите реальную календарную дату');
+      // Прошедшие даты не допускаются: невозможное событие, честная ошибка вместо подбора
+      const todayUtc = new Date().toISOString().slice(0, 10);
+      if (eventDate != null && eventDate < todayUtc) return HTTP.badRequest('Дата события уже прошла — укажите будущую дату');
+      const hoursLeft = eventDate != null ? Math.max(0, Math.floor((Date.parse(`${eventDate}T00:00:00Z`) - Date.now()) / 3_600_000)) : null;
       const city = body?.city?.trim().slice(0, 80) || null;
       const refUrls = Array.isArray(body?.ref_urls) ? body.ref_urls.filter((u) => typeof u === 'string' && u.startsWith('/uploads/')).slice(0, 3) : [];
       const fullText = (text + (body?.answer?.trim() ? `\n${body.answer.trim()}` : '')).slice(0, 2200);
@@ -105,14 +121,14 @@ export async function POST(req: Request) {
 
       // Мягкий фильтр по городу: сначала «свой» город, при пустоте — вся платформа
       let [products, services] = await Promise.all([
-        findItems('good', patterns, budgetMinor, city),
-        findItems('service', patterns, budgetMinor, city),
+        findItems('good', patterns, budgetMinor, city, hoursLeft),
+        findItems('service', patterns, budgetMinor, city, hoursLeft),
       ]);
       let otherCity = false;
       if ((products.length === 0 && services.length === 0) && city) {
         [products, services] = await Promise.all([
-          findItems('good', patterns, budgetMinor, null),
-          findItems('service', patterns, budgetMinor, null),
+          findItems('good', patterns, budgetMinor, null, hoursLeft),
+          findItems('service', patterns, budgetMinor, null, hoursLeft),
         ]);
         otherCity = products.length > 0 || services.length > 0;
       }
@@ -132,9 +148,16 @@ export async function POST(req: Request) {
             : ` Все найденные варианты соответствуют бюджету.`
           : ` Вариантов в указанном бюджете не нашлось — показаны ближайшие по смыслу; итоговую цену на индивидуальный заказ кондитер назовёт при согласовании.`
         : '';
-      // Дата — пожелание для согласования (ТЗ §6.6), не гарантия слота
+      // Дата — реальный ориентир срока изготовления (ТЗ §6.6): чьё min_lead_hours не покрывается
+      // оставшимися часами — честно помечается; слоты кондитера платформа не резервирует.
+      const allItems = [...products, ...services];
+      const notFitting = allItems.filter((p) => p.fits_date === false);
       const dateNote = eventDate
-        ? ` Дата ${new Date(`${eventDate}T00:00:00Z`).toLocaleDateString('ru-RU')} передана исполнителям как пожелание: возможность выполнить к этому сроку кондитер подтверждает при согласовании — свободные слоты платформа не проверяет.`
+        ? notFitting.length === 0
+          ? ` К дате ${new Date(`${eventDate}T00:00:00Z`).toLocaleDateString('ru-RU')} найденные варианты успевают по заявленному сроку изготовления. Фактическую возможность кондитер подтверждает при согласовании — свободные слоты платформа не проверяет.`
+          : notFitting.length === allItems.length
+            ? ` Честно: к дате ${new Date(`${eventDate}T00:00:00Z`).toLocaleDateString('ru-RU')} ни один из найденных вариантов не успевает по сроку изготовления. Увеличьте срок, выберите изделие с меньшим сроком или запросите индивидуальный заказ.`
+            : ` К дате ${new Date(`${eventDate}T00:00:00Z`).toLocaleDateString('ru-RU')} успевают не все варианты: ${notFitting.length} отмечены как не успевающие по сроку изготовления. Фактическую возможность кондитер подтверждает при согласовании.`
         : '';
 
       const summaryByIntent: Record<string, string> = {

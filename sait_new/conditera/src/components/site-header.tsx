@@ -36,6 +36,10 @@ export function SiteHeader({ items, user }: { items: HeaderItem[]; user: HeaderU
   const [mobileOpen, setMobileOpen] = useState(false);
 
   const bySlug = new Map(items.map((i) => [i.slug, i]));
+  // Ролевая навигация (ТЗ §10): «Мастерская» видна только исполнителям/админам —
+  // скрытие пункта не заменяет серверную проверку на /workshop (там отдельный guard).
+  const isPro = Boolean(user?.roles.some((r) => ['conditer', 'studio', 'admin', 'super_admin'].includes(r)));
+  if (!isPro) bySlug.delete('menu-workshop');
   const primary = PRIMARY.map((s) => bySlug.get(s)).filter(Boolean) as HeaderItem[];
   // Активная мобильная пилюля может лежать за краем скролл-полосы — выводим её в видимую область
   const activePillRef = useRef<HTMLAnchorElement | null>(null);

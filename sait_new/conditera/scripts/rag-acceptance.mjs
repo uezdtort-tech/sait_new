@@ -6,7 +6,7 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync, existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 
-const ROOT = '/home/z/my-project/conditera';
+const ROOT = resolve(import.meta.dirname, '..'); // корень conditera в репозитории
 const env = {};
 const envPath = resolve(ROOT, '.env.local');
 if (existsSync(envPath)) {

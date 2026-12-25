@@ -19,7 +19,8 @@
     "test:e2e": "node scripts/e2e-all.mjs",
     "test:seo": "node scripts/seo-tests.mjs",
     "test:flow": "node scripts/e2e-orders-flow.cjs",
-    "test:payments": "node scripts/test-payment-guards.mjs"
+    "test:payments": "node scripts/test-payment-guards.mjs",
+    "test:e2e:pw": "playwright test"
   },
   "dependencies": {
     "@tanstack/react-query": "^5.62.0",
@@ -42,7 +43,7 @@
   },
   "devDependencies": {
     "@eslint/eslintrc": "^3.3.7",
-    "@playwright/test": "1.52.0",
+    "@playwright/test": "^1.52.0",
     "@tailwindcss/postcss": "^4.3.5",
     "@types/bcryptjs": "^2.4.6",
     "@types/node": "^24.0.0",

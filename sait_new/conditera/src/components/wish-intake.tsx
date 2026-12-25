@@ -12,7 +12,7 @@ import { money } from '@/lib/money';
 import { toast } from 'sonner';
 import { Loader2, Sparkles, Wand2 } from 'lucide-react';
 
-type Item = { id: string; slug: string; title: string; price_minor: number; photo: string; conditer_name: string; city: string | null; kind: 'good' | 'service'; over_budget?: boolean };
+type Item = { id: string; slug: string; title: string; price_minor: number; photo: string; conditer_name: string; city: string | null; kind: 'good' | 'service'; over_budget?: boolean; over_amount?: number; min_lead_hours?: number | null; fits_date?: boolean | null };
 
 type MatchResult = {
   wish_id?: string | null;
@@ -171,7 +171,19 @@ export function WishIntake({ defaultCity, authorized, initialText, initialWish }
                       <Link href={`/product/${encodeURIComponent(p.slug)}`} className="line-clamp-1 text-sm font-semibold text-graphite hover:text-berry">{p.title}</Link>
                       <p className="mt-0.5 text-xs text-warmgray">{p.conditer_name}{p.city ? ` · ${p.city}` : ''}</p>
                       <p className="mt-1 font-bold text-graphite">{money(p.price_minor)}</p>
-                      {p.over_budget && <p className="mt-0.5 text-[11px] text-amber-700">Дороже указанного бюджета</p>}
+                      {p.over_budget ? (
+                        <p className="mt-0.5 text-[11px] text-amber-700">
+                          Дороже указанного бюджета{p.over_amount ? ` на ${money(p.over_amount)}` : ''}
+                        </p>
+                      ) : null}
+                      {p.fits_date === false && (
+                        <p className="mt-0.5 text-[11px] text-red-700">
+                          Не успеет к дате{p.min_lead_hours ? ` (срок от ${p.min_lead_hours} ч)` : ''}
+                        </p>
+                      )}
+                      {p.min_lead_hours != null && p.fits_date !== false && p.min_lead_hours > 0 && (
+                        <p className="mt-0.5 text-[11px] text-warmgray">Срок изготовления: от {p.min_lead_hours} ч</p>
+                      )}
                     </div>
                   </article>
                 ))}
@@ -193,6 +205,14 @@ export function WishIntake({ defaultCity, authorized, initialText, initialWish }
                       <Link href={`/product/${encodeURIComponent(s.slug)}`} className="line-clamp-1 text-sm font-semibold text-graphite hover:text-berry">{s.title}</Link>
                       <p className="text-xs text-warmgray">{s.conditer_name}{s.city ? ` · ${s.city}` : ''}</p>
                       <p className="text-sm text-graphite">от {money(s.price_minor)}</p>
+                      {s.over_budget ? (
+                        <p className="text-[11px] text-amber-700">
+                          Дороже бюджета{s.over_amount ? ` на ${money(s.over_amount)}` : ''}
+                        </p>
+                      ) : null}
+                      {s.fits_date === false && (
+                        <p className="text-[11px] text-red-700">Не успеет к дате{s.min_lead_hours ? ` (срок от ${s.min_lead_hours} ч)` : ''}</p>
+                      )}
                     </div>
                     <Link href={`/product/${encodeURIComponent(s.slug)}`} className="rounded-lg bg-berry px-3 py-2 text-xs font-medium text-white hover:bg-berry-deep">Заказать услугу</Link>
                   </article>

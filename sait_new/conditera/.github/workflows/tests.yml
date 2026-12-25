@@ -1,0 +1,96 @@
+# CI Conditera (ТЗ §12–13): полная проверка на каждом push/PR.
+# БД — сервис-контейнер PostgreSQL 17 + pgvector (та же целевая платформа, что и в production).
+# Сценарий: зависимости → миграции на чистой БД → seed → сборка → unit → payment guards →
+# Playwright E2E (полный покупательский путь desktop + mobile) → RAG приёмка.
+name: conditera-tests
+
+on:
+  push:
+    branches: ['feat/**', 'main']
+  pull_request:
+    branches: ['main']
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: pgvector/pgvector:pg17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      PGHOST: 127.0.0.1
+      PGPORT: '5432'
+      PGDATABASE: conditera
+      PGSUPERUSER: postgres
+      JWT_SECRET: ci-only-secret-0123456789abcdef
+      CONDITERA_ALLOW_DEV_SECRET: '1'
+      APP_URL: http://127.0.0.1:3000
+      BASE_URL: http://127.0.0.1:3000
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: conditera/package-lock.json
+      - name: Зависимости
+        working-directory: conditera
+        run: npm ci
+      - name: TypeScript
+        working-directory: conditera
+        run: npm run typecheck
+      - name: Lint
+        working-directory: conditera
+        run: npm run lint
+      - name: Схема БД из миграций + демо-данные
+        working-directory: conditera
+        run: |
+          # Роли контуров (в dev их создаёт db:bootstrap/initdb-контур; в CI — сервис-контейнер)
+          psql -h 127.0.0.1 -U postgres -d postgres -tAc "select 1 from pg_roles where rolname='conditera_app'" | grep -q 1 || psql -h 127.0.0.1 -U postgres -d postgres -c "create role conditera_app nologin; create role conditera_migrator login; create role anon nologin; create role authenticated nologin; create role service_role nologin; create role authenticator nologin; grant anon, authenticated, service_role to authenticator; grant service_role to conditera_app with inherit true"
+          npm run db:migrate
+          npm run db:seed
+      - name: Сборка
+        working-directory: conditera
+        run: npm run build
+      - name: Запуск приложения
+        working-directory: conditera
+        run: |
+          nohup npx next start -H 127.0.0.1 -p 3000 > app.log 2>&1 &
+          for i in $(seq 1 30); do
+            curl -sf http://127.0.0.1:3000/ > /dev/null && break
+            sleep 2
+          done
+          curl -sf http://127.0.0.1:3000/ > /dev/null || (cat app.log && exit 1)
+      - name: Unit-тесты
+        working-directory: conditera
+        run: npm test
+      - name: Guards прямого расчёта
+        working-directory: conditera
+        run: npm run test:payments
+      - name: Полный сценарий двух ролей (Playwright, библиотечный)
+        working-directory: conditera
+        run: npm run test:flow
+      - name: Playwright E2E (desktop + mobile)
+        working-directory: conditera
+        run: |
+          npx playwright install chromium --with-deps
+          npx playwright test
+      - name: RAG приёмка
+        working-directory: conditera
+        run: node scripts/rag-index.mjs && node scripts/rag-acceptance.mjs
+      - name: Артефакты падений
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-failures
+          path: conditera/test-results/
+          retention-days: 7

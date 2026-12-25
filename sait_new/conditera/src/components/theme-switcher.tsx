@@ -14,8 +14,14 @@ export function ThemeSwitcher() {
   const boxRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
+    // Восстановление схемы после гидрации: inline-скрипт в <head> применяет data-scheme
+    // до отрисовки, но React 19 при гидрации снимает атрибуты <html>, отсутствующие в VDOM.
+    // Поэтому повторно применяем сохранённый выбор здесь — без вспышки дефолтной палитры.
     const stored = localStorage.getItem(SCHEME_KEY);
-    if (stored && isScheme(stored)) setScheme(stored);
+    if (stored && isScheme(stored)) {
+      setScheme(stored);
+      document.documentElement.dataset.scheme = stored;
+    }
   }, []);
 
   useEffect(() => {

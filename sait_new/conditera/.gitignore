@@ -13,3 +13,10 @@ runtime/pgvector-src/
 next-env.d.ts
 .zcode-site/
 runtime/pg
+
+# Playwright / сборка
+.test-results/
+test-results/
+playwright-report/
+tsconfig.tsbuildinfo
+*.tsbuildinfo

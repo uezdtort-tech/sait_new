@@ -4,6 +4,7 @@ import { query } from '@/lib/db';
 import { redirect } from 'next/navigation';
 import { money } from '@/lib/money';
 import { Wand2, ChevronRight } from 'lucide-react';
+import { WishDeleteButton } from '@/components/wish-delete-button';
 
 export const dynamic = 'force-dynamic';
 export const metadata = { title: 'Мои желания — Conditera' };
@@ -48,25 +49,28 @@ export default async function CabinetWishesPage() {
         <ul className="mt-6 space-y-3">
           {wishes.map((w) => (
             <li key={w.id}>
-              <Link href={`/cabinet/wishes/${w.id}`} className="card flex items-center gap-4 p-4 transition hover:border-berry/40">
-                {w.refs?.[0]?.url ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img src={w.refs[0].url} alt="Референс желания" className="h-14 w-14 shrink-0 rounded-xl border border-line object-cover" />
-                ) : (
-                  <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl bg-berry-tint"><Wand2 className="h-6 w-6 text-berry" aria-hidden /></span>
-                )}
-                <div className="min-w-0 flex-1">
-                  <p className="line-clamp-2 text-sm font-medium text-graphite">{w.text}</p>
-                  <p className="mt-1 text-xs text-warmgray">
-                    {new Date(w.created_at).toLocaleDateString('ru-RU')}
-                    {w.intent && ` · ${intentLabel[w.intent] ?? w.intent}`}
-                    {w.budget_minor ? ` · до ${money(Number(w.budget_minor))}` : ''}
-                    {w.city ? ` · ${w.city}` : ''}
-                    {w.event_date ? ` · ${new Date(`${w.event_date}T00:00:00Z`).toLocaleDateString('ru-RU')}` : ''}
-                  </p>
-                </div>
-                <ChevronRight className="h-4 w-4 shrink-0 text-warmgray" aria-hidden />
-              </Link>
+              <div className="card flex items-center gap-2 p-4 transition hover:border-berry/40">
+                <Link href={`/cabinet/wishes/${w.id}`} className="flex min-w-0 flex-1 items-center gap-4">
+                  {w.refs?.[0]?.url ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={w.refs[0].url} alt="Референс желания" className="h-14 w-14 shrink-0 rounded-xl border border-line object-cover" />
+                  ) : (
+                    <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl bg-berry-tint"><Wand2 className="h-6 w-6 text-berry" aria-hidden /></span>
+                  )}
+                  <span className="min-w-0 flex-1 block">
+                    <span className="line-clamp-2 block text-sm font-medium text-graphite">{w.text}</span>
+                    <span className="mt-1 block text-xs text-warmgray">
+                      {new Date(w.created_at).toLocaleDateString('ru-RU')}
+                      {w.intent && ` · ${intentLabel[w.intent] ?? w.intent}`}
+                      {w.budget_minor ? ` · до ${money(Number(w.budget_minor))}` : ''}
+                      {w.city ? ` · ${w.city}` : ''}
+                      {w.event_date ? ` · ${new Date(`${w.event_date}T00:00:00Z`).toLocaleDateString('ru-RU')}` : ''}
+                    </span>
+                  </span>
+                  <ChevronRight className="h-4 w-4 shrink-0 text-warmgray" aria-hidden />
+                </Link>
+                <WishDeleteButton wishId={w.id} />
+              </div>
             </li>
           ))}
         </ul>
