@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  :root {
+    --text: #2B2620; --text-sub: #6E6657; --bg: #FFFFFF; --border: #E7E0D6; --accent: #A52E50;
+    --connector: #A99C8C;
+  }
+  body { font-family: -apple-system, 'Segoe UI', 'Noto Sans', system-ui, sans-serif; background: var(--bg); color: var(--text); -webkit-font-smoothing: antialiased; }
+  #root { width: fit-content; min-width: 1120px; margin: 0 auto; padding: 48px 44px; background: #FDFCFA; }
+
+  .map-title { font-size: 24px; font-weight: 700; text-align: center; color: var(--text); }
+  .map-subtitle { font-size: 14px; color: var(--text-sub); text-align: center; margin: 10px 0 36px; max-width: 860px; margin-left: auto; margin-right: auto; line-height: 1.6; }
+
+  .layer { background: #F8F5F0; border-radius: 14px; padding: 18px 22px 16px; margin-bottom: 0; }
+  .layer-title { font-size: 17px; font-weight: 700; padding: 9px 16px; border-radius: 8px; margin-bottom: 12px; display: flex; justify-content: space-between; align-items: center; }
+  .layer-note { font-size: 12px; font-weight: 500; color: var(--text-sub); }
+  .cells { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+  .cells.c3 { grid-template-columns: repeat(3, 1fr); }
+  .cell { background: #FFFFFF; border: 1px solid var(--border); border-radius: 10px; padding: 10px 14px; }
+  .cell .c-title { font-size: 13.5px; font-weight: 600; color: var(--text); display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .cell .c-desc { font-size: 11.5px; color: var(--text-sub); margin-top: 3px; line-height: 1.5; }
+  .chip { flex-shrink: 0; font-size: 10.5px; font-weight: 600; padding: 2px 8px; border-radius: 999px; white-space: nowrap; }
+  .chip.on { background: #E7F1E7; color: #2F5D34; border: 1px solid #9CC49E; }
+  .chip.part { background: #F3ECD9; color: #7A5B1F; border: 1px solid #D6C289; }
+  .chip.slot { background: #EFEDEA; color: #6E6657; border: 1px solid #D4CFC7; }
+
+  /* Слои — единая тёплая тональность, нарастающая насыщенность кромки */
+  .l1 .layer-title { background: #F3EFE8; color: #4A4337; border-left: 4px solid #B9AC9A; }
+  .l2 .layer-title { background: #EFE9E0; color: #443C30; border-left: 4px solid #A99C8C; }
+  .l3 .layer-title { background: #EBE3D8; color: #3D362B; border-left: 4px solid #9A8C7E; }
+  .l4 .layer-title { background: #E7DED1; color: #373024; border-left: 4px solid #8B7D70; }
+  .l5 .layer-title { background: #E3D9CB; color: #312A1F; border-left: 4px solid #7C6E62; }
+  .l6 .layer-title { background: #DFD4C5; color: #2B251B; border-left: 4px solid #6D6054; }
+  .l7 .layer-title { background: #D5C9B8; color: #242016; border-left: 4px solid #A52E50; }
+
+  .arrow { text-align: center; color: var(--connector); font-size: 22px; line-height: 1; padding: 7px 0; }
+  .legend { display: flex; gap: 22px; justify-content: center; margin-top: 30px; padding: 13px 22px; background: #F8F5F0; border-radius: 10px; border: 1px solid var(--border); }
+  .legend .it { display: flex; align-items: center; gap: 7px; font-size: 12.5px; color: var(--text-sub); }
+</style>
+</head>
+<body>
+<div id="root">
+  <div class="map-title">Интеллектуальная экосистема Conditera — карта фактического устройства</div>
+  <div class="map-subtitle">Слои системы: от человека и его устройств до физических исполнителей и жизненного цикла ресурсов.
+  Статусы соответствуют состоянию кода на 21.12.2026: <b>работает</b> — проверено сквозными сценариями, <b>частично</b> — есть ядро без развёрнутого управления, <b>слот</b> — архитектурно предусмотрено, не реализовано.</div>
+
+  <div class="layer l1">
+    <div class="layer-title">1. Человек и устройства доступа <span class="layer-note">единый контекст задачи на любом устройстве</span></div>
+    <div class="cells">
+      <div class="cell"><div class="c-title">Смартфон / ПК / планшет <span class="chip on">работает</span></div><div class="c-desc">адаптивная вёрстка, проверено на 375–1366px, переполнение устранено</div></div>
+      <div class="cell"><div class="c-title">Голосовой AI-помощник <span class="chip on">работает</span></div><div class="c-desc">распознавание и синтез речи, история диалога</div></div>
+      <div class="cell"><div class="c-title">Тёмная тема / доступность <span class="chip on">работает</span></div><div class="c-desc">aria-атрибуты, контрастные состояния, focus-навигация</div></div>
+      <div class="cell"><div class="c-title">Киоски, авто, носимые <span class="chip slot">слот</span></div><div class="c-desc">та же модель объектов, отдельные представления</div></div>
+    </div>
+  </div>
+  <div class="arrow">↓</div>
+
+  <div class="layer l2">
+    <div class="layer-title">2. Цифровое пространство <span class="layer-note">отображает реальное состояние объектов</span></div>
+    <div class="cells">
+      <div class="cell"><div class="c-title">Каталог и карточки <span class="chip on">работает</span></div><div class="c-desc">категории, поиск, фильтры, города, избранное, корзина</div></div>
+      <div class="cell"><div class="c-title">Конструктор торта <span class="chip on">работает</span></div><div class="c-desc">ТЗ → проекты → офферы → приёмка → заказ</div></div>
+      <div class="cell"><div class="c-title">Кабинеты и заказы <span class="chip on">работает</span></div><div class="c-desc">покупатель, исполнитель, админ; автомат статусов на сервере</div></div>
+      <div class="cell"><div class="c-title">Планировщик событий <span class="chip on">работает</span></div><div class="c-desc">Personal Moments: планы, задачи, явный переход к заказу</div></div>
+      <div class="cell"><div class="c-title">Обслуживание заказа <span class="chip on">работает</span></div><div class="c-desc">service-треды чата обеих сторон заказа</div></div>
+      <div class="cell"><div class="c-title">Уведомления <span class="chip on">работает</span></div><div class="c-desc">in-app + email + Telegram, очередь с повторами</div></div>
+      <div class="cell"><div class="c-title">Сопутствующие товары <span class="chip on">работает</span></div><div class="c-desc">«С этим заказом» из контекста, реальные карточки</div></div>
+      <div class="cell"><div class="c-title">Реклама / тарифы <span class="chip slot">слот</span></div><div class="c-desc">коммерческие функции этапа 8</div></div>
+    </div>
+  </div>
+  <div class="arrow">↓</div>
+
+  <div class="layer l3">
+    <div class="layer-title">3. Интеллектуальные исполнители <span class="layer-note">полномочия, инструменты, ответственность</span></div>
+    <div class="cells c3">
+      <div class="cell"><div class="c-title">AI-помощник с правами роли <span class="chip on">работает</span></div><div class="c-desc">действия только через контролируемые инструменты, подтверждения</div></div>
+      <div class="cell"><div class="c-title">RAG-подсистема <span class="chip on">работает</span></div><div class="c-desc">источники, версии, фрагменты, pgvector, ACL по ролям</div></div>
+      <div class="cell"><div class="c-title">MCP-контур <span class="chip part">частично</span></div><div class="c-desc">инструменты с проверкой прав; продуктовый контур — в развитии</div></div>
+    </div>
+  </div>
+  <div class="arrow">↓</div>
+
+  <div class="layer l4">
+    <div class="layer-title">4. Физические исполнители <span class="layer-note">люди и оборудование — самостоятельные участники</span></div>
+    <div class="cells c3">
+      <div class="cell"><div class="c-title">Человек-исполнитель <span class="chip on">работает</span></div><div class="c-desc">кондитер: производство, фото готового, передача, подтверждение оплаты</div></div>
+      <div class="cell"><div class="c-title">Роботизированные комплексы <span class="chip slot">слот</span></div><div class="c-desc">исполнительные устройства как отдельная сущность, не «программный агент»</div></div>
+      <div class="cell"><div class="c-title">Телеметрия и подтверждения <span class="chip slot">слот</span></div><div class="c-desc">состояние, занятость, аварийные передачи человеку</div></div>
+    </div>
+  </div>
+  <div class="arrow">↓</div>
+
+  <div class="layer l5">
+    <div class="layer-title">5. Экономика и доверие <span class="layer-note">каждая операция имеет стороны, основание и подтверждение</span></div>
+    <div class="cells">
+      <div class="cell"><div class="c-title">Прямой расчёт <span class="chip on">работает</span></div><div class="c-desc">заявление оплаты ≠ поступление; подтверждает исполнитель</div></div>
+      <div class="cell"><div class="c-title">Бонусы и отзывы <span class="chip on">работает</span></div><div class="c-desc">начисления по подтверждённым правилам, отзывы после заказа</div></div>
+      <div class="cell"><div class="c-title">Споры <span class="chip on">работает</span></div><div class="c-desc">открытие стороной, решение администратора, журнал</div></div>
+      <div class="cell"><div class="c-title">Организации <span class="chip part">частично</span></div><div class="c-desc">создание, сотрудники; публикация от организации — в развитии</div></div>
+      <div class="cell"><div class="c-title">RLS и роли <span class="chip on">работает</span></div><div class="c-desc">30 ролей, 42 права, матрица 203, контуры БД</div></div>
+      <div class="cell"><div class="c-title">Аудит и журнал <span class="chip on">работает</span></div><div class="c-desc">аудит действий, история статусов, эко-журнал</div></div>
+      <div class="cell"><div class="c-title">Эскроу / эквайринг <span class="chip slot">слот</span></div><div class="c-desc">отключённые адаптеры будущего</div></div>
+      <div class="cell"><div class="c-title">Взаиморасчёты платформы <span class="chip slot">слот</span></div><div class="c-desc">комиссии, выплаты, тарифы</div></div>
+    </div>
+  </div>
+  <div class="arrow">↓</div>
+
+  <div class="layer l7">
+    <div class="layer-title">6. Жизненный цикл результата и ресурсов <span class="layer-note">не заканчивается передачей изделия</span></div>
+    <div class="cells c3">
+      <div class="cell"><div class="c-title">Передача и подтверждение <span class="chip on">работает</span></div><div class="c-desc">фото готового, передача, отзыв после завершения</div></div>
+      <div class="cell"><div class="c-title">Эко-журнал заказа <span class="chip on">работает</span></div><div class="c-desc">тара, упаковка, сортировка, переработка — факты от сторон</div></div>
+      <div class="cell"><div class="c-title">Обратная логистика и вторичные рынки <span class="chip slot">слот</span></div><div class="c-desc">приём, сортировка, восстановление, перепродажа</div></div>
+    </div>
+  </div>
+
+  <div class="legend">
+    <div class="it"><span class="chip on">работает</span> проверено сквозными сценариями</div>
+    <div class="it"><span class="chip part">частично</span> ядро работает, управление развивается</div>
+    <div class="it"><span class="chip slot">слот</span> архитектурно предусмотрено, не реализовано</div>
+  </div>
+</div>
+</body>
+</html>

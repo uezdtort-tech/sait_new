@@ -1,0 +1,206 @@
+@import "tailwindcss";
+
+/*
+  Дизайн-система Conditera по референсу (декабрь 2026):
+  Молочный #FAF7F2 · Графит #292725 · Ягодный #A52E50 · Пудровый #EAD9D9 · Тёплый серый #9C9580
+  Заголовки — антиква Playfair Display, интерфейсный текст — Geist, цены/числа — Geist Mono.
+*/
+@theme {
+  --color-milk: #FAF7F2;
+  --color-milk-deep: #F4EFE8;
+  --color-card: #FFFFFF;
+  --color-graphite: #292725;
+  --color-graphite-soft: #5A554F;
+  --color-berry: #A52E50;
+  --color-berry-deep: #8C2543;
+  --color-berry-tint: #F7E9EE;
+  --color-powder: #EAD9D9;
+  --color-powder-soft: #F6ECEC;
+  --color-warmgray: #9C9580;
+  --color-line: #EFE7DF;
+
+  --font-sans: var(--font-geist), -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+  --font-serif: var(--font-playfair), "Playfair Display", Georgia, serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  --radius-card: 16px;
+  --radius-pill: 999px;
+}
+
+:root {
+  --bg: #FAF7F2;
+  --fg: #292725;
+}
+
+html.dark {
+  --bg: #201D1B;
+  --fg: #F4EFE8;
+  /* Тёмные поверхности: та же система токенов, значения — затемнённые */
+  --color-milk: #201D1B;
+  --color-milk-deep: #2A2622;
+  --color-card: #262220;
+  --color-graphite: #F4EFE8;
+  --color-graphite-soft: #C9C2B8;
+  --color-powder: #3A3430;
+  --color-powder-soft: #332E29;
+  --color-line: #3B352F;
+  --color-warmgray: #8F887C;
+  --color-berry: #D4547A;
+  --color-berry-deep: #A52E50;
+  --color-berry-tint: #3C2A31;
+}
+
+/* ---------- Цветовые схемы (палитры). Схема = data-scheme на <html> ---------- */
+/* Меняется акцентная группа: berry (действия/ссылки), berry-tint (подложки), powder (чипы/скроллы) */
+html[data-scheme='caramel'] {
+  --color-berry: #B4691E; --color-berry-deep: #94560F; --color-berry-tint: #F7ECE2;
+  --color-powder: #EBDFD4; --color-powder-soft: #F5EDE4;
+}
+html[data-scheme='mint'] {
+  --color-berry: #2E7A5F; --color-berry-deep: #22604B; --color-berry-tint: #E7F2EE;
+  --color-powder: #D9E7E1; --color-powder-soft: #EFF6F3;
+}
+html[data-scheme='lavender'] {
+  --color-berry: #6D5BA8; --color-berry-deep: #584A8E; --color-berry-tint: #EEEAF7;
+  --color-powder: #E2DEED; --color-powder-soft: #F1EFF8;
+}
+html[data-scheme='cocoa'] {
+  --color-berry: #6B3F2E; --color-berry-deep: #56321F; --color-berry-tint: #F2E9E4;
+  --color-powder: #E5D8D0; --color-powder-soft: #F4ECE7;
+}
+/* Тёмный вариант схемы: акцент чуть светлее для контраста на тёмных поверхностях */
+html.dark[data-scheme='caramel'] { --color-berry: #E09A4E; --color-berry-deep: #B4691E; --color-berry-tint: #3A2E22; --color-powder: #3A3430; --color-powder-soft: #332E29; }
+html.dark[data-scheme='mint']    { --color-berry: #55B491; --color-berry-deep: #2E7A5F; --color-berry-tint: #22352D; --color-powder: #3A3430; --color-powder-soft: #332E29; }
+html.dark[data-scheme='lavender'] { --color-berry: #A08CD8; --color-berry-deep: #6D5BA8; --color-berry-tint: #302B3E; --color-powder: #3A3430; --color-powder-soft: #332E29; }
+html.dark[data-scheme='cocoa']   { --color-berry: #C08A6B; --color-berry-deep: #6B3F2E; --color-berry-tint: #3A2E27; --color-powder: #3A3430; --color-powder-soft: #332E29; }
+
+body {
+  background: var(--bg);
+  color: var(--fg);
+  font-family: var(--font-sans);
+}
+
+/* ---------- Доступность: видимый фокус для клавиатурной навигации (ТЗ §6) ---------- */
+:focus-visible {
+  outline: 2px solid var(--color-berry);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+/* В тёмной теме акцент уже контрастный — оставляем, но приглушаем offset-фон */
+html.dark :focus-visible {
+  outline-color: var(--color-berry);
+}
+
+/* Числовые показатели (цены, счётчики): Geist Mono по ТЗ §4.2 */
+.num {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Типографика референса: заголовки — антиква */
+.font-display {
+  font-family: var(--font-serif);
+  letter-spacing: -0.01em;
+}
+
+/* ---------- Компоненты референса ---------- */
+
+/* Основная кнопка: ягодная, скруглённая */
+.btn-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  background: var(--color-berry);
+  color: #fff;
+  border-radius: 12px;
+  padding: 10px 20px;
+  font-weight: 600;
+  font-size: 14px;
+  min-height: 44px;
+  transition: background 0.15s ease;
+}
+.btn-primary:hover { background: var(--color-berry-deep); }
+.btn-primary:disabled { opacity: 0.5; }
+
+/* Вторичная кнопка: контур ягодная */
+.btn-secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  background: transparent;
+  color: var(--color-berry);
+  border: 1.5px solid var(--color-berry);
+  border-radius: 12px;
+  padding: 9px 18px;
+  font-weight: 600;
+  font-size: 14px;
+  min-height: 44px;
+  transition: background 0.15s ease;
+}
+.btn-secondary:hover { background: var(--color-berry-tint); }
+
+/* Текстовая ссылка-действие */
+.link-action {
+  color: var(--color-berry);
+  font-weight: 600;
+  font-size: 14px;
+}
+.link-action:hover { text-decoration: underline; }
+
+/* Чип/фильтр */
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: var(--color-milk-deep);
+  color: var(--color-graphite);
+  border-radius: var(--radius-pill);
+  padding: 6px 14px;
+  font-size: 13px;
+  font-weight: 500;
+}
+.chip-active {
+  background: var(--color-berry);
+  color: #fff;
+}
+
+/* Поля ввода */
+.input-base {
+  width: 100%;
+  background: var(--color-card);
+  border: 1px solid var(--color-line);
+  border-radius: 12px;
+  padding: 10px 14px;
+  font-size: 14px;
+  color: var(--color-graphite);
+  outline: none;
+  transition: border-color 0.15s ease;
+}
+.input-base:focus { border-color: var(--color-berry); }
+.input-base::placeholder { color: var(--color-warmgray); }
+
+/* Карточка */
+.card {
+  background: var(--color-card);
+  border-radius: var(--radius-card);
+  border: 1px solid var(--color-line);
+}
+
+/* Длинные списки */
+.scroll-list {
+  max-height: 24rem;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-powder) transparent;
+}
+.scroll-list::-webkit-scrollbar { width: 8px; }
+.scroll-list::-webkit-scrollbar-thumb { background: var(--color-powder); border-radius: 8px; }
+
+/* Тач-цели ≥44px */
+.touch-target { min-height: 44px; min-width: 44px; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}

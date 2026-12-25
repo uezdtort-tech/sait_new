@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  :root { --text: #2B2620; --text-sub: #6E6657; --border: #E7E0D6; --connector: #A99C8C; }
+  body { font-family: -apple-system, 'Segoe UI', 'Noto Sans', system-ui, sans-serif; background: #FFFFFF; color: var(--text); -webkit-font-smoothing: antialiased; }
+  #root { width: fit-content; min-width: 1120px; margin: 0 auto; padding: 48px 44px; background: #FDFCFA; }
+  .map-title { font-size: 24px; font-weight: 700; text-align: center; }
+  .map-subtitle { font-size: 13.5px; color: var(--text-sub); text-align: center; margin: 10px auto 34px; max-width: 900px; line-height: 1.6; }
+
+  .phase { background: #F8F5F0; border-radius: 14px; padding: 18px 22px 16px; }
+  .phase-title { font-size: 16px; font-weight: 700; padding: 9px 16px; border-radius: 8px; margin-bottom: 12px; display: flex; justify-content: space-between; align-items: baseline; }
+  .phase-note { font-size: 12px; font-weight: 500; color: var(--text-sub); }
+  .rows { display: flex; flex-direction: column; gap: 8px; }
+  .row { display: grid; grid-template-columns: 30px 1fr 320px auto; align-items: center; gap: 12px; background: #FFF; border: 1px solid var(--border); border-radius: 9px; padding: 8px 14px; }
+  .num { width: 24px; height: 24px; line-height: 24px; text-align: center; border-radius: 50%; font-size: 12px; font-weight: 700; background: #EAE2D6; color: #4A4337; }
+  .step-title { font-size: 14px; font-weight: 600; }
+  .step-impl { font-size: 11.5px; color: var(--text-sub); line-height: 1.5; font-family: 'SF Mono', 'Cascadia Mono', Consolas, monospace; }
+  .status { justify-self: end; font-size: 10.5px; font-weight: 600; padding: 2px 9px; border-radius: 999px; white-space: nowrap; }
+  .s-on { background: #E7F1E7; color: #2F5D34; border: 1px solid #9CC49E; }
+  .s-part { background: #F3ECD9; color: #7A5B1F; border: 1px solid #D6C289; }
+  .s-slot { background: #EFEDEA; color: #6E6657; border: 1px solid #D4CFC7; }
+
+  .p1 .phase-title { background: #F3EFE8; color: #4A4337; border-left: 4px solid #B9AC9A; }
+  .p2 .phase-title { background: #EFE9E0; color: #443C30; border-left: 4px solid #A99C8C; }
+  .p3 .phase-title { background: #EBE3D8; color: #3D362B; border-left: 4px solid #9A8C7E; }
+  .p4 .phase-title { background: #E7DED1; color: #373024; border-left: 4px solid #8B7D70; }
+  .p5 .phase-title { background: #E3D9CB; color: #312A1F; border-left: 4px solid #A52E50; }
+  .arrow { text-align: center; color: var(--connector); font-size: 22px; padding: 7px 0; }
+  .legend { display: flex; gap: 22px; justify-content: center; margin-top: 30px; padding: 13px 22px; background: #F8F5F0; border-radius: 10px; border: 1px solid var(--border); }
+  .legend .it { display: flex; align-items: center; gap: 7px; font-size: 12.5px; color: var(--text-sub); }
+</style>
+</head>
+<body>
+<div id="root">
+  <div class="map-title">Сценарий «простой торт» — полный путь потребности в Conditera</div>
+  <div class="map-subtitle">Каждый шаг связан с фактической реализацией: компонент интерфейса → API → таблицы базы данных.
+  Отсутствующих звеньев в цепочке нет; пометка «слот» означает архитектурно предусмотренное расширение без кода.</div>
+
+  <div class="phase p1">
+    <div class="phase-title">Фаза I — Потребность <span class="phase-note">человек описывает желаемый результат</span></div>
+    <div class="rows">
+      <div class="row"><div class="num">1</div><div class="step-title">Формирует потребность: город, повод, пожелания</div><div class="step-impl">site-header CityPicker → GET /api/cities → cities</div><span class="status s-on">работает</span></div>
+      <div class="row"><div class="num">2</div><div class="step-title">Находит предложение в каталоге</div><div class="step-impl">catalog/page → catalogSearch → products, categories</div><span class="status s-on">работает</span></div>
+      <div class="row"><div class="num">3</div><div class="step-title">Конструктор: параметры, референсы, аллергии</div><div class="step-impl">cake-builder → /api/builder → cake_projects</div><span class="status s-on">работает</span></div>
+    </div>
+  </div>
+  <div class="arrow">↓</div>
+
+  <div class="phase p2">
+    <div class="phase-title">Фаза II — Предложение и согласование <span class="phase-note">исполнитель отвечает, условия фиксируются</span></div>
+    <div class="rows">
+      <div class="row"><div class="num">4</div><div class="step-title">Получает достоверный расчёт цены</div><div class="step-impl">server-side расчёт → order_items, total_minor</div><span class="status s-on">работает</span></div>
+      <div class="row"><div class="num">5</div><div class="step-title">Оффер исполнителя и выбор покупателем</div><div class="step-impl">builder офферы → cake_offers → приёмка</div><span class="status s-on">работает</span></div>
+      <div class="row"><div class="num">6</div><div class="step-title">Заказ создан, исполнитель принят</div><div class="step-impl">POST /api/orders → orders, order_items, idempotency</div><span class="status s-on">работает</span></div>
+    </div>
+  </div>
+  <div class="arrow">↓</div>
+
+  <div class="phase p3">
+    <div class="phase-title">Фаза III — Расчёт и производство <span class="phase-note">прямой расчёт без эскроу</span></div>
+    <div class="rows">
+      <div class="row"><div class="num">7</div><div class="step-title">Способ оплаты: СБП / карта / наличные</div><div class="step-impl">payment_method_hint → direct_settlements</div><span class="status s-on">работает</span></div>
+      <div class="row"><div class="num">8</div><div class="step-title">«Я оплатил» — заявление, не подтверждение</div><div class="step-impl">POST payment/report → status payment_reported</div><span class="status s-on">работает</span></div>
+      <div class="row"><div class="num">9</div><div class="step-title">Исполнитель подтверждает поступление</div><div class="step-impl">POST payment/confirm → payment_confirmed, outbox</div><span class="status s-on">работает</span></div>
+      <div class="row"><div class="num">10</div><div class="step-title">Производство: человек (или доступное оборудование)</div><div class="step-impl">статусы in_progress → ready; роботы — слот executor</div><span class="status s-part">человек ✓ / робот — слот</span></div>
+    </div>
+  </div>
+  <div class="arrow">↓</div>
+
+  <div class="phase p4">
+    <div class="phase-title">Фаза IV — Результат и передача <span class="phase-note">факты фиксируются обеими сторонами</span></div>
+    <div class="rows">
+      <div class="row"><div class="num">11</div><div class="step-title">Фото готового изделия, уведомление покупателю</div><div class="step-impl">upload → media, in_app_notifications</div><span class="status s-on">работает</span></div>
+      <div class="row"><div class="num">12</div><div class="step-title">Доставка или передача</div><div class="step-impl">ready → delivering → completed (по договорённости)</div><span class="status s-on">работает</span></div>
+      <div class="row"><div class="num">13</div><div class="step-title">Покупатель подтверждает получение, отзыв</div><div class="step-impl">review → reviews (после completed)</div><span class="status s-on">работает</span></div>
+    </div>
+  </div>
+  <div class="arrow">↓</div>
+
+  <div class="phase p5">
+    <div class="phase-title">Фаза V — Сопровождение и ресурсы <span class="phase-note">жизненный цикл после передачи</span></div>
+    <div class="rows">
+      <div class="row"><div class="num">14</div><div class="step-title">Обслуживание при необходимости</div><div class="step-impl">service-треды чата (chat_threads.kind=service, order_id)</div><span class="status s-on">работает</span></div>
+      <div class="row"><div class="num">15</div><div class="step-title">Упаковка, возвратная тара, отходы</div><div class="step-impl">eco_events: тара/упаковка/сортировка/переработка</div><span class="status s-on">работает</span></div>
+      <div class="row"><div class="num">16</div><div class="step-title">Обратная логистика и переработка — как сервис</div><div class="step-impl">слот: приём/сортировка/восстановление — будущие исполнители</div><span class="status s-slot">слот</span></div>
+    </div>
+  </div>
+
+  <div class="legend">
+    <div class="it"><span class="status s-on">работает</span> проверено e2e и в браузере</div>
+    <div class="it"><span class="status s-part">частично</span> работает в доступной части</div>
+    <div class="it"><span class="status s-slot">слот</span> архитектурно предусмотрено</div>
+  </div>
+</div>
+</body>
+</html>
