@@ -71,12 +71,12 @@ export function SiteHeader({ items, user }: { items: HeaderItem[]; user: HeaderU
   return (
     <>
     <header className="sticky top-0 z-40 bg-milk/95 backdrop-blur border-b border-line">
-      <div className="mx-auto flex max-w-7xl items-center gap-2 px-3 py-3 sm:gap-3 sm:px-4">
+      <div className="mx-auto flex max-w-7xl items-center gap-2 px-2 py-3 sm:gap-2.5 sm:px-4">
         {/* Лого: единый BrandLogo (light) — ссылка на главную; подпись скрыта < sm (компактная шапка) */}
         <BrandLogo as="link" variant="light" tagline="adaptive" className="shrink-0" />
 
         {/* Навигация: основные пилюли + dropdown-группы (desktop) */}
-        <nav aria-label="Основная навигация" className="hidden xl:flex items-center gap-1" onMouseLeave={() => setOpenGroup(null)}>
+        <nav aria-label="Основная навигация" className="hidden xl:flex items-center gap-0.5" onMouseLeave={() => setOpenGroup(null)}>
           {primary.map((m) => (
             <Link
               key={m.slug}
@@ -187,7 +187,8 @@ export function SiteHeader({ items, user }: { items: HeaderItem[]; user: HeaderU
               <Link href="/cabinet" className="rounded-full p-2 text-graphite-soft hover:bg-powder-soft touch-target" title="Личный кабинет" aria-label="Кабинет">
                 <UserRound className="h-5 w-5" />
               </Link>
-              <Link href="/cabinet/favorites" className="rounded-full p-2 text-graphite-soft hover:bg-powder-soft touch-target" title="Избранное" aria-label="Избранное">
+              {/* Избранное: иконка скрыта на <sm (переполнение 360px при входе); кабинет → раздел «Избранное» */}
+              <Link href="/cabinet/favorites" className="hidden sm:inline-flex rounded-full p-2 text-graphite-soft hover:bg-powder-soft touch-target" title="Избранное" aria-label="Избранное">
                 <Heart className="h-5 w-5" />
               </Link>
               <Link href="/checkout" className="relative rounded-full p-2 text-graphite-soft hover:bg-powder-soft touch-target" title="Корзина" aria-label="Корзина">
@@ -196,7 +197,9 @@ export function SiteHeader({ items, user }: { items: HeaderItem[]; user: HeaderU
                   <span className="absolute -right-0.5 -top-0.5 flex h-5 w-5 items-center justify-center rounded-full bg-berry text-[10px] font-bold text-white">{cartCount}</span>
                 )}
               </Link>
-              <span className="mx-1 hidden max-w-36 truncate text-sm text-graphite-soft xl:inline">{user.name}</span>
+              {/* Имя пользователя в шапке не показывается: при полном наборе иконок
+                  правый блок выталкивался за max-w-7xl (1523>1440 на xl, §8 — переполнение).
+                  Имя доступно в кабинете и мобильном меню; иконка кабинета имеет aria-label. */}
               <button onClick={logout} disabled={busy} className="rounded-full p-2 text-graphite-soft hover:bg-powder-soft touch-target" title="Выйти" aria-label="Выйти">
                 <LogOut className="h-5 w-5" />
               </button>

@@ -116,6 +116,18 @@ const checkWorkerHeartbeat: CheckFn = async () => {
   return res({ check_id: 'worker_heartbeat', group: 'technical', status: 'fail', severity: 'major', module: 'worker', message: `Outbox стоит ${Math.round(oldest / 60)} мин (${pending} событий)`, evidence: { pending, oldest_sec: oldest }, repro: 'npm run start:worker' }, d);
 };
 
+// Чат поддержки живёт в отдельном процессе (services/chat, :3030, публикуется через /socket.io).
+// Без него /support для авторизованных не работает, а остальные health-проверки этого не видят:
+// /api/health показывает лишь «feature configured», GET / остаётся 200. Проверяем реальный
+// handshake socket.io через gateway — как это делает браузер.
+const checkChatService: CheckFn = async () => {
+  const { r, d } = await ms(() => get('/socket.io/?EIO=4&transport=polling'));
+  const handshake = r.status === 200 && r.body.trimStart().startsWith('0{');
+  if (handshake) return res({ check_id: 'chat_service', group: 'technical', status: 'pass', message: `Chat-сервис отвечает (socket.io handshake, ${r.ms} мс)`, evidence: { status: r.status, ms: r.ms } }, d);
+  if (r.status >= 500) return res({ check_id: 'chat_service', group: 'technical', status: 'fail', severity: 'major', module: 'chat', message: `Chat-сервис не отвечает: gateway вернул ${r.status} — поддержка недоступна`, evidence: { status: r.status, body: r.body.slice(0, 200) }, repro: 'node services/chat/index.mjs (CHAT_PORT=3030)' }, d);
+  return res({ check_id: 'chat_service', group: 'technical', status: 'warn', message: `Chat-сервис ответил нестандартно: ${r.status} (ожидается handshake socket.io)`, evidence: { status: r.status, body: r.body.slice(0, 120) }, repro: 'node services/chat/index.mjs (CHAT_PORT=3030)' }, d);
+};
+
 const CRITICAL_TABLES = ['orders', 'order_items', 'order_proposals', 'direct_settlements', 'reviews', 'profiles', 'favorites', 'media'];
 const checkRlsEnabled: CheckFn = async () => {
   const { r, d } = await ms(() => query<{ tablename: string; rowsecurity: boolean }>(
@@ -408,6 +420,7 @@ export const CHECKS: CheckDef[] = [
   { id: 'pg_extensions', group: 'technical', title: 'Расширения схемы', fn: checkPgExtensions },
   { id: 'migrations_applied', group: 'technical', title: 'Миграции применены', fn: checkMigrationsApplied },
   { id: 'worker_heartbeat', group: 'technical', title: 'Outbox-воркер жив', fn: checkWorkerHeartbeat },
+  { id: 'chat_service', group: 'technical', title: 'Chat-сервис поддержки', fn: checkChatService },
   { id: 'transition_matrix', group: 'consistency', title: 'Матрица переходов статусов', fn: checkTransitionMatrix },
   { id: 'price_integrity', group: 'consistency', title: 'Сумма заказа = сумме позиций', fn: checkPriceIntegrity },
   { id: 'settlement_match', group: 'consistency', title: 'Суммы прямых расчётов', fn: checkSettlementMatch },
