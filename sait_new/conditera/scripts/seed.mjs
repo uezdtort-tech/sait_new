@@ -296,6 +296,9 @@ const MENU = [
   ['foot-partners', 'Партнёрам и бизнесу', '/partners', 'footer', 17], ['foot-suppliers', 'Поставщикам', '/partners#suppliers', 'footer', 18],
   ['foot-corporate', 'Корпоративным клиентам', '/partners#corporate', 'footer', 19], ['foot-couriers', 'Курьерам', '/partners#couriers', 'footer', 20],
   ['foot-reviews', 'Отзывы', '/reviews', 'footer', 21],
+  ['foot-promotions', 'Акции', '/promotions', 'footer', 22],
+  ['foot-certificates', 'Подарочные сертификаты', '/gift-certificates', 'footer', 23],
+  ['foot-blog', 'Блог', '/blog', 'footer', 24],
 ];
 for (const [slug, title, path, location, order] of MENU) {
   await up(`insert into public.menu_items(slug, title, path, location, sort_order, is_visible)

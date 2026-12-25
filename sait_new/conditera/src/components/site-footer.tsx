@@ -28,7 +28,7 @@ const GRAIN =
   "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E\")";
 
 const COLUMNS: { title: string; slugs: string[] }[] = [
-  { title: 'Покупателям', slugs: ['foot-wish', 'foot-catalog', 'foot-constructor', 'foot-conditers', 'foot-loyalty', 'foot-delivery', 'foot-faq'] },
+  { title: 'Покупателям', slugs: ['foot-wish', 'foot-catalog', 'foot-constructor', 'foot-conditers', 'foot-promotions', 'foot-certificates', 'foot-loyalty', 'foot-delivery', 'foot-faq', 'foot-blog'] },
   { title: 'Профессионалам', slugs: ['foot-for-pros', 'foot-workshop', 'foot-recipes', 'foot-loyalty-pro'] },
   { title: 'Партнёрам', slugs: ['foot-partners', 'foot-suppliers', 'foot-corporate', 'foot-couriers'] },
   { title: 'О платформе', slugs: ['foot-about', 'foot-reviews', 'foot-contact', 'foot-terms'] },

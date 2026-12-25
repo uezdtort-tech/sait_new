@@ -60,7 +60,7 @@ export default function PartnersPage() {
             { id: 'corporate', icon: Building2, title: 'Корпоративные заказы', text: 'Регулярные поставки десертов в офисы и крупные мероприятия: тарифы, документы, централизованная оплата — отдельного контура ещё нет.', anchor: 'corporate' },
             { id: 'venues', icon: MapPin, title: 'Площадки для праздников', text: 'Залы, лофты и детские студии рядом с десертом: бронирование площадки и торта в одном запросе.', anchor: 'venues' },
             { id: 'couriers', icon: RefreshCcw, title: 'Курьерская и логистическая сеть', text: 'Сегодня доставка согласуется с кондитером напрямую. Сеть проверенных курьеров с термоконтейнерами — в проектировании.', anchor: 'couriers' },
-            { id: 'certificates', icon: Gift, title: 'Подарочные сертификаты', text: 'Электронные сертификаты разных номиналов к любой карточке платформы — появится вместе с платёжным контуром.', anchor: 'certificates' },
+            { id: 'certificates', icon: Gift, title: 'Подарочные сертификаты', text: 'Электронные сертификаты разных номиналов к любой карточке платформы — появится вместе с платёжным контуром.', anchor: 'certificates', href: '/gift-certificates' },
             { id: 'telegram', icon: Send, title: 'Telegram-канал и бот', text: 'Уведомления о статусах заказов и напоминания о праздниках в мессенджере — в разработке.', anchor: 'telegram' },
           ].map((d) => {
             const Icon = d.icon;
@@ -69,6 +69,9 @@ export default function PartnersPage() {
                 <p className="flex items-center gap-2 font-semibold text-graphite-soft"><Icon className="h-5 w-5 text-warmgray" aria-hidden /> {d.title}</p>
                 <p className="mt-2 text-sm leading-relaxed text-graphite-soft">{d.text}</p>
                 <span className="mt-3 inline-block rounded-full bg-amber-100 px-3 py-1 text-xs font-semibold text-amber-800">В развитии</span>
+                {'href' in d && d.href && (
+                  <Link href={d.href} className="link-action ml-3 inline-block text-xs">Подробнее →</Link>
+                )}
               </div>
             );
           })}

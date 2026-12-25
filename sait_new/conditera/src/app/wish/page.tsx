@@ -49,6 +49,8 @@ export default async function WishPage({ searchParams }: { searchParams: Promise
 
   return (
     <div className="mx-auto max-w-4xl px-4 py-6">
+      {/* h1 на уровне страницы: WishIntake — компонент подбора, заголовок несёт SEO и структурную роль (§7) */}
+      <h1 className="mb-4 text-2xl font-bold text-graphite">Опишите желание</h1>
       <WishIntake
         defaultCity={profile?.city ?? null}
         authorized={Boolean(user)}

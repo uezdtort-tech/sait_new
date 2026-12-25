@@ -17,22 +17,22 @@ const nextConfig: NextConfig = {
   },
   // Маршруты предыдущей версии платформы: корректное перенаправление на содержательные
   // страницы обновлённого проекта (ТЗ 2.1.8–2.1.9). Фиктивные витрины старой версии
-  // (тендеры, сертификаты, decor-shop и пр.) ведут на честные разделы /partners.
+  // (тендеры, decor-shop и пр.) ведут на честные разделы /partners.
+  // /promotions, /blog, /gift-certificates здесь НЕ редиректятся: пути теперь заняты
+  // реальными страницами-направлениями «В развитии» (ТЗ §9-§10, восстановление полезных
+  // разделов старой витрины без фиктивного содержимого).
   async redirects() {
     return [
       { source: '/cake-builder', destination: '/constructor', permanent: true },
       { source: '/confectioners', destination: '/conditers', permanent: true },
       { source: '/services-shop', destination: '/catalog?type=service', permanent: true },
       { source: '/ready-made', destination: '/catalog', permanent: true },
-      { source: '/promotions', destination: '/catalog', permanent: true },
-      { source: '/blog', destination: '/recipes', permanent: true },
       { source: '/for-suppliers', destination: '/partners#suppliers', permanent: true },
       { source: '/decor-shop', destination: '/partners#suppliers', permanent: true },
       { source: '/supplier-shop', destination: '/partners#suppliers', permanent: true },
       { source: '/venues', destination: '/partners#venues', permanent: true },
       { source: '/corporate-events', destination: '/partners#corporate', permanent: true },
       { source: '/tenders', destination: '/partners#corporate', permanent: true },
-      { source: '/gift-certificates', destination: '/partners#certificates', permanent: true },
       { source: '/telegram-bot', destination: '/partners#telegram', permanent: true },
       { source: '/dashboard', destination: '/cabinet', permanent: true },
       { source: '/help', destination: '/faq', permanent: true },
