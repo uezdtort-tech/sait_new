@@ -21,7 +21,7 @@ const KIND_RU: Record<string, string> = { shape: 'форма', base: 'основ
 
 export function AdminPanel() {
   const qc = useQueryClient();
-  const [tab, setTab] = useState<'users' | 'dictionary' | 'moderation' | 'audit' | 'disputes'>('users');
+  const [tab, setTab] = useState<'users' | 'dictionary' | 'moderation' | 'audit' | 'disputes' | 'health'>('users');
   const [q, setQ] = useState('');
   const [newComp, setNewComp] = useState({ kind: 'decor', name: '', slug: '', price: '', unit: 'fixed' });
 
@@ -70,7 +70,7 @@ export function AdminPanel() {
   });
 
   const allRoles = users.data?.ok ? users.data.data.all_roles : [];
-  const TABS = [['users', 'Пользователи'], ['dictionary', 'Словарь конструктора'], ['moderation', 'Модерация'], ['disputes', 'Споры'], ['audit', 'Аудит']] as const;
+  const TABS = [['users', 'Пользователи'], ['dictionary', 'Словарь конструктора'], ['moderation', 'Модерация'], ['disputes', 'Споры'], ['audit', 'Аудит'], ['health', 'Центр качества']] as const;
 
   return (
     <div>
@@ -204,6 +204,13 @@ export function AdminPanel() {
               </div>
             ))}
           </div>
+        </div>
+      )}
+
+      {tab === 'health' && (
+        <div className="mt-4 space-y-4">
+          <p className="text-sm text-graphite-soft">Полный центр — технические проверки, согласованность UI/API/БД, сценарии, безопасность, очередь исправлений и ИИ-адаптеры.</p>
+          <a href="/admin/health" className="inline-flex items-center gap-2 rounded-lg bg-berry px-4 py-2 text-sm font-medium text-white hover:bg-berry-deep touch-target">Открыть Центр качества и развития</a>
         </div>
       )}
 

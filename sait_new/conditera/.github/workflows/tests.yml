@@ -95,3 +95,62 @@ jobs:
           name: playwright-failures
           path: conditera/test-results/
           retention-days: 7
+
+  # Health & Development Center: самоконтроль на каждом push (детерминированные проверки
+  # против собранного приложения) — «Health & Development Center» в терминах ТЗ.
+  health:
+    needs: tests
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: pgvector/pgvector:pg17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      PGHOST: 127.0.0.1
+      PGPORT: '5432'
+      PGDATABASE: conditera
+      PGSUPERUSER: postgres
+      JWT_SECRET: ci-only-secret-0123456789abcdef
+      CONDITERA_ALLOW_DEV_SECRET: '1'
+      CONDITERA_RATE_LIMIT_MULTIPLIER: '10'
+      APP_URL: http://127.0.0.1:3000
+      BASE_URL: http://127.0.0.1:3000
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: conditera/package-lock.json
+      - name: Зависимости
+        working-directory: conditera
+        run: npm ci
+      - name: Схема БД + seed
+        working-directory: conditera
+        run: |
+          psql -h 127.0.0.1 -U postgres -d postgres -tAc "select 1 from pg_roles where rolname='conditera_app'" | grep -q 1 || psql -h 127.0.0.1 -U postgres -d postgres -c "create role conditera_app nologin; create role conditera_migrator login; create role anon nologin; create role authenticated nologin; create role service_role nologin; create role authenticator nologin; grant anon, authenticated, service_role to authenticator; grant service_role to conditera_app with inherit true"
+          npm run db:migrate && npm run db:seed
+      - name: Сборка и запуск
+        working-directory: conditera
+        run: |
+          npm run build
+          nohup npx next start -H 127.0.0.1 -p 3000 > app.log 2>&1 &
+          for i in $(seq 1 30); do curl -sf http://127.0.0.1:3000/ > /dev/null && break; sleep 2; done
+      - name: Selftest гарантий центра (ИИ-защита, разрешения, аудит)
+        working-directory: conditera
+        run: npm run test:health
+      - name: Полный прогон проверок центра
+        working-directory: conditera
+        run: node scripts/health-run.mjs --ci --heavy
+      - name: Очередь агента инициализирована
+        working-directory: conditera
+        run: mkdir -p project-health/agent-inbox/pending project-health/agent-inbox/done

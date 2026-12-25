@@ -453,9 +453,11 @@ await up(`insert into public.orders(id, client_id, conditer_id, status, total_mi
   on conflict (id) do nothing`,
   [JSON.stringify({ city: 'Тула', street: 'ул. Кремлёвская, д. 5', note: 'Самовывоз' }), JSON.stringify({ requisites: 'СБП +7-900-111-22-33', bank_hint: 'Т-Банк', name: 'Анна И.' })]);
 
-await up(`insert into public.order_items(order_id, product_id, kind, title_snapshot, unit_price_minor, qty, total_minor)
-  values ('a1b2c3d4-0000-4000-8000-000000000001',$1,'product','Торт «Медовик уездный»',249000,1,249000)
-  on conflict do nothing`, [productIds['tor-medovik-uezdnyy']]);
+// Идемпотентность: детерминированный id позиции — повторный seed не плодит дубли
+// (нашёл Health Center: 6 прогонов seed = 6 копий позиции, сумма заказа расходилась)
+await up(`insert into public.order_items(id, order_id, product_id, kind, title_snapshot, unit_price_minor, qty, total_minor)
+  values ('c1d2e3f4-0000-4000-8000-000000000001','a1b2c3d4-0000-4000-8000-000000000001',$1,'product','Торт «Медовик уездный»',249000,1,249000)
+  on conflict (id) do nothing`, [productIds['tor-medovik-uezdnyy']]);
 
 await up(`insert into public.order_status_history(order_id, from_status, to_status, actor_id, note)
   values ('a1b2c3d4-0000-4000-8000-000000000001','new','awaiting_payment','11111111-1111-4111-8111-111111111111','Заказ принят, ожидается прямой расчёт')
@@ -482,8 +484,9 @@ for (const [oid, clientId, conditerId, slug, total, titleSnap, rating, reviewTex
     values ($1,$2,$3,'completed',$4,'courier',$5::jsonb,'Демо-клиент','+7-900-000-00-02','sbp', now() - ($6 || ' days')::interval, now() - ($6 || ' days')::interval + interval '2 hours', now() - ($6 || ' days')::interval + interval '2 days')
     on conflict (id) do nothing`,
     [oid, clientId, conditerId, total, JSON.stringify({ city: 'Тула', street: 'ул. Демо, д. 1' }), String(daysAgo)]);
-  await up(`insert into public.order_items(order_id, product_id, kind, title_snapshot, unit_price_minor, qty, total_minor)
-    values ($1,$2,'product',$3,$4,1,$4) on conflict do nothing`, [oid, productIds[slug], titleSnap, total]);
+  await up(`insert into public.order_items(id, order_id, product_id, kind, title_snapshot, unit_price_minor, qty, total_minor)
+    values ($5,$1,$2,'product',$3,$4,1,$4) on conflict (id) do nothing`,
+    [oid, productIds[slug], titleSnap, total, `c1d2e3f4-0000-4000-8000-${String(EXTRA_ORDERS.findIndex((x) => x[0] === oid) + 2).padStart(12, '0')}`]);
   await up(`insert into public.direct_settlements(order_id, payer_id, payee_id, amount_minor, method, status, evidence, confirmed_by, confirmed_at)
     values ($1,$2,$3,$4,'sbp','confirmed','{"comment": "Перевод по СБП подтверждён кондитером"}'::jsonb,$3, now() - ($5 || ' days')::interval)
     on conflict (order_id) do nothing`, [oid, clientId, conditerId, total, String(daysAgo)]);
