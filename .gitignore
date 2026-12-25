@@ -5,3 +5,11 @@ node_modules/
 sait_new/conditera/.next/
 sait_new/conditera/.env.local
 sait_new/conditera/tsconfig.tsbuildinfo
+
+# тяжёлые временные артефакты сборки PostgreSQL (не снапшотим)
+conditera/runtime/postgresql-17.4/
+conditera/runtime/pgvector-0.8.0/
+conditera/runtime/pg17.jar
+conditera/runtime/pg17jar/
+conditera/runtime/pgsrc.tar.bz2
+conditera/runtime/pgvector.tar.gz
