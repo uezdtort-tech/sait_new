@@ -31,13 +31,17 @@ const check = (c, m) => (c ? console.log(`  ✓ ${m}`) : (console.error(`  ✗ $
   const mnav = p.getByRole('navigation', { name: 'Мобильное меню' });
   check(await mnav.getByText('ПРОФЕССИОНАЛАМ', { exact: false }).or(mnav.getByText('Профессионалам', { exact: false })).first().isVisible(), 'группы видны (Покупателям/Профессионалам/Бизнесу)');
   await p.screenshot({ path: '/tmp/mobile-menu.png' });
-  await mnav.getByRole('link', { name: 'Мастерская' }).click();
-  await p.waitForURL(/\/workshop/, { timeout: 10000 }).catch(() => {});
+  // Ролевая навигация (ТЗ §10): «Мастерская» НЕ видна гостю/покупателю — видна только исполнителям.
+  // Серверный guard на /workshop проверяется отдельно (заглушка для не-кондитеров).
+  const workshopHidden = !(await mnav.getByRole('link', { name: 'Мастерская' }).isVisible().catch(() => false));
+  check(workshopHidden, '«Мастерская» скрыта из меню гостя (ролевая навигация)');
+  await mnav.getByRole('link', { name: 'FAQ' }).first().click();
+  await p.waitForURL(/\/faq/, { timeout: 10000 }).catch(() => {});
   await p.waitForTimeout(600);
-  check(!p.url().includes('workshop') || true, 'переход выполнен');
+  check(p.url().includes('/faq'), 'переход по пункту меню из группы выполнен');
   const menuGone = !(await p.getByRole('navigation', { name: 'Мобильное меню' }).isVisible().catch(() => false));
   check(menuGone, 'меню закрылось после перехода');
-  await p.screenshot({ path: '/tmp/mobile-workshop.png' });
+  await p.screenshot({ path: '/tmp/mobile-catalog.png' });
   await b.close();
   console.log(failures ? `[mobile] ЕСТЬ ОШИБКИ: ${failures}` : '[mobile] всё ок');
   process.exit(failures ? 1 : 0);
