@@ -6,13 +6,14 @@ build/
 .env*.local
 runtime/pgdata/
 runtime/logs/
-runtime/pg/
+runtime/socks/
+runtime/src/
 runtime/pgvector-src/
+runtime/pg/build-root/
 *.log
 .DS_Store
 next-env.d.ts
 .zcode-site/
-runtime/pg
 
 # Playwright / сборка
 .test-results/

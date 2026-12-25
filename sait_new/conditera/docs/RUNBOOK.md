@@ -116,3 +116,24 @@ curl -s http://127.0.0.1:3000/api/health
 ```
 
 До миграции на GoTrue приложение продолжает использовать собственную auth-схему `auth.*` (bcrypt + ротация refresh-токенов) — она совместима со структурой таблиц GoTrue (users/sessions/refresh_tokens/identities), но НЕ является GoTrue. Перенос учёток — отдельным шагом после запуска стека.
+
+## Автоматизированное восстановление (restore-env.sh)
+
+Один шаг восстанавливает рабочую среду из чистого checkout (проверено после полного отката
+среды: сборка PG → pgvector → .env.local → npm ci → кластер → миграции → seed → запуск):
+
+```bash
+bash scripts/runtime/restore-env.sh
+```
+
+- Идемпотентен: готовые шаги пропускаются; повторный запуск безопасен.
+- Сборка PostgreSQL 17.4 из исходников (в `runtime/src/`, результат в `runtime/pg/`) —
+  bison/flex из официальных .deb (ftp.gnu.org из песочницы недоступен), contrib точечно
+  (pg_trgm/unaccent/btree_gin; pgcrypto линкуется с системной libcrypto: сборка «из коробки»
+  оставляет EVP_* неразрешёнными на OpenSSL 3.x → «undefined symbol» при dlopen).
+- `.env.local` генерируется на месте (JWT_SECRET свежий) и исключён из Git — секреты в
+  репозиторий и snapshot не попадают.
+- Миграции применяются, если в схеме нет опорных таблиц (menu_items/orders/wishes), —
+  проверка по таблицам, а не по расширению vector: bootstrap создаёт расширения до миграций.
+- Логи: /tmp/restore-env.log; приложение: /tmp/conditera-app.log; health: /api/health
+  (status «degraded» без SMTP/SMS — честное состояние, не ошибка).
