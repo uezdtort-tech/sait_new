@@ -170,7 +170,7 @@ export function SiteHeader({ items, user }: { items: HeaderItem[]; user: HeaderU
 
         {/* Центральная зона: город и поиск — одна адаптивная группа (город виден всегда,
             поиск — на xl+, на <xl поиск в мобильном меню; CityPicker в DOM ровно один) */}
-        <div className="flex min-w-0 flex-1 items-center justify-center gap-2">
+        <div className="flex min-w-0 flex-1 items-center justify-center gap-2 overflow-hidden">
           <Suspense fallback={null}>
             <CityPicker />
           </Suspense>

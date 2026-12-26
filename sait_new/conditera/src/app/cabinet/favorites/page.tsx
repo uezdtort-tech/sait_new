@@ -50,6 +50,18 @@ export default async function FavoritesPage() {
     favorite: true,
   }));
 
+  // Избранные мастера (favorite_conditers) — только действующие кондитеры/студии
+  const conditers = await query<{ conditer_id: string; name: string; city: string | null; photo: string | null; products: string }>(
+    `select fc.conditer_id, pr.display_name as name, pr.city, pr.avatar_url as photo,
+            (select count(*) from public.products p where p.conditer_id = pr.id and p.is_active = true and p.moderation_state = 'approved' and p.kind = 'good')::text as products
+     from public.favorite_conditers fc
+     join public.profiles pr on pr.id = fc.conditer_id and pr.account_state = 'active'
+     where fc.user_id = $1
+     order by fc.created_at desc`,
+    [user.id]
+  ).catch(() => []);
+
+
   return (
     <div className="mx-auto max-w-7xl px-4 py-6">
       <h1 className="font-display text-3xl font-semibold text-graphite">Избранное</h1>
@@ -62,6 +74,25 @@ export default async function FavoritesPage() {
         <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4 grid-cols-1">
           {cards.map((p) => <ProductCard key={p.slug} p={p} />)}
         </div>
+      )}
+
+      {/* Избранные мастера (таблица favorite_conditers): коллекции и переходы в профиль */}
+      {conditers.length > 0 && (
+        <section aria-labelledby="fav-masters" className="mt-10">
+          <h2 id="fav-masters" className="font-display text-xl font-semibold text-graphite">Избранные мастера</h2>
+          <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {conditers.map((c) => (
+              <div key={c.conditer_id} className="flex items-center gap-3 rounded-2xl border border-line bg-card p-4">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={c.photo ?? '/images/p-vyezd-konditer.jpg'} alt={`Кондитер ${c.name}`} className="h-14 w-14 shrink-0 rounded-full object-cover" />
+                <div className="min-w-0">
+                  <a href={`/conditer/${c.conditer_id}`} className="block truncate font-semibold text-graphite hover:text-berry">{c.name}</a>
+                  <p className="text-xs text-graphite-soft">{c.city ? `${c.city} · ` : ''}{c.products} изд.</p>
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
       )}
     </div>
   );

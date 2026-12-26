@@ -73,7 +73,7 @@ export async function homeConditers(limit = 4): Promise<HomeConditer[]> {
     id: c.id,
     name: c.display_name,
     city: c.city,
-    photo: c.avatar_url ?? '/images/confectioner.jpg',
+    photo: c.avatar_url ?? '/images/p-vyezd-konditer.jpg',
     bio: c.bio,
     products: Number(c.products),
     services: Number(c.services),
@@ -140,4 +140,129 @@ export async function homeStats(): Promise<{ conditers: number; goods: number; s
     reviews: Number(r?.reviews ?? 0),
     cities: Number(r?.cities ?? 0),
   };
+}
+
+// ---------- Новая композиция главной: мастера и их коллекции ----------
+
+// Идентификаторы мастеров в избранном покупателя (favorite_conditers) — для initial-состояния сердец
+export async function homeFavoriteConditerIds(userId: string | null): Promise<string[]> {
+  if (!userId) return [];
+  const rows = await query<{ conditer_id: string }>(
+    `select conditer_id from public.favorite_conditers where user_id = $1`,
+    [userId]
+  ).catch(() => []);
+  return rows.map((r) => r.conditer_id);
+}
+
+export type ConditerCollectionCategory = { slug: string; title: string; count: number; photo: string };
+
+export type HomeConditerShowcase = HomeConditer & {
+  /** Специализация — реальные категории мастера, в которых есть опубликованные изделия */
+  spec: string;
+  /** Коллекции: только категории с реальными опубликованными изделиями мастера */
+  collections: ConditerCollectionCategory[];
+};
+
+// Мастера для витрины «Мастера и их коллекции»: активные профили с ролями conditer/studio,
+// у которых есть опубликованные изделия; коллекции формируются из фактического каталога
+// (products по category, is_active, moderation_state='approved') — без дублирующего источника.
+export async function homeConditerShowcases(limit = 5): Promise<HomeConditerShowcase[]> {
+  const conditers = await query<{
+    id: string; display_name: string; city: string | null; avatar_url: string | null; bio: string | null;
+    products: string; services: string; rating_avg: string | null; rating_count: string; orders: string;
+  }>(
+    `select pr.id, pr.display_name, pr.city, pr.avatar_url, pr.bio,
+            (select count(*) from public.products p where p.conditer_id = pr.id and p.is_active = true and p.moderation_state = 'approved' and p.kind = 'good')::text as products,
+            (select count(*) from public.products p where p.conditer_id = pr.id and p.is_active = true and p.moderation_state = 'approved' and p.kind = 'service')::text as services,
+            (select avg(r.rating)::numeric(3,2) from public.reviews r where r.conditer_id = pr.id and r.moderation_state = 'approved') as rating_avg,
+            (select count(*) from public.reviews r where r.conditer_id = pr.id and r.moderation_state = 'approved')::text as rating_count,
+            (select count(*) from public.orders o where o.conditer_id = pr.id and o.status = 'completed')::text as orders
+     from public.profiles pr
+     where pr.account_state = 'active'
+       and exists (select 1 from public.user_roles ur join public.roles ro on ro.id = ur.role_id
+                   where ur.user_id = pr.id and ro.slug in ('conditer','studio'))
+       and exists (select 1 from public.products p where p.conditer_id = pr.id and p.is_active = true and p.moderation_state = 'approved' and p.kind = 'good')
+     order by products desc, rating_count desc
+     limit $1`,
+    [limit]
+  );
+  if (conditers.length === 0) return [];
+
+  // Категории всех выбранных мастеров одним запросом: фото-представитель — последнее изделие категории
+  const rows = await query<{ conditer_id: string; slug: string; title: string; n: string; photo: string | null }>(
+    `select p.conditer_id, c.slug, c.title, count(*)::text as n,
+            (array_agg(p.photos->0->>'url' order by p.created_at desc))[1] as photo
+     from public.products p
+     join public.categories c on c.id = p.category_id and c.is_active = true
+     where p.conditer_id = any($1::uuid[]) and p.is_active = true and p.moderation_state = 'approved' and p.kind = 'good'
+     group by p.conditer_id, c.slug, c.title, c.sort_order
+     order by c.sort_order`,
+    [conditers.map((c) => c.id)]
+  );
+
+  return conditers.map((c) => {
+    const collections = rows
+      .filter((r) => r.conditer_id === c.id)
+      .map((r) => ({ slug: r.slug, title: r.title, count: Number(r.n), photo: r.photo ?? '/images/hero-cake.jpg' }));
+    return {
+      id: c.id,
+      name: c.display_name,
+      city: c.city,
+      photo: c.avatar_url ?? '/images/p-vyezd-konditer.jpg',
+      bio: c.bio,
+      products: Number(c.products),
+      services: Number(c.services),
+      rating: c.rating_avg != null ? Number(c.rating_avg) : null,
+      reviews: Number(c.rating_count),
+      orders: Number(c.orders),
+      spec: collections.slice(0, 3).map((r) => r.title).join(', '),
+      collections,
+    };
+  });
+}
+
+export type HomeFreshWork = {
+  productId: string; slug: string; title: string; priceMinor: number; photo: string;
+  conditerName: string; conditerId: string; categoryTitle: string | null; createdAt: string; favorite: boolean; isNew: boolean;
+};
+
+// Свежие работы: новые опубликованные изделия каталога; по одному изделию на мастера
+// (row_number), чтобы секция показывала разнообразие маркетплейса, а не одного мастера.
+export async function homeFreshWorks(userId: string | null = null, limit = 8): Promise<HomeFreshWork[]> {
+  const rows = await query<{
+    id: string; slug: string; title: string; price_minor: string; photo: string | null;
+    conditer_name: string; conditer_id: string; category_title: string | null; created_at: string; rn: string; favorite: boolean; is_new: boolean;
+  }>(
+    `select id, slug, title, price_minor, photo, conditer_name, conditer_id, category_title, created_at, rn,
+            created_at >= now() - interval '7 days' as is_new,
+            exists (select 1 from public.favorites f where f.user_id = $2::uuid and f.product_id = id) as favorite
+     from (
+       select p.id, p.slug, p.title, p.price_minor,
+              coalesce(p.photos->0->>'url', '/images/hero-cake.jpg') as photo,
+              pr.display_name as conditer_name, pr.id as conditer_id, c.title as category_title,
+              p.created_at,
+              row_number() over (partition by p.conditer_id order by p.created_at desc) as rn
+       from public.products p
+       join public.profiles pr on pr.id = p.conditer_id and pr.account_state = 'active'
+       left join public.categories c on c.id = p.category_id
+       where p.is_active = true and p.moderation_state = 'approved' and p.kind = 'good'
+     ) t
+     where rn <= 3
+     order by created_at desc
+     limit $1`,
+    [limit, userId]
+  );
+  return rows.map((r) => ({
+    productId: r.id,
+    slug: r.slug,
+    title: r.title,
+    priceMinor: Number(r.price_minor),
+    photo: r.photo ?? '/images/hero-cake.jpg',
+    conditerName: r.conditer_name,
+    conditerId: r.conditer_id,
+    categoryTitle: r.category_title,
+    createdAt: r.created_at,
+    isNew: r.is_new,
+    favorite: r.favorite,
+  }));
 }

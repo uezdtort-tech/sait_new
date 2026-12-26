@@ -1,6 +1,8 @@
 import { query } from '@/lib/db';
 import { SiteHeader } from '@/components/site-header';
 import { SiteFooter } from '@/components/site-footer';
+import { SideNav } from '@/components/side-nav';
+import { BottomNav } from '@/components/bottom-nav';
 import { currentUser } from '@/lib/http';
 import { SITE_NAME, SITE_DESCRIPTION, appBaseUrlForSeo, absoluteUrl, jsonLdScript } from '@/lib/seo';
 import type { Metadata } from 'next';
@@ -111,9 +113,16 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       </head>
       <body className="min-h-screen flex flex-col bg-milk text-graphite antialiased">
         <Providers>
-          <SiteHeader items={header} user={user ? { name: user.display_name, roles: user.roles, activeRole: user.active_role_context } : null} />
-          <main className="flex-1 w-full">{children}</main>
-          <SiteFooter items={footer} />
+          <div className="flex w-full min-w-0">
+            <SideNav />
+            <div className="flex min-w-0 flex-1 flex-col">
+              <SiteHeader items={header} user={user ? { name: user.display_name, roles: user.roles, activeRole: user.active_role_context } : null} />
+              {/* pb для мобильной нижней навигации, чтобы футер не перекрывался */}
+              <main className="flex-1 w-full pb-16 md:pb-0">{children}</main>
+              <SiteFooter items={footer} />
+            </div>
+          </div>
+          <BottomNav />
         </Providers>
         <Analytics />
       </body>

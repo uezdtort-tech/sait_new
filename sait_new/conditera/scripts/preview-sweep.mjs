@@ -21,11 +21,11 @@ try {
   page.on('response', (r) => { if (r.status() >= 400 && !r.url().includes('/api/')) failed.push(`${r.status()} ${r.url().slice(-60)}`); });
 
   // 1. Главная публично
-  const resp = await page.goto(`${BASE}/`, { waitUntil: 'networkidle', timeout: 45000 });
+  const resp = await page.goto(`${BASE}/`, { waitUntil: 'domcontentloaded', timeout: 45000 });
   note(resp?.status() === 200, 'Главная: HTTP 200', String(resp?.status()));
   const title = await page.title();
   note(title.toLowerCase().includes('conditera'), 'Главная: title Conditera', title);
-  await page.waitForTimeout(1200); // hydration
+  await page.waitForTimeout(2500); // hydration
   const heroVisible = await page.locator('h1').first().isVisible().catch(() => false);
   note(heroVisible, 'Главная: h1 видим (не пустая страница)');
   await page.screenshot({ path: resolve(SHOTS, 'public-desktop-home.png') });
@@ -37,18 +37,18 @@ try {
   // 2. Шапка db041ec на публичном
   note(await page.locator('header button[aria-label*="Внешний вид"]').isVisible(), 'Шапка: «Внешний вид» (единый пункт)');
   const more = page.locator('nav[aria-label="Основная навигация"] button[aria-haspopup="menu"]');
-  await more.click();
+  await more.click({ timeout: 20000 });
   note(await page.locator('[role="menu"][aria-label="Дополнительные разделы"]').isVisible(), 'Шапка: подменю «Ещё» открылось');
   await page.keyboard.press('Escape');
   note((await page.locator('[role="menu"][aria-label="Дополнительные разделы"]').count()) === 0, 'Шапка: «Ещё» закрывается по Escape');
-  await page.locator('header button[aria-label*="Внешний вид"]').click();
-  await page.locator('[role="menu"][aria-label="Настройки оформления"] button', { hasText: 'Тёмная' }).click();
+  await page.locator('header button[aria-label*="Внешний вид"]').click({ timeout: 20000 });
+  await page.locator('[role="menu"][aria-label="Настройки оформления"] button', { hasText: 'Тёмная' }).click({ timeout: 20000 });
   note(await page.evaluate(() => document.documentElement.classList.contains('dark')), 'Тема: тёмная применилась публично');
   await page.screenshot({ path: resolve(SHOTS, 'public-desktop-dark.png') });
-  await page.locator('[role="menu"][aria-label="Настройки оформления"] button', { hasText: 'Карамель' }).click();
+  await page.locator('[role="menu"][aria-label="Настройки оформления"] button', { hasText: 'Карамель' }).click({ timeout: 20000 });
   note(await page.locator('html').getAttribute('data-scheme') === 'caramel', 'Схема: карамель применилась публично');
-  await page.locator('header button[aria-label*="Внешний вид"]').click();
-  await page.locator('[role="menu"][aria-label="Настройки оформления"] button', { hasText: 'Светлая' }).click();
+  await page.locator('header button[aria-label*="Внешний вид"]').click({ timeout: 20000 });
+  await page.locator('[role="menu"][aria-label="Настройки оформления"] button', { hasText: 'Светлая' }).click({ timeout: 20000 });
   await page.evaluate(() => { localStorage.setItem('conditera-scheme', 'berry'); document.documentElement.dataset.scheme = 'berry'; });
 
   // 3. Прямые маршруты (публично, без кэша — каждый через goto = «обновление страницы»)
@@ -60,12 +60,12 @@ try {
   }
 
   // 4. Каталог: реальные данные + карточка товара
-  await page.goto(`${BASE}/catalog`, { waitUntil: 'networkidle', timeout: 45000 });
+  await page.goto(`${BASE}/catalog`, { waitUntil: 'domcontentloaded', timeout: 45000 });
   const cards = await page.locator('a[href^="/product/"]').count();
   note(cards > 0, `Каталог: карточки товаров из БД (${cards} шт.)`);
   if (cards > 0) {
     const href = await page.locator('a[href^="/product/"]').first().getAttribute('href');
-    const r = await page.goto(`${BASE}${href}`, { waitUntil: 'networkidle', timeout: 45000 }).catch(() => null);
+    const r = await page.goto(`${BASE}${href}`, { waitUntil: 'domcontentloaded', timeout: 45000 }).catch(() => null);
     note(r?.status() === 200, `Карточка ${href}: 200`);
     await page.screenshot({ path: resolve(SHOTS, 'public-desktop-product.png') });
   }
@@ -73,9 +73,9 @@ try {
   // 5. Мобильный (390)
   const mc = await browser.newContext({ viewport: { width: 390, height: 844 } });
   const mp = await mc.newPage();
-  await mp.goto(`${BASE}/`, { waitUntil: 'networkidle', timeout: 45000 });
+  await mp.goto(`${BASE}/`, { waitUntil: 'domcontentloaded', timeout: 45000 });
   await mp.screenshot({ path: resolve(SHOTS, 'public-mobile-home.png') });
-  await mp.locator('[aria-label="Открыть меню"]').click();
+  await mp.locator('[aria-label="Открыть меню"]').click({ timeout: 20000 });
   note(await mp.locator('nav[aria-label="Мобильное меню"]').isVisible(), 'Мобильное: меню открылось публично');
   await mp.screenshot({ path: resolve(SHOTS, 'public-mobile-menu.png') });
   await mc.close();

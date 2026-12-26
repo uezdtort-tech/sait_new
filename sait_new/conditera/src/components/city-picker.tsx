@@ -71,13 +71,13 @@ export default function CityPicker() {
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
-        className="flex items-center gap-1.5 rounded-full border border-stone-300 bg-white px-2 py-1.5 sm:px-3 text-sm font-medium text-stone-700 hover:border-berry hover:text-berry"
+        className="flex min-w-0 items-center gap-1.5 rounded-full border border-stone-300 bg-white px-2 py-1.5 sm:px-3 text-sm font-medium text-stone-700 hover:border-berry hover:text-berry"
         aria-haspopup="listbox"
         aria-expanded={open}
         title="Выбор города"
       >
         <MapPin size={15} className="text-berry" aria-hidden />
-        <span className="hidden max-w-24 truncate xl:inline">{label}</span>
+        <span className="hidden min-w-0 max-w-24 truncate xl:inline-block">{label}</span>
         <ChevronDown size={14} aria-hidden className="hidden xl:block" />
       </button>
       {open && (
