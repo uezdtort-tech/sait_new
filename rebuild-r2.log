@@ -1,0 +1,28 @@
+=== 1/7 PostgreSQL 17 binaries ===
+уже на месте: postgres (PostgreSQL) 17.4
+=== 2/7 pgvector (postgresql-17-pgvector из Debian pool) ===
+vector.so уже на месте
+=== 3/7 .env.local ===
+уже есть
+gitignore OK
+runtime/pg уже содержит бинари PG — оставляем
+=== 4/7 npm install ===
+node_modules готовы (playwright 1.52.0)
+=== 5/7 База данных ===
+127.0.0.1:5432 - accepting connections
+[bootstrap] OK: PostgreSQL 17.4 on x86_64-pc-linux-gnu, compiled by gcc (Deb ...
+[bootstrap] pgvector: 0.8.0
+[migrate] контур: conditera_migrator (не суперпользователь)
+[migrate] схема актуальна, новых миграций нет
+[seed] OK (идемпотентно): roles=30 permissions=42 matrix=204 categories=38 fillings=46 menu=42 products=23 recipes=3 knowledge_docs=8 users=10
+=== 6/7 Playwright chromium ===
+chromium уже установлен
+=== 7/7 production build ===
+
+ƒ  (Dynamic)  server-rendered on demand
+
+=== 8/8 запуск сервисов (public preview зависит от :3000) ===
+app :3000 = 200
+chat :3030 = 200
+REBUILD_DONE
+Terminated
