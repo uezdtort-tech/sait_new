@@ -22,6 +22,7 @@
     "test:payments": "node scripts/test-payment-guards.mjs",
     "test:e2e:pw": "playwright test",
     "start:worker": "node services/worker/index.mjs",
+    "start:services": "node scripts/runtime/services-start.mjs",
     "test:health": "node scripts/health-selftest.mjs",
     "health:run": "node scripts/health-run.mjs"
   },

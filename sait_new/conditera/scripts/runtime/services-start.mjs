@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Запуск всех сервисов Conditera: БД → app (Next.js :3000) → chat (:3030) → outbox-worker. Идемпотентно.
 import { spawn, execFileSync } from 'node:child_process';
-import { mkdirSync, existsSync, readFileSync, appendFileSync, unlinkSync } from 'node:fs';
+import { mkdirSync, existsSync, readFileSync, appendFileSync, unlinkSync, openSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 // Корень проекта — от расположения скрипта (переносимость между средами)
@@ -15,6 +15,15 @@ function portUp(url) {
     return out.length > 0 && out !== '000';
   } catch {
     return false;
+  }
+}
+
+// stdout/stderr фоновых сервисов — в runtime/logs/<сервис>.log: падения видны без strace
+function openLog(name) {
+  try {
+    return openSync(resolve(LOG, name), 'a');
+  } catch {
+    return 'ignore';
   }
 }
 
@@ -44,7 +53,7 @@ if (portUp('http://127.0.0.1:3030/health')) {
   console.log('[run] chat уже запущен');
 } else {
   console.log('[run] запуск chat-сервиса на :3030');
-  const chat = spawn('node', [`${ROOT}/services/chat/index.mjs`], { cwd: ROOT, detached: true, stdio: 'ignore' });
+  const chat = spawn('node', [`${ROOT}/services/chat/index.mjs`], { cwd: ROOT, detached: true, stdio: ['ignore', openLog('chat.log'), openLog('chat.log')] });
   chat.unref();
 }
 
@@ -62,7 +71,7 @@ if (existsSync(pidFile)) {
   }
 }
 if (!workerRunning) {
-  const worker = spawn('node', [`${ROOT}/services/worker/index.mjs`], { cwd: ROOT, detached: true, stdio: 'ignore' });
+  const worker = spawn('node', [`${ROOT}/services/worker/index.mjs`], { cwd: ROOT, detached: true, stdio: ['ignore', openLog('worker.log'), openLog('worker.log')] });
   worker.unref();
   appendFileSync(pidFile, String(worker.pid));
   console.log('[run] worker запущен (pid ' + worker.pid + ')');

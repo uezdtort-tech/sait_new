@@ -172,8 +172,17 @@ export async function GET(req: Request) {
     if (!user.permissions.includes('orders.read_assigned')) return HTTP.forbidden();
     const { rows } = await withTransaction(async (c) => c.query(
       `select o.id, o.status, o.total_minor, o.created_at, o.payment_method_hint, o.delivery_method,
+              o.fulfilment_photos,
               pr.display_name as counterparty,
-              case when o.client_id = $1 then 'client' else 'conditer' end as my_role
+              case when o.client_id = $1 then 'client' else 'conditer' end as my_role,
+              -- Последнее предложение кондитера: без него покупатель в negotiating не видит
+              -- цену/условия и не может подтвердить заказ (фиксация цены по ТЗ)
+              (select json_build_object(
+                        'price_minor', p2.price_minor, 'lead_note', p2.lead_note,
+                        'terms', p2.terms, 'message', p2.message, 'status', p2.status,
+                        'created_at', p2.created_at)
+               from public.order_proposals p2 where p2.order_id = o.id
+               order by p2.created_at desc limit 1) as proposal
        from public.orders o
        join public.profiles pr on pr.id = case when o.client_id = $1 then o.conditer_id else o.client_id end
        where o.client_id = $1 or o.conditer_id = $1

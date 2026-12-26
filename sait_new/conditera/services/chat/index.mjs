@@ -140,7 +140,13 @@ io.on('connection', async (socket) => {
          values ($1,$2,$3,$4,$5::jsonb) returning id, sender_id, sender_kind, body, created_at`,
         [thread_id, userId, kind, body.trim(), attachment ? JSON.stringify(attachment) : null]
       );
-      await pool.query(`update public.chat_threads set updated_at = now(), status = case when $2 = 'open' then 'pending' else status end where id = $1`, [thread_id, kind === 'user' ? 'open' : 'closed']);
+      // Статус треда: сообщение пользователя → pending (ждёт поддержки), ответ поддержки →
+      // open (ждёт клиента); закрытый тред любое сообщение переоткрывает. CHECK-констрейнт
+      // chat_threads допускает open/pending/closed — значения согласованы с миграцией.
+      await pool.query(
+        `update public.chat_threads set updated_at = now(), status = case when $2 = 'user' then 'pending' else 'open' end where id = $1`,
+        [thread_id, kind]
+      );
       io.to(`thread:${thread_id}`).emit('chat:message', inserted.rows[0]);
       ack?.({ ok: true, message: inserted.rows[0] });
     } catch (e) {
@@ -153,3 +159,28 @@ const PORT = Number(envOf('CHAT_PORT') || 3030);
 httpServer.listen(PORT, '127.0.0.1', () => {
   console.log(`[chat] socket.io мини-сервис запущен на 127.0.0.1:${PORT} (публикуется только через gateway)`);
 });
+
+// Один экземпляр: занятый порт — штатная ситуация «уже запущен» (services-start проверяет
+// :3030/health, но прямой двойной запуск тоже не должен конфликтовать), а не авария.
+httpServer.on('error', (e) => {
+  if (e.code === 'EADDRINUSE') {
+    console.log(`[chat] порт ${PORT} уже занят — экземпляр chat-сервиса уже запущен, выходим`);
+    process.exit(0);
+  }
+  console.error('[chat] ошибка http-сервера:', e.message);
+});
+
+// Разовая ошибка не должна убивать сервис (перезапуск в песочнице — это потеря сессий);
+// реальное восстановление состояния БД происходит на следующем запросе.
+process.on('uncaughtException', (e) => console.error('[chat] uncaughtException:', e.message));
+process.on('unhandledRejection', (e) => console.error('[chat] unhandledRejection:', String(e)));
+
+// Корректное завершение (тот же паттерн, что services/worker/index.mjs): сокеты, сервер, пул.
+for (const sig of ['SIGTERM', 'SIGINT']) {
+  process.on(sig, () => {
+    console.log(`[chat] ${sig}: закрываем socket.io, http-сервер и пул соединений`);
+    io.close();
+    httpServer.close();
+    pool.end().finally(() => process.exit(0));
+  });
+}
