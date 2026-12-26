@@ -294,11 +294,11 @@ async function main() {
   const themCtx = await browser.newContext({ viewport: { width: 1360, height: 900 } });
   const them = await themCtx.newPage();
   await page_open(them, `${BASE}/`);
-  await them.getByRole('button', { name: 'Выбор цветовой схемы' }).click();
+  await them.getByRole('button', { name: 'Внешний вид: тема и цветовая схема' }).click();
   check(await them.waitForSelector('text=Клубника со сливками', { timeout: 4000 }).then(() => true).catch(() => false), 'меню схем открыто, 5 палитр');
-  const menuText = await them.locator('[aria-label="Цветовые схемы"]').innerText();
+  const menuText = await them.locator('[role="menu"][aria-label="Настройки оформления"]').innerText();
   for (const s of ['Карамель', 'Мята', 'Лаванда', 'Шоколад']) check(menuText.includes(s), `схема «${s}» в меню`);
-  await them.getByRole('menuitem', { name: /Карамель/ }).click();
+  await them.getByRole('menuitemradio', { name: /Карамель/ }).click();
   let scheme = await them.evaluate(() => document.documentElement.dataset.scheme);
   check(scheme === 'caramel', `data-scheme применён сразу (${scheme})`);
   await them.reload({ waitUntil: 'domcontentloaded' });
@@ -306,7 +306,8 @@ async function main() {
   check(scheme === 'caramel', 'схема сохраняется после перезагрузки (localStorage + no-FOUC)');
   const berryVar = await them.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--color-berry').trim());
   check(berryVar.toLowerCase() === '#b4691e', `акцент палитры карамель у CSS-переменной (${berryVar})`);
-  await them.getByRole('button', { name: 'Включить тёмную тему' }).click();
+  await them.getByRole('button', { name: 'Внешний вид: тема и цветовая схема' }).click();
+  await them.getByRole('menuitemradio', { name: /Тёмная/ }).click();
   const isDark = await them.evaluate(() => document.documentElement.classList.contains('dark'));
   check(isDark, 'тёмная тема включается (html.dark)');
   await them.screenshot({ path: `${OUT}/05-dark-caramel.png`, fullPage: false });
