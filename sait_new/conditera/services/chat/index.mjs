@@ -170,10 +170,27 @@ httpServer.on('error', (e) => {
   console.error('[chat] ошибка http-сервера:', e.message);
 });
 
-// Разовая ошибка не должна убивать сервис (перезапуск в песочнице — это потеря сессий);
-// реальное восстановление состояния БД происходит на следующем запросе.
-process.on('uncaughtException', (e) => console.error('[chat] uncaughtException:', e.message));
-process.on('unhandledRejection', (e) => console.error('[chat] unhandledRejection:', String(e)));
+// Необработанная ошибка = потенциально неконсистентное состояние: продолжать работу нельзя.
+// Последовательность: журналирование → освобождение ресурсов (best-effort, с таймаутом) →
+// ненулевой exit → перезапуск supervisor-ом (compose restart: unless-stopped / services-start --watch).
+function crash(kind, e) {
+  console.error(`[chat] ${kind}:`, e?.stack || String(e));
+  const deadline = setTimeout(() => process.exit(1), 3000);
+  try {
+    io.close(() => {
+      clearTimeout(deadline);
+      process.exit(1);
+    });
+  } catch {
+    clearTimeout(deadline);
+    process.exit(1);
+  }
+  try {
+    pool.end();
+  } catch { /* пул уже закрыт */ }
+}
+process.on('uncaughtException', (e) => crash('uncaughtException', e));
+process.on('unhandledRejection', (e) => crash('unhandledRejection', e));
 
 // Корректное завершение (тот же паттерн, что services/worker/index.mjs): сокеты, сервер, пул.
 for (const sig of ['SIGTERM', 'SIGINT']) {

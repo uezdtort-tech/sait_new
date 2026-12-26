@@ -233,3 +233,13 @@ await tick();
 const interval = setInterval(tick, 5000);
 process.on('SIGTERM', () => { clearInterval(interval); pool.end(); process.exit(0); });
 process.on('SIGINT', () => { clearInterval(interval); pool.end(); process.exit(0); });
+// Необработанная ошибка = потенциально неконсистентное состояние: лог → очистка best-effort
+// (с таймаутом) → ненулевой exit → перезапуск supervisor-ом (compose restart / --watch).
+function crash(kind, e) {
+  console.error(`[worker] ${kind}:`, e?.stack || String(e));
+  clearInterval(interval);
+  const deadline = setTimeout(() => process.exit(1), 3000);
+  pool.end().catch(() => {}).finally(() => { clearTimeout(deadline); process.exit(1); });
+}
+process.on('uncaughtException', (e) => crash('uncaughtException', e));
+process.on('unhandledRejection', (e) => crash('unhandledRejection', e));

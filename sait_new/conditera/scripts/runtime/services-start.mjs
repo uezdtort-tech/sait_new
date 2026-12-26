@@ -1,7 +1,10 @@
 #!/usr/bin/env node
 // Запуск всех сервисов Conditera: БД → app (Next.js :3000) → chat (:3030) → outbox-worker. Идемпотентно.
+// ПРЕДНАЗНАЧЕНИЕ: локальная dev-песочница. В docker-среде сервисы запускает docker-compose
+// (restart: unless-stopped) — запуск этого скрипта рядом с compose создаст паразитные экземпляры.
+// Флаг --watch: скрипт не завершается и перезапускает chat/worker при аварийном выходе.
 import { spawn, execFileSync } from 'node:child_process';
-import { mkdirSync, existsSync, readFileSync, appendFileSync, unlinkSync, openSync } from 'node:fs';
+import { mkdirSync, existsSync, readFileSync, unlinkSync, openSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 // Корень проекта — от расположения скрипта (переносимость между средами)
@@ -25,6 +28,48 @@ function openLog(name) {
   } catch {
     return 'ignore';
   }
+}
+
+// ---- Watch-режим (--watch): локальный supervisor для chat/worker ----
+// Перезапуск при аварийном выходе (эксп. backoff до 15 с); штатный graceful (SIGTERM,
+// code 0 после проработки) тоже перезапускается — кроме мгновенного чистого выхода,
+// который означает «экземпляр уже запущен» (EADDRINUSE в chat). В docker-среде роль
+// supervisor-а выполняет restart: unless-stopped; watch — только для песочницы.
+const WATCH = process.argv.includes('--watch');
+let stopping = false;
+const restartAttempt = new Map();
+const children = new Map();
+function supervise(name, cmd, args, onSpawn, delayMs = 0) {
+  if (stopping) return;
+  setTimeout(() => {
+    if (stopping) return;
+    const startedAt = Date.now();
+    const p = spawn(cmd, args, { cwd: ROOT, stdio: ['ignore', openLog(`${name}.log`), openLog(`${name}.log`)] });
+    children.set(name, p);
+    onSpawn?.(p.pid);
+    console.log(`[watch] ${name} запущен (pid ${p.pid})`);
+    p.on('exit', (code, signal) => {
+      children.delete(name);
+      if (stopping) return;
+      const uptime = Date.now() - startedAt;
+      const immediateClean = code === 0 && uptime < 3000;
+      console.log(`[watch] ${name} вышел: code=${code} signal=${signal} (uptime ${Math.round(uptime / 1000)} с)`);
+      if (immediateClean) return;
+      const attempt = code !== 0 ? (restartAttempt.get(name) || 0) + 1 : 0;
+      restartAttempt.set(name, attempt);
+      const delay = Math.min(1000 * 2 ** attempt, 15000);
+      console.log(`[watch] перезапуск ${name} через ${delay} мс`);
+      supervise(name, cmd, args, onSpawn, delay);
+    });
+  }, delayMs);
+}
+for (const sig of ['SIGTERM', 'SIGINT']) {
+  process.on(sig, () => {
+    console.log(`[watch] ${sig}: остановка supervisor-а, graceful детей`);
+    stopping = true;
+    for (const [, p] of children) { try { p.kill('SIGTERM'); } catch { /* уже мёртв */ } }
+    setTimeout(() => process.exit(0), 1000);
+  });
 }
 
 // 1. БД
@@ -51,6 +96,9 @@ if (portUp('http://127.0.0.1:3000/api/health')) {
 // 3. chat-сервис (порт 3030, слушает 127.0.0.1)
 if (portUp('http://127.0.0.1:3030/health')) {
   console.log('[run] chat уже запущен');
+} else if (WATCH) {
+  console.log('[run] watch: chat-сервис под supervisor-ом');
+  supervise('chat', 'node', [`${ROOT}/services/chat/index.mjs`]);
 } else {
   console.log('[run] запуск chat-сервиса на :3030');
   const chat = spawn('node', [`${ROOT}/services/chat/index.mjs`], { cwd: ROOT, detached: true, stdio: ['ignore', openLog('chat.log'), openLog('chat.log')] });
@@ -71,10 +119,23 @@ if (existsSync(pidFile)) {
   }
 }
 if (!workerRunning) {
-  const worker = spawn('node', [`${ROOT}/services/worker/index.mjs`], { cwd: ROOT, detached: true, stdio: ['ignore', openLog('worker.log'), openLog('worker.log')] });
-  worker.unref();
-  appendFileSync(pidFile, String(worker.pid));
-  console.log('[run] worker запущен (pid ' + worker.pid + ')');
+  if (WATCH) {
+    console.log('[run] watch: worker под supervisor-ом');
+    supervise('worker', 'node', [`${ROOT}/services/worker/index.mjs`], (pid) => {
+      writeFileSync(pidFile, String(pid));
+    });
+  } else {
+    const worker = spawn('node', [`${ROOT}/services/worker/index.mjs`], { cwd: ROOT, detached: true, stdio: ['ignore', openLog('worker.log'), openLog('worker.log')] });
+    worker.unref();
+    writeFileSync(pidFile, String(worker.pid));
+    console.log('[run] worker запущен (pid ' + worker.pid + ')');
+  }
+}
+
+// В watch-режиме скрипт не завершается: он и есть supervisor. В обычном режиме
+// после проверки готовности app скрипт заканчивается, сервисы остаются detached.
+if (WATCH) {
+  console.log('[watch] supervisor активен (chat, worker); выход: SIGTERM/SIGINT');
 }
 
 // ожидание готовности app
