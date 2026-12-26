@@ -266,3 +266,54 @@ export async function homeFreshWorks(userId: string | null = null, limit = 8): P
     favorite: r.favorite,
   }));
 }
+
+// Популярные изделия: высокий рейтинг или недавняя публикация (секция 5 композиции).
+// Данные для полноценных ProductCard: избранное, бейджи hit/new, вес, срок изготовления.
+export type HomePopular = {
+  productId: string; slug: string; title: string; priceMinor: number; photo: string;
+  conditerName: string; conditerId: string; weightG: number | null; minLeadHours: number;
+  rating: { avg: number; count: number } | null; badge: 'hit' | 'new' | null; favorite: boolean;
+};
+
+export async function homePopular(userId: string | null, limit = 8): Promise<HomePopular[]> {
+  const rows = await query<{
+    product_id: string; slug: string; title: string; price_minor: string; photos: { url: string }[];
+    conditer_id: string; conditer_name: string; weight_g: number | null; min_lead_hours: number;
+    rating_avg: string | null; rating_count: string; favorite: boolean; badge: 'hit' | 'new' | null;
+  }>(
+    `select p.id as product_id, p.slug, p.title, p.price_minor, p.photos, p.conditer_id,
+            pr.display_name as conditer_name, p.weight_g, p.min_lead_hours,
+            (avg(r.rating) filter (where r.moderation_state = 'approved'))::numeric(3,2) as rating_avg,
+            count(distinct r.id) filter (where r.moderation_state = 'approved') as rating_count,
+            exists (select 1 from public.favorites f where f.user_id = $1::uuid and f.product_id = p.id) as favorite,
+            case
+              when coalesce((avg(r.rating) filter (where r.moderation_state = 'approved')), 0) >= 4.8
+                   and count(distinct r.id) filter (where r.moderation_state = 'approved') > 0 then 'hit'
+              when p.created_at >= now() - interval '7 days' then 'new'
+              else null end as badge
+     from public.products p
+     join public.profiles pr on pr.id = p.conditer_id
+     left join public.reviews r on r.product_id = p.id
+     where p.is_active = true and p.moderation_state = 'approved'
+     group by p.id, pr.display_name
+     order by
+       (case when coalesce((avg(r.rating) filter (where r.moderation_state = 'approved')), 0) >= 4.8 then 0 else 1 end),
+       p.created_at desc
+     limit $2`,
+    [userId, limit]
+  );
+  return rows.map((p) => ({
+    productId: p.product_id,
+    slug: p.slug,
+    title: p.title,
+    priceMinor: Number(p.price_minor),
+    photo: p.photos[0]?.url ?? '/products/bento-malenkiy.svg',
+    conditerName: p.conditer_name,
+    conditerId: p.conditer_id,
+    weightG: p.weight_g,
+    minLeadHours: p.min_lead_hours,
+    rating: p.rating_count ? { avg: Number(p.rating_avg ?? 0), count: Number(p.rating_count) } : null,
+    badge: p.badge,
+    favorite: p.favorite,
+  }));
+}

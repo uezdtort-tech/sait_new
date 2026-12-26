@@ -57,6 +57,13 @@ export function SiteFooter({ items }: { items: FooterItem[] }) {
     <footer className={`relative mt-auto ${CHOCO} ${CREAM_SOFT}`}>
       {/* Зернистая фактура поверх шоколадного фона */}
       <div aria-hidden className="pointer-events-none absolute inset-0 opacity-[0.05]" style={{ backgroundImage: GRAIN }} />
+      {/* Редакционный призыв: крупная антиква перед навигацией (не дублирует ссылки) */}
+      <div className="relative mx-auto max-w-7xl px-4 pt-10 sm:px-6">
+        <p className="max-w-2xl font-serif text-2xl leading-tight text-[#F3EADC] sm:text-3xl">
+          Найдите своего кондитера — опишите желание, остальное организуем
+        </p>
+        <p className="mt-2 text-sm text-[#A79B8A]">Платформа прямых расчётов между покупателем и мастером.</p>
+      </div>
       <div className="relative mx-auto grid max-w-7xl gap-8 px-4 py-10 sm:grid-cols-2 lg:grid-cols-6">
         <div className="lg:col-span-2">
           {/* Бренд-блок: единый BrandLogo (dark) — та же композиция, что в шапке, цвета под тёмный фон */}
