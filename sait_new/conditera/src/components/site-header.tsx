@@ -36,6 +36,31 @@ export function SiteHeader({ items, user }: { items: HeaderItem[]; user: HeaderU
   const [mobileOpen, setMobileOpen] = useState(false);
 
   const bySlug = new Map(items.map((i) => [i.slug, i]));
+  // Доступность dropdown «Ещё»: Escape и клик вне закрывают, фокус возвращается на кнопку
+  const moreRef = useRef<HTMLDivElement>(null);
+  const moreBtnRef = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (!openGroup) return;
+    function onDoc(e: MouseEvent) {
+      if (moreRef.current && !moreRef.current.contains(e.target as Node)) setOpenGroup(null);
+    }
+    function onKey(e: KeyboardEvent) {
+      if (e.key === 'Escape' && openGroup) {
+        setOpenGroup(null);
+        moreBtnRef.current?.focus();
+      }
+    }
+    document.addEventListener('mousedown', onDoc);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('mousedown', onDoc);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [openGroup]);
+  // при открытии меню фокус — на первый пункт (клавиатурная навигация)
+  useEffect(() => {
+    if (openGroup === 'more') moreRef.current?.querySelector<HTMLAnchorElement>('[role="menuitem"]')?.focus();
+  }, [openGroup]);
   // Ролевая навигация (ТЗ §10): «Мастерская» видна только исполнителям/админам —
   // скрытие пункта не заменяет серверную проверку на /workshop (там отдельный guard).
   const isPro = Boolean(user?.roles.some((r) => ['conditer', 'studio', 'admin', 'super_admin'].includes(r)));
@@ -95,8 +120,9 @@ export function SiteHeader({ items, user }: { items: HeaderItem[]; user: HeaderU
             </Link>
           ))}
           {/* Объединённый dropdown: три группы в одном меню — компактная шапка без переполнения */}
-          <div className="relative">
+          <div className="relative" ref={moreRef}>
             <button
+              ref={moreBtnRef}
               type="button"
               onClick={() => setOpenGroup(openGroup === 'more' ? null : 'more')}
               onMouseEnter={() => setOpenGroup('more')}
@@ -142,32 +168,33 @@ export function SiteHeader({ items, user }: { items: HeaderItem[]; user: HeaderU
           </div>
         </nav>
 
-        {/* Выбор города */}
-        <Suspense fallback={null}>
-          <CityPicker />
-        </Suspense>
-
-        {/* Поиск */}
-        <form
-          role="search"
-          onSubmit={(e) => { e.preventDefault(); router.push(q.trim() ? `/catalog?q=${encodeURIComponent(q.trim())}` : '/catalog'); }}
-          className="hidden xl:flex w-24 2xl:w-36 shrink-0 items-center"
-        >
-          <div className="relative w-full">
-            <input
-              type="search"
-              value={q}
-              onChange={(e) => setQ(e.target.value)}
-              placeholder="Поиск…"
-              aria-label="Поиск изделий"
-              className="input-base !rounded-full text-right pr-4 pl-10 py-2 [&::-webkit-search-cancel-button]:hidden"
-            />
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-warmgray" aria-hidden />
-          </div>
-        </form>
+        {/* Центральная зона: город и поиск — одна адаптивная группа (город виден всегда,
+            поиск — на xl+, на <xl поиск в мобильном меню; CityPicker в DOM ровно один) */}
+        <div className="flex min-w-0 flex-1 items-center justify-center gap-2">
+          <Suspense fallback={null}>
+            <CityPicker />
+          </Suspense>
+          <form
+            role="search"
+            onSubmit={(e) => { e.preventDefault(); router.push(q.trim() ? `/catalog?q=${encodeURIComponent(q.trim())}` : '/catalog'); }}
+            className="hidden w-36 shrink-0 xl:block 2xl:w-52"
+          >
+            <div className="relative w-full">
+              <input
+                type="search"
+                value={q}
+                onChange={(e) => setQ(e.target.value)}
+                placeholder="Поиск…"
+                aria-label="Поиск изделий"
+                className="input-base !rounded-full pr-4 pl-10 py-2 [&::-webkit-search-cancel-button]:hidden"
+              />
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-warmgray" aria-hidden />
+            </div>
+          </form>
+        </div>
 
         <div className="ml-auto flex items-center gap-0 sm:gap-1">
-          <div className="hidden sm:block"><ThemeSwitcher /></div>
+          <ThemeSwitcher />
           {/* AI-помощник: скрыт в шапке на <sm (фикс переполнения 360px) — остаётся
               доступным с мобильных через кнопку AI в футере (есть на каждой странице) */}
           <Link href="/assistant" className="hidden sm:inline-flex rounded-full p-2 text-graphite-soft hover:bg-powder-soft touch-target" title="AI-помощник" aria-label="AI-помощник">
@@ -257,6 +284,31 @@ export function SiteHeader({ items, user }: { items: HeaderItem[]; user: HeaderU
         </div>
         {mobileOpen && (
           <nav aria-label="Мобильное меню" className="mt-2 rounded-2xl border border-line bg-card p-3 shadow-lg">
+            {/* Поиск и избранное: на <sm этих действий нет в шапке — полноценный доступ в меню */}
+            <form
+              role="search"
+              onSubmit={(e) => { e.preventDefault(); setMobileOpen(false); router.push(q.trim() ? `/catalog?q=${encodeURIComponent(q.trim())}` : '/catalog'); }}
+              className="mb-2"
+            >
+              <div className="relative">
+                <input
+                  type="search"
+                  value={q}
+                  onChange={(e) => setQ(e.target.value)}
+                  placeholder="Поиск изделий…"
+                  aria-label="Поиск изделий"
+                  className="input-base !rounded-full pr-4 pl-10 py-2 [&::-webkit-search-cancel-button]:hidden"
+                />
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-warmgray" aria-hidden />
+              </div>
+            </form>
+            <Link
+              href="/cabinet/favorites"
+              onClick={() => setMobileOpen(false)}
+              className={`mb-1 block rounded-xl px-3 py-2.5 text-sm touch-target ${pathname.startsWith('/cabinet/favorites') ? 'bg-berry-tint font-semibold text-berry-deep' : 'text-graphite-soft hover:bg-powder-soft'}`}
+            >
+              <Heart className="mr-2 inline h-4 w-4" aria-hidden /> Избранное
+            </Link>
             {GROUPS.map((g) => {
               const its = g.slugs.map((s) => bySlug.get(s)).filter(Boolean) as HeaderItem[];
               if (its.length === 0) return null;
