@@ -98,4 +98,17 @@ fi
 echo "=== 7/7 production build ==="
 cd "$CON"
 npm run build 2>&1 | tail -3
+
+echo "=== 8/8 запуск сервисов (public preview зависит от :3000) ==="
+if curl -s -o /dev/null -m 2 -w '%{http_code}' http://127.0.0.1:3000/ | grep -q 200; then
+  echo "app :3000 уже отвечает — сервисы не дублируются"
+else
+  (cd "$CON" && mkdir -p runtime/logs && nohup npm run start:services:watch > runtime/logs/watch.out 2>&1 &)
+  for i in $(seq 1 60); do
+    curl -s -o /dev/null -m 2 -w '%{http_code}' http://127.0.0.1:3000/ | grep -q 200 && break
+    sleep 1
+  done
+  curl -s -o /dev/null -w "app :3000 = %{http_code}\n" http://127.0.0.1:3000/
+  curl -s -o /dev/null -w "chat :3030 = %{http_code}\n" http://127.0.0.1:3030/health
+fi
 echo "REBUILD_DONE"

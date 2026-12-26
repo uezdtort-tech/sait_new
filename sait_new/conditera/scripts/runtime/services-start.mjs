@@ -101,6 +101,10 @@ if (existsSync(envLocalPath)) {
 }
 if (portUp('http://127.0.0.1:3000/api/health')) {
   console.log('[run] Next.js уже запущен');
+} else if (WATCH) {
+  // app тоже под супервизором: аварийное завершение next-server не оставляет preview мёртвым
+  console.log('[run] watch: Next.js под supervisor-ом');
+  supervise('app', 'npx', ['next', 'start', '-p', '3000', '-H', '127.0.0.1']);
 } else {
   console.log('[run] запуск Next.js на :3000');
   const app = spawn('npx', ['next', 'start', '-p', '3000', '-H', '127.0.0.1'], { cwd: ROOT, detached: true, stdio: ['ignore', openLog('app.log'), openLog('app.log')] });
@@ -153,7 +157,7 @@ if (!workerRunning) {
 // В watch-режиме скрипт не завершается: он и есть supervisor. В обычном режиме
 // после проверки готовности app скрипт заканчивается, сервисы остаются detached.
 if (WATCH) {
-  console.log('[watch] supervisor активен (chat, worker); выход: SIGTERM/SIGINT');
+  console.log('[watch] supervisor активен (app, chat, worker); выход: SIGTERM/SIGINT');
 }
 
 // ожидание готовности app
