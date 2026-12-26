@@ -30,7 +30,7 @@ export default async function FavoritesPage() {
      join public.profiles pr on pr.id = p.conditer_id
      left join public.reviews r on r.product_id = p.id
      where f.user_id = $1
-     group by p.id, pr.display_name
+     group by p.id, pr.display_name, f.created_at
      order by f.created_at desc`,
     [user.id]
   );

@@ -87,6 +87,7 @@ if (!existsSync(resolve(pgData, '.conditera-db-created'))) {
   console.log('[bootstrap] создание базы conditera...');
   try { psql(`CREATE DATABASE conditera OWNER ${cfg.user}`); } catch (e) { console.error('[bootstrap] БД:', e.message); }
   appendFileSync(resolve(pgData, '.conditera-db-created'), new Date().toISOString());
+  var freshDb = true;
 }
 
 // Права контуров внутри conditera — строго после существования базы
@@ -106,3 +107,15 @@ const ver = run(resolve(pgBin, 'psql'), ['-h', cfg.host, '-p', String(cfg.port),
 console.log('[bootstrap] OK:', ver.slice(0, 60), '...');
 const vec = run(resolve(pgBin, 'psql'), ['-h', cfg.host, '-p', String(cfg.port), '-U', cfg.user, '-d', 'conditera', '-tAc', "SELECT extversion FROM pg_extension WHERE extname='vector'"]).trim();
 console.log('[bootstrap] pgvector:', vec || 'НЕ УСТАНОВЛЕН');
+
+// База создана только что (пересоздание среды/кластера): данные потеряны бы —
+// восстанавливаем пользовательские данные из последнего дампа (db-backup.mjs),
+// если он есть. Рабочую БД restore не трогает (защита users>0 внутри db-restore).
+if (freshDb) {
+  try {
+    execFileSync('node', [resolve(import.meta.dirname, 'db-restore.mjs')], { stdio: 'inherit' });
+  } catch (e) {
+    // дамп отсутствует — чистое окружение для migrate+seed, это не ошибка bootstrap
+    console.log('[bootstrap] дамп для восстановления не найден — будет выполнены migrate+seed');
+  }
+}

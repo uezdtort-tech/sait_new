@@ -82,6 +82,13 @@ async function getEmail(user_id) {
 async function processEvent(ev) {
   const payload = ev.payload || {};
   let deliveries = 0;
+  // Событие для удалённого получателя доставить невозможно: помечаем 'dead' сразу,
+  // а не ретраим до лимита (FK на in_app_notifications.user_id нарушается вечно)
+  for (const uid of [payload.user_id, payload.conditer_id, payload.payee_id, payload.client_id]) {
+    if (!uid) continue;
+    const r = await pool.query('select 1 from auth.users where id = $1', [uid]);
+    if (!r.rowCount) return { gone: `получатель ${uid.slice(0, 8)}… удалён` };
+  }
 
   switch (ev.event_type) {
     case 'user.registered':
@@ -205,19 +212,30 @@ async function notifyUser(userId, templateSlug, vars, category) {
 }
 
 async function tick() {
+  // Разблокировка stale-событий: авария worker-а (kill) могла оставить события в
+  // 'processing' — через 5 минут они считаются потерянными и возвращаются в работу
+  await pool.query(
+    `update public.outbox_events set status = 'pending'
+     where status = 'processing' and next_attempt_at < now() - interval '5 minutes'`
+  );
   const evs = await pool.query(
     `update public.outbox_events
      set status = 'processing', attempts = attempts + 1, next_attempt_at = now() + interval '60 seconds'
      where id in (
        select id from public.outbox_events
-       where status = 'pending' and next_attempt_at <= now()
+       where status = 'pending' and (next_attempt_at is null or next_attempt_at <= now())
        order by id limit 10
        for update skip locked
      ) returning *`
   );
   for (const ev of evs.rows) {
     try {
-      await processEvent(ev);
+      const outcome = await processEvent(ev);
+      if (outcome?.gone) {
+        await pool.query(`update public.outbox_events set status = 'dead', last_error = $2 where id = $1`, [ev.id, outcome.gone]);
+        log(`event ${ev.id} → dead: ${outcome.gone} (${ev.event_type})`);
+        continue;
+      }
       await pool.query(`update public.outbox_events set status = 'delivered', delivered_at = now() where id = $1`, [ev.id]);
       log(`delivered event ${ev.id} (${ev.event_type})`);
     } catch (e) {

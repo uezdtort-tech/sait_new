@@ -105,11 +105,12 @@ const checkMigrationsApplied: CheckFn = async () => {
 };
 
 const checkWorkerHeartbeat: CheckFn = async () => {
-  const { r, d } = await ms(() => queryOne<{ pending: string; oldest_sec: string | null }>(
-    "select count(*)::text as pending, coalesce(round(extract(epoch from (now() - min(created_at))))::text, null) as oldest_sec from public.outbox_events where delivered_at is null"
+  const { r, d } = await ms(() => queryOne<{ pending: string; dead: string; oldest_sec: string | null }>(
+    "select count(*) filter (where status <> 'dead')::text as pending, count(*) filter (where status = 'dead')::text as dead, coalesce(round(extract(epoch from (now() - min(created_at))))::text, null) as oldest_sec from public.outbox_events where delivered_at is null"
   ));
   const pending = Number(r?.pending ?? 0);
-  if (pending === 0) return res({ check_id: 'worker_heartbeat', group: 'technical', status: 'pass', message: 'Очередь событий пуста', evidence: { pending } }, d);
+  const dead = Number(r?.dead ?? 0);
+  if (pending === 0) return res({ check_id: 'worker_heartbeat', group: 'technical', status: dead ? 'pass' : 'pass', message: dead ? `Очередь пуста; ${dead} событий помечены dead (получатели удалены) — корректно` : 'Очередь событий пуста', evidence: { pending, dead } }, d);
   const oldest = Number(r?.oldest_sec ?? 0);
   if (oldest < 600) return res({ check_id: 'worker_heartbeat', group: 'technical', status: 'pass', message: `Outbox-воркер забирает события (незабранных: ${pending}, старейшее ${oldest} с)`, evidence: { pending, oldest_sec: oldest } }, d);
   if (oldest < 3600) return res({ check_id: 'worker_heartbeat', group: 'technical', status: 'warn', severity: 'major', module: 'worker', message: `Outbox не обрабатывается ${Math.round(oldest / 60)} мин — уведомления задерживаются`, evidence: { pending, oldest_sec: oldest }, repro: 'npm run start:worker' }, d);
@@ -362,20 +363,34 @@ const checkRegisterRateLimit: CheckFn = async () => {
       const rr = await fetch(`${BASE_URL}/api/auth/register`, { method: 'POST', signal: AbortSignal.timeout(8000), headers: { 'content-type': 'application/json', cookie: `conditera-csrf=${t0}`, 'x-csrf-token': t0, origin: BASE_URL }, body: JSON.stringify({ email: `hc-rl-${crypto.randomUUID().slice(0, 8)}@x.ru`, password: 'RateLimit123!', display_name: 'HC' }) });
       codes.push(rr.status);
     }
-    // Cleanup: проба создаёт одноразовых пользователей — удаляем их же (приоритет честности: лимит
-    // проверен, мусор не остаётся). Если суперпользовательский контур недоступен, помечаем это.
+    // Cleanup выполняется суперпользовательским соединением: у conditera_app нет прав
+    // на служебные таблицы (audit_log и др.) — это осознанная граница, а не поломка.
     let cleaned = false;
+    let cleanErr = '';
     try {
       const { Client } = await import('pg');
-      const c = new Client({ host: process.env.PGHOST || '127.0.0.1', user: process.env.PGSUPERUSER || 'postgres', database: process.env.PGDATABASE || 'conditera' });
+      const c = new Client({ host: process.env.PGHOST || '127.0.0.1', port: Number(process.env.PGPORT || 5432), user: process.env.PGSUPERUSER || 'postgres', database: process.env.PGDATABASE || 'conditera' });
       await c.connect();
-      await c.query("delete from auth.users where email like 'hc-rl-%'");
+      await c.query(`do $hcrl$
+      declare r record;
+      begin
+        for r in select conrelid::regclass::text as tbl,
+                        (select a.attname from unnest(conkey) k join pg_attribute a on a.attrelid = conrelid and a.attnum = k limit 1) as col
+                 from pg_constraint where confrelid = 'auth.users'::regclass and contype = 'f' and confdeltype in ('a','n') loop
+          begin
+            execute format('delete from %s where %I in (select id from auth.users where email like %L)', r.tbl, r.col, 'hc-rl-%');
+          exception when others then null;
+          end;
+        end loop;
+      end $hcrl$;
+      delete from auth.users where email like 'hc-rl-%';`);
       await c.end();
       cleaned = true;
-    } catch { cleaned = false; }
-    return { codes, multiplier, cleaned };
+    } catch (e) { cleaned = false; cleanErr = e instanceof Error ? e.message : String(e); }
+    return { codes, multiplier, cleaned, cleanErr };
   });
-  if (r.codes.includes(429)) return res({ check_id: 'register_rate_limit', group: 'security', status: 'pass', message: `Лимит регистрации работает (429 присутствует при ×${r.multiplier})`, evidence: { codes: r.codes.slice(0, 20) } }, d);
+  if (r.codes.includes(429) && r.cleaned) return res({ check_id: 'register_rate_limit', group: 'security', status: 'pass', message: `Лимит регистрации работает (429 присутствует при ×${r.multiplier}); тестовые пользователи удалены`, evidence: { codes: r.codes.slice(0, 20) } }, d);
+  if (r.codes.includes(429)) return res({ check_id: 'register_rate_limit', group: 'security', status: 'warn', message: `Лимит регистрации работает, но очистка тестовых пользователей не удалась — в БД остаются hc-rl-* записи`, severity: 'minor', module: 'security', evidence: { codes: r.codes.slice(0, 20), clean_err: r.cleanErr }, repro: 'delete from public.audit_log where actor_user_id in (select id from auth.users where email like \'hc-rl-%\'); delete from auth.users where email like \'hc-rl-%\'' }, d);
   return res({ check_id: 'register_rate_limit', group: 'security', status: 'fail', severity: 'major', module: 'security', message: 'Лимит регистрации не сработал ни разу', evidence: { codes: r.codes } }, d);
 };
 
@@ -385,6 +400,82 @@ const checkPerfHome: CheckFn = async () => {
   if (r.status === 200 && r.ms < 2000) return res({ check_id: 'perf_home', group: 'performance', status: 'pass', message: `Главная отвечает за ${r.ms} мс`, evidence: { ms: r.ms } }, d);
   if (r.status === 200) return res({ check_id: 'perf_home', group: 'performance', status: 'warn', message: `Главная медленно: ${r.ms} мс`, evidence: { ms: r.ms } }, d);
   return res({ check_id: 'perf_home', group: 'performance', status: 'fail', message: `Главная недоступна: ${r.status}` }, d);
+};
+
+// ---------- reverse proxy, Socket.IO и статика (фактическая работоспособность, не только порт) ----------
+const CHAT_URL = process.env.CHAT_URL || 'http://127.0.0.1:3030';
+
+const checkSocketHandshake: CheckFn = async () => {
+  const { r, d } = await ms(async () => {
+    const t0 = Date.now();
+    const resp = await fetch(`${CHAT_URL}/socket.io/?EIO=4&transport=polling`, { signal: AbortSignal.timeout(6000) });
+    const body = await resp.text().catch(() => '');
+    return { status: resp.status, body, ms: Date.now() - t0 };
+  });
+  let sid: string | null = null;
+  try { sid = (JSON.parse(r.body.slice(r.body.indexOf('{'))) as { sid?: string }).sid ?? null; } catch { /* не JSON — ниже fail */ }
+  if (r.status === 200 && sid) return res({ check_id: 'socket_handshake', group: 'technical', status: 'pass', message: `Socket.IO handshake через chat-сервис (${r.ms} мс, sid получен)`, evidence: { status: r.status, ms: r.ms, sid: sid.slice(0, 6) + '…' } }, d);
+  if (r.status === 0) return res({ check_id: 'socket_handshake', group: 'technical', status: 'fail', severity: 'major', module: 'chat', message: 'chat-сервис не отвечает на handshake (Socket.IO неработоспособен при живом процессе)', evidence: { chat_url: CHAT_URL } }, d);
+  return res({ check_id: 'socket_handshake', group: 'technical', status: 'fail', severity: 'major', module: 'chat', message: `Handshake не удался: HTTP ${r.status}`, evidence: { status: r.status, body: r.body.slice(0, 200) } }, d);
+};
+
+const checkSocketProxy: CheckFn = async () => {
+  const { r, d } = await ms(() => get('/socket.io/?EIO=4&transport=polling'));
+  let sid: string | null = null;
+  try { sid = (JSON.parse(r.body.slice(r.body.indexOf('{'))) as { sid?: string }).sid ?? null; } catch { /* ниже по статусу */ }
+  if (r.status === 200 && sid) return res({ check_id: 'socket_proxy', group: 'technical', status: 'pass', message: 'Socket.IO доступен через маршрут приложения (reverse proxy /socket.io)', evidence: { status: r.status, ms: r.ms } }, d);
+  return res({ check_id: 'socket_proxy', group: 'technical', status: 'fail', severity: 'major', module: 'proxy', message: `Маршрут /socket.io через приложение не работает: HTTP ${r.status}`, evidence: { status: r.status }, repro: 'curl "http://127.0.0.1:3000/socket.io/?EIO=4&transport=polling"' }, d);
+};
+
+const checkStaticAssets: CheckFn = async () => {
+  const { r, d } = await ms(async () => {
+    const home = await get('/');
+    const m = home.body.match(/\/_next\/static\/[^"']+\.(?:js|css)/);
+    if (!m) return { status: 0, asset: null, ct: '', ms: home.ms };
+    const asset = m[0];
+    const t0 = Date.now();
+    const resp = await fetch(`${BASE_URL}${asset}`, { signal: AbortSignal.timeout(8000) });
+    return { status: resp.status, asset, ct: resp.headers.get('content-type') ?? '', ms: Date.now() - t0 };
+  });
+  if (r.status === 200 && r.asset && r.ct) return res({ check_id: 'static_assets', group: 'technical', status: 'pass', message: 'Статические ресурсы отдаются корректно', evidence: { asset: r.asset.slice(-48), status: r.status, content_type: r.ct.split(';')[0], ms: r.ms } }, d);
+  if (!r.asset) return res({ check_id: 'static_assets', group: 'technical', status: 'fail', severity: 'major', module: 'app', message: 'В HTML главной не найден ни один /_next/static ресурс — сборка повреждена', evidence: {} }, d);
+  return res({ check_id: 'static_assets', group: 'technical', status: 'fail', severity: 'major', module: 'app', message: `Статический ресурс отдаётся с ошибкой: HTTP ${r.status}`, evidence: { asset: r.asset, status: r.status } }, d);
+};
+
+// ---------- внешние интеграции (честные статусы: не настроен ≠ неисправен) ----------
+const checkExternalIntegrations: CheckFn = async () => {
+  const net = await import('node:net');
+  const tcpUp = (host: string, port: number) => new Promise<boolean>((ok) => {
+    const s = net.connect({ host, port, timeout: 4000 });
+    s.on('connect', () => { s.destroy(); ok(true); });
+    s.on('timeout', () => { s.destroy(); ok(false); });
+    s.on('error', () => ok(false));
+  });
+  const { r: items, d } = await ms(async () => {
+    const out: { name: string; state: string; detail: string }[] = [];
+    const smtpHost = process.env.SMTP_HOST;
+    if (smtpHost) {
+      const up = await tcpUp(smtpHost, Number(process.env.SMTP_PORT || 587));
+      out.push({ name: 'smtp', state: up ? 'pass' : 'fail', detail: `${smtpHost}:${process.env.SMTP_PORT || 587} ${up ? 'доступен' : 'недоступен'}` });
+    } else out.push({ name: 'smtp', state: 'skip', detail: 'не настроен (email-канал отключён)' });
+    if (process.env.TELEGRAM_BOT_TOKEN) {
+      try {
+        const resp = await fetch(`https://api.telegram.org/bot${process.env.TELEGRAM_BOT_TOKEN}/getMe`, { signal: AbortSignal.timeout(6000) });
+        out.push({ name: 'telegram', state: resp.ok ? 'pass' : 'fail', detail: `getMe → ${resp.status}` });
+      } catch { out.push({ name: 'telegram', state: 'fail', detail: 'api.telegram.org недоступен' }); }
+    } else out.push({ name: 'telegram', state: 'skip', detail: 'не настроен (бот в dry-run: dev_replies)' });
+    for (const [name, hostVar, host] of [['yandex', 'YANDEX_CLIENT_ID', 'oauth.yandex.ru'], ['vk', 'VK_CLIENT_ID', 'id.vk.com'], ['google', 'GOOGLE_CLIENT_ID', 'accounts.google.com']] as const) {
+      if (process.env[hostVar]) {
+        const up = await tcpUp(host, 443);
+        out.push({ name, state: up ? 'pass' : 'fail', detail: `${host} ${up ? 'доступен' : 'недоступен'}` });
+      } else out.push({ name, state: 'skip', detail: 'OAuth не настроен (вход по паролю работает)' });
+    }
+    return out;
+  });
+  const failures = items.filter((i) => i.state === 'fail');
+  if (failures.length) return res({ check_id: 'external_integrations', group: 'external', status: 'fail', severity: 'major', module: 'integrations', message: `Внешние интеграции недоступны: ${failures.map((f) => f.name).join(', ')}`, evidence: { items } }, d);
+  if (items.every((i) => i.state === 'skip')) return res({ check_id: 'external_integrations', group: 'external', status: 'skip', message: 'Внешние интеграции не настроены — работает без них (не зелёный статус)', evidence: { items } }, d);
+  return res({ check_id: 'external_integrations', group: 'external', status: 'pass', message: `Интеграции: ${items.filter((i) => i.state === 'pass').map((i) => i.name).join(', ')} доступны`, evidence: { items } }, d);
 };
 
 // ---------- ИИ-слой (честные состояния, не влияют на базовые проверки) ----------
@@ -433,6 +524,10 @@ export const CHECKS: CheckDef[] = [
   { id: 'flow_order_visibility', group: 'flow', title: 'Заказ виден только сторонам', fn: checkFlowVisibility },
   { id: 'flow_lifecycle', group: 'flow', title: 'Полный жизненный цикл (lifecycle-audit)', heavy: true, fn: checkFlowLifecycle },
   { id: 'perf_home', group: 'performance', title: 'Скорость главной', fn: checkPerfHome },
+  { id: 'socket_handshake', group: 'technical', title: 'Socket.IO handshake (фактический)', fn: checkSocketHandshake },
+  { id: 'socket_proxy', group: 'technical', title: 'Socket.IO через reverse proxy', fn: checkSocketProxy },
+  { id: 'static_assets', group: 'technical', title: 'Статические ресурсы (CSS/JS)', fn: checkStaticAssets },
+  { id: 'external_integrations', group: 'external', title: 'Внешние интеграции (SMTP/Telegram/OAuth)', fn: checkExternalIntegrations },
   { id: 'ai_local_llm', group: 'ai', title: 'Локальная модель (честное состояние)', fn: checkLocalLlm },
   { id: 'agent_inbox', group: 'ai', title: 'Очередь агента готова', fn: checkAgentInbox },
 ];

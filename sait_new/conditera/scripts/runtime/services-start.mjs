@@ -57,6 +57,12 @@ function supervise(name, cmd, args, onSpawn, delayMs = 0) {
       if (immediateClean) return;
       const attempt = code !== 0 ? (restartAttempt.get(name) || 0) + 1 : 0;
       restartAttempt.set(name, attempt);
+      // Circuit-breaker: 5 подряд аварийных выходов = неисправная конфигурация/окружение.
+      // Бесконечный цикл перезапуска не устраиваем — причина остаётся в runtime/logs/<name>.log.
+      if (attempt >= 5) {
+        console.error(`[watch] ${name}: ${attempt} аварийных выходов подряд — перезапуск остановлен, устраните причину (runtime/logs/${name}.log)`);
+        return;
+      }
       const delay = Math.min(1000 * 2 ** attempt, 15000);
       console.log(`[watch] перезапуск ${name} через ${delay} мс`);
       supervise(name, cmd, args, onSpawn, delay);
@@ -72,8 +78,16 @@ for (const sig of ['SIGTERM', 'SIGINT']) {
   });
 }
 
-// 1. БД
-execFileSync('node', [`${ROOT}/scripts/runtime/db-start.mjs`], { stdio: 'inherit' });
+// 1. БД: полный bootstrap-контур (initdb → роли → БД → расширения → restore дампа при fresh-кластере).
+// Idempotentен: на работающей среде выполняется за секунды без изменений данных.
+execFileSync('node', [`${ROOT}/scripts/runtime/db-bootstrap.mjs`], { stdio: 'inherit' });
+// Свежий дамп при каждом старте: данные, накопленные с прошлого запуска, фиксируются
+// до старта сервисов (git-копия backups/conditera-latest.sql.gz переживает пересоздание среды).
+try {
+  execFileSync('node', [`${ROOT}/scripts/runtime/db-backup.mjs`], { stdio: 'inherit' });
+} catch (e) {
+  console.error('[run] backup пропущен:', e.message);
+}
 
 // 2. Next.js (prod, порт 3000)
 // Секреты для standalone-режима: `next start` с output:standalone не грузит .env.local
@@ -89,7 +103,7 @@ if (portUp('http://127.0.0.1:3000/api/health')) {
   console.log('[run] Next.js уже запущен');
 } else {
   console.log('[run] запуск Next.js на :3000');
-  const app = spawn('npx', ['next', 'start', '-p', '3000', '-H', '127.0.0.1'], { cwd: ROOT, detached: true, stdio: 'ignore' });
+  const app = spawn('npx', ['next', 'start', '-p', '3000', '-H', '127.0.0.1'], { cwd: ROOT, detached: true, stdio: ['ignore', openLog('app.log'), openLog('app.log')] });
   app.unref();
 }
 
@@ -111,11 +125,15 @@ let workerRunning = false;
 if (existsSync(pidFile)) {
   try {
     const pid = Number(readFileSync(pidFile, 'utf8').trim());
+    // Целостность pid-файла: живой процесс обязан быть нашим worker (pid мог быть переиспользован)
+    const cmd = existsSync(`/proc/${pid}/cmdline`) ? readFileSync(`/proc/${pid}/cmdline`, 'utf8') : '';
+    if (!cmd.includes('worker/index.mjs')) throw new Error('процесс не является outbox-worker');
     process.kill(pid, 0);
     workerRunning = true;
     console.log('[run] worker уже запущен (pid ' + pid + ')');
   } catch {
     try { unlinkSync(pidFile); } catch { /* уже удалён */ }
+    console.log('[run] stale pid-файл worker-а удалён');
   }
 }
 if (!workerRunning) {

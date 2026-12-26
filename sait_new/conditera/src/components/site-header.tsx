@@ -70,7 +70,8 @@ export function SiteHeader({ items, user }: { items: HeaderItem[]; user: HeaderU
 
   return (
     <>
-    <header className="sticky top-0 z-40 bg-milk/95 backdrop-blur border-b border-line">
+    <header className="sticky top-0 z-40 bg-milk/95 backdrop-blur border-b border-line overflow-x-clip">
+      {/* overflow-x-clip: правый блок иконок вылезал на 7px при 1280px (см. ui-sweep) */}
       <div className="mx-auto flex max-w-7xl items-center gap-2 px-2 py-3 sm:gap-2.5 sm:px-4">
         {/* Лого: единый BrandLogo (light) — ссылка на главную; подпись скрыта < sm (компактная шапка) */}
         <BrandLogo as="link" variant="light" tagline="adaptive" className="shrink-0" />

@@ -351,6 +351,11 @@ const PHOTO_BY_SLUG = {
   'konfety-16': '/images/p-konfety.jpg',
   'vyezd-konditer-3h': '/images/p-vyezd-konditer.jpg',
   'mk-kapkeyki': '/images/p-mk.jpg',
+  // Товары без собственной рендер-обложки: референсы на существующие файлы
+  // (fallback /products/<slug>.svg создавал битые ссылки — см. ui-sweep)
+  'podarok-nabor-bento-pryaniki': '/images/p-bento.jpg',
+  'kompoziciya-cvety-deserty': '/images/p-sweet-stol.jpg',
+  'buket-polevye-travy': '/images/p-makaroni.jpg',
 };
 // Разброс дат создания для витринных меток «Новинка» (seed владеет демо-товарами)
 const CREATED_OFFSETS_HOURS = { 'bento-malenkiy': 36, 'kapkeyki-yagoda-9': 60, 'konfety-16': 80, 'korobka-bento-mnogorazovaya': 2, 'nabor-svechey-cifr': 3, 'topper-personalizirovannyy': 4 };
