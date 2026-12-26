@@ -64,9 +64,17 @@ else
 fi
 git check-ignore .env.local >/dev/null && echo "gitignore OK"
 
-# Общий runtime PG (вне git): бинари в conditera/runtime/pg, symlink нужен db-bootstrap.mjs
-ln -sfn /home/z/my-project/conditera/runtime/pg "$CON/runtime/pg"
-echo "runtime/pg symlink OK"
+# Общий runtime PG (вне git): бинари в conditera/runtime/pg, symlink нужен db-bootstrap.mjs.
+# ВАЖНО (урок recycle): если $CON/runtime/pg уже существует как каталог с бинарями
+# (при старте сервисов до rebuild) — НЕ трогаем его; ln -sfn по каталогу создал бы
+# вложенный symlink pg/pg → вне корней Turbopack, и build падал бы «outside configured roots».
+if [ -x "$CON/runtime/pg/bin/postgres" ]; then
+  echo "runtime/pg уже содержит бинари PG — оставляем"
+else
+  rm -rf "$CON/runtime/pg" 2>/dev/null
+  ln -sfn /home/z/my-project/conditera/runtime/pg "$CON/runtime/pg"
+  echo "runtime/pg symlink OK"
+fi
 
 echo "=== 4/7 npm install ==="
 cd "$CON"
@@ -96,6 +104,14 @@ else
 fi
 
 echo "=== 7/7 production build ==="
+# ВАЖНО: build НЕ ДЕЛАЕТСЯ под живым сервером — next перезапишет .next, процесс будет
+# держать старые манифесты и все маршруты (кроме главной) начнут отдавать 500
+# (Invariant: client reference manifest). Останавливаем app, собираем, шаг 8 поднимает.
+if pgrep -f "services-start" >/dev/null; then
+  pkill -f "services-start" 2>/dev/null; sleep 2
+  pkill -f "next-server" 2>/dev/null; sleep 2
+  echo "преждние сервисы остановлены перед сборкой"
+fi
 cd "$CON"
 npm run build 2>&1 | tail -3
 
