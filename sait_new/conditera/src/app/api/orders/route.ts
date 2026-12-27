@@ -182,7 +182,17 @@ export async function GET(req: Request) {
                         'terms', p2.terms, 'message', p2.message, 'status', p2.status,
                         'created_at', p2.created_at)
                from public.order_proposals p2 where p2.order_id = o.id
-               order by p2.created_at desc limit 1) as proposal
+               order by p2.created_at desc limit 1) as proposal,
+              -- Состав заказа: что именно заказано (видят обе стороны, параметры изготовления исполнителю)
+              (select coalesce(json_agg(json_build_object(
+                        'productId', oi.product_id, 'slug', coalesce(pp.slug, ''),
+                        'title', oi.title_snapshot, 'priceMinor', oi.unit_price_minor,
+                        'qty', oi.qty, 'conditerId', o.conditer_id,
+                        'conditerName', pc.display_name) order by oi.id), '[]'::json)
+               from public.order_items oi
+               left join public.products pp on pp.id = oi.product_id
+               left join public.profiles pc on pc.id = o.conditer_id
+               where oi.order_id = o.id) as items
        from public.orders o
        join public.profiles pr on pr.id = case when o.client_id = $1 then o.conditer_id else o.client_id end
        where o.client_id = $1 or o.conditer_id = $1

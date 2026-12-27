@@ -7,6 +7,7 @@ import { useState } from 'react';
 import { toast } from 'sonner';
 import { apiGet, apiPost } from '@/lib/api-client';
 import { OrderActions } from '@/components/order-actions';
+import { OrderProgress } from '@/components/order-progress';
 import { ReorderButton, type ReorderItem } from '@/components/reorder-button';
 import { OrderServiceEco } from '@/components/order-service-eco';
 import { MomentsPanel } from '@/components/moments-panel';
@@ -190,6 +191,18 @@ export function CabinetDashboard({ user, orders, loyaltyPoints, myProductsCount,
                     )}
                   </div>
                 </div>
+                {/* Состав заказа: обе стороны видят, что именно заказано (параметры изготовления — исполнителю) */}
+                {(o.items ?? []).length > 0 && (
+                  <ul className="mt-3 space-y-1 rounded-xl bg-milk-deep p-3 text-sm" aria-label="Состав заказа">
+                    {(o.items ?? []).map((it, i) => (
+                      <li key={i} className="flex items-baseline justify-between gap-3">
+                        <span className="min-w-0 text-graphite">{it.title} <span className="text-warmgray">× {it.qty}</span></span>
+                        <span className="shrink-0 text-graphite-soft">{new Intl.NumberFormat('ru-RU', { style: 'currency', currency: 'RUB', maximumFractionDigits: 0 }).format((it.priceMinor ?? 0) * (it.qty ?? 0) / 100)}</span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                <OrderProgress status={o.status} kind={o.kind} />
                 {sr && (
                   <div className="mt-3 rounded-xl bg-milk-deep p-3 text-sm text-graphite-soft">
                     {sr.wish && <p className="whitespace-pre-line"><strong className="text-graphite">Пожелания:</strong> {sr.wish}</p>}

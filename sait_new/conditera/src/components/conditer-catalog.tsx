@@ -6,6 +6,7 @@
 // Фото: до 10 загрузок, главное — первое; аллергены и сахарозаменители — опционально.
 import { useRef, useState } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { apiPatch, apiPost, apiUpload } from '@/lib/api-client';
@@ -43,6 +44,7 @@ const EMPTY_FORM: FormState = { title: '', category_id: '', kind: 'good', priceR
 
 export function ConditerCatalog({ products, categories }: { products: Product[]; categories: Category[] }) {
   const qc = useQueryClient();
+  const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [showForm, setShowForm] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -199,6 +201,7 @@ export function ConditerCatalog({ products, categories }: { products: Product[];
       setEditingId(null);
       resetForm();
       qc.invalidateQueries();
+      router.refresh();
     } else {
       toast.error(res.error.message);
     }
@@ -211,6 +214,7 @@ export function ConditerCatalog({ products, categories }: { products: Product[];
     if (res.ok) {
       toast.success(res.data.message);
       qc.invalidateQueries();
+      router.refresh();
     } else {
       toast.error(res.error.message);
     }
