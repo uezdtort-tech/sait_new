@@ -18,7 +18,8 @@ try {
 
   await page.goto(`${BASE}/`, { waitUntil: 'networkidle', timeout: 45000 });
   note(await page.getByRole('heading', { name: 'Найдите своего кондитера' }).isVisible(), 'Hero: «Найдите своего кондитера»');
-  note(await page.getByRole('navigation', { name: 'Разделы платформы' }).isVisible(), 'Боковая навигация видна на 1440');
+  note(!(await page.getByRole('navigation', { name: 'Разделы платформы' }).isVisible().catch(() => false)), 'Постоянный Sidebar отсутствует на публичной странице');
+  note(await page.locator('header nav[aria-label="Основная навигация"]').isVisible(), 'Header: основная навигация на месте');
   const showCases = await page.locator('article[aria-label^="Кондитер"]').count();
   note(showCases >= 2, `Карточки мастеров (${showCases})`);
   const tiles = await page.locator('a[href*="&conditer="]:visible').count();
@@ -75,7 +76,7 @@ try {
   await carousel.scrollIntoViewIfNeeded();
   await carousel.getByRole('button', { name: 'В корзину' }).click();
   await page.waitForTimeout(800);
-  const cartBadge = await page.locator('header a[title="Корзina"], header a[title="Корзина"]').first().locator('span').count();
+  const cartBadge = await page.locator('header button[aria-label*="Корзина"] span').count();
   note(cartBadge >= 1, 'Корзина: бейдж счётчика в шапке появился');
 
   // --- Остальные секции ---

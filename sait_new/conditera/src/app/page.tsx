@@ -60,7 +60,7 @@ export default async function HomePage() {
   return (
     <ScrollScenes>
       {/* ---------- 1. Первый экран: главный CTA — описать желание ---------- */}
-      <section aria-label="Найдите своего кондитера" data-scene className="sheet sheet--start overflow-hidden rounded-3xl border border-line bg-card pt-8 pb-8 sm:pt-12">
+      <section aria-label="Найдите своего кондитера" data-scene data-bg-stop="milk" className="sheet sheet--start overflow-hidden rounded-3xl pt-8 pb-8 sm:pt-12">
         <div className="mx-auto max-w-[1400px] px-4 sm:px-6">
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-[1.05fr_0.95fr] lg:items-center">
             <div className="min-w-0">
@@ -68,7 +68,7 @@ export default async function HomePage() {
               <h1 data-scene-item className="mt-3 font-serif text-3xl leading-[1.1] sm:text-4xl xl:text-5xl">
                 Найдите своего кондитера
               </h1>
-              <p data-scene-item className="mt-4 max-w-lg text-base leading-relaxed text-graphite-soft sm:text-lg">
+              <p data-scene-item className="mt-4 max-w-lg text-base leading-relaxed text-[color:var(--page-soft)] sm:text-lg">
                 Опишите, что вы хотите, — мы поможем организовать заказ. Авторские торты,
                 десерты и праздничные решения от частных мастеров и мастерских.
               </p>
@@ -93,7 +93,7 @@ export default async function HomePage() {
                   Все мастера <ArrowRight className="size-4" aria-hidden />
                 </Link>
               </div>
-              <p data-scene-item className="mt-5 text-sm text-graphite-soft">
+              <p data-scene-item className="mt-5 text-sm text-[color:var(--page-soft)]">
                 {stats.conditers} {plural(stats.conditers, 'мастер', 'мастера', 'мастеров')} · {stats.goods} {plural(stats.goods, 'изделие', 'изделия', 'изделий')} · {stats.cities} {plural(stats.cities, 'город', 'города', 'городов')}
               </p>
             </div>
@@ -114,13 +114,13 @@ export default async function HomePage() {
 
       {/* ---------- 2. Мастера и их коллекции ---------- */}
       {showcases.length > 0 && (
-        <section aria-labelledby="masters-heading" data-scene className="sheet rounded-3xl bg-milk-deep py-10">
+        <section aria-labelledby="masters-heading" data-scene data-bg-stop="deep" className="sheet rounded-3xl py-10">
           <div className="mx-auto max-w-[1400px] px-4 sm:px-6">
             <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
               <div>
                 <p data-scene-item className="text-xs font-semibold uppercase tracking-[0.18em] text-berry">Знакомьтесь</p>
                 <h2 data-scene-item id="masters-heading" className="mt-2 font-serif text-2xl sm:text-3xl">Мастера и их коллекции</h2>
-                <p data-scene-item className="mt-2 max-w-2xl text-sm leading-relaxed text-graphite-soft">
+                <p data-scene-item className="mt-2 max-w-2xl text-sm leading-relaxed text-[color:var(--page-soft)]">
                   Каждый мастер — со своим характером и ассортиментом: реальные опубликованные
                   изделия по категориям. Нажмите на категорию, чтобы увидеть её в каталоге этого мастера.
                 </p>
@@ -142,7 +142,7 @@ export default async function HomePage() {
 
       {/* ---------- 3. Свежие работы: многослойная витрина ---------- */}
       {fresh.length > 0 && (
-        <section data-scene className="sheet rounded-3xl bg-card py-10">
+        <section data-scene data-bg-stop="milk" className="sheet rounded-3xl py-10">
           <div className="mx-auto max-w-[1400px] px-4 sm:px-6">
             <div data-scene-item>
               <FreshShowcase works={fresh} />
@@ -152,7 +152,7 @@ export default async function HomePage() {
       )}
 
       {/* ---------- 4. Категории изделий ---------- */}
-      <section aria-labelledby="cats-heading" data-scene className="sheet rounded-3xl bg-berry-tint/40 py-10">
+      <section aria-labelledby="cats-heading" data-scene data-bg-stop="tint" className="sheet rounded-3xl py-10">
         <div className="mx-auto max-w-[1400px] px-4 sm:px-6">
           <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
             <div>
@@ -184,7 +184,7 @@ export default async function HomePage() {
 
       {/* ---------- 5. Популярные изделия (полные карточки: избранное, корзина) ---------- */}
       {popular.length > 0 && (
-        <section aria-labelledby="popular-heading" data-scene className="sheet rounded-3xl bg-card py-10">
+        <section aria-labelledby="popular-heading" data-scene data-bg-stop="milk" className="sheet rounded-3xl py-10">
           <div className="mx-auto max-w-[1400px] px-4 sm:px-6">
             <div className="mb-6">
               <p data-scene-item className="text-xs font-semibold uppercase tracking-[0.18em] text-berry">Выбор покупателей</p>
@@ -199,7 +199,7 @@ export default async function HomePage() {
 
       {/* ---------- 6. Услуги кондитеров ---------- */}
       {services.length > 0 && (
-        <section aria-labelledby="services-heading" data-scene className="sheet rounded-3xl bg-milk-deep py-10">
+        <section aria-labelledby="services-heading" data-scene data-bg-stop="deep" className="sheet rounded-3xl py-10">
           <div className="mx-auto max-w-[1400px] px-4 sm:px-6">
             <div className="mb-6">
               <p data-scene-item className="text-xs font-semibold uppercase tracking-[0.18em] text-berry">Больше, чем изделия</p>
@@ -213,7 +213,7 @@ export default async function HomePage() {
       )}
 
       {/* ---------- 7. Конструктор торта: тёмный лист ---------- */}
-      <section aria-labelledby="builder-heading" data-scene className="sheet overflow-hidden rounded-3xl bg-[#2A2018] py-12 text-[#F3EADC]">
+      <section aria-labelledby="builder-heading" data-scene data-bg-stop="choco" className="dark-sheet sheet overflow-hidden rounded-3xl py-12 text-[#F3EADC]">
         <div aria-hidden className="pointer-events-none absolute inset-0 opacity-[0.05]" style={{ backgroundImage: GRAIN }} />
         <div className="relative mx-auto grid max-w-[1400px] grid-cols-1 gap-6 px-4 sm:px-6 lg:grid-cols-[1.1fr_0.9fr] lg:items-center">
           <div>
@@ -247,7 +247,7 @@ export default async function HomePage() {
       </section>
 
       {/* ---------- 8. Как работает Conditera: закреплённая композиция ---------- */}
-      <section aria-labelledby="how-heading" data-scene data-scene-pin className="sheet rounded-3xl bg-berry-tint py-12">
+      <section aria-labelledby="how-heading" data-scene data-scene-pin data-bg-stop="tint" className="sheet rounded-3xl py-12">
         <div className="mx-auto max-w-[1400px] px-4 sm:px-6">
           <div className="grid grid-cols-1 gap-8 lg:grid-cols-[0.9fr_1.1fr]">
             {/* Закреплённая часть: заголовок и фото остаются, шаги сменяются */}
@@ -256,7 +256,7 @@ export default async function HomePage() {
               <h2 data-scene-item id="how-heading" className="mt-2 font-serif text-2xl leading-tight sm:text-3xl xl:text-4xl">
                 Как работает Conditera
               </h2>
-              <p data-scene-item className="mt-3 max-w-md text-sm leading-relaxed text-graphite-soft">
+              <p data-scene-item className="mt-3 max-w-md text-sm leading-relaxed text-[color:var(--page-soft)]">
                 От свободной формулировки желания — к готовому заказу. Платформа организует
                 процесс: предложения мастеров, согласование, производство и передача.
               </p>
@@ -276,7 +276,7 @@ export default async function HomePage() {
                   <span className="min-w-0">
                     <span className="block text-xs font-bold uppercase tracking-wider text-berry">Шаг {i + 1}</span>
                     <span className="mt-1 block font-serif text-xl leading-snug sm:text-2xl">{s.title}</span>
-                    <span className="mt-1.5 block text-sm leading-relaxed text-graphite-soft">{s.text}</span>
+                    <span className="mt-1.5 block text-sm leading-relaxed text-[color:var(--page-soft)]">{s.text}</span>
                   </span>
                 </li>
               ))}
@@ -287,7 +287,7 @@ export default async function HomePage() {
 
       {/* ---------- 9. Отзывы покупателей ---------- */}
       {reviews.length > 0 && (
-        <section aria-labelledby="reviews-heading" data-scene className="sheet rounded-3xl bg-card py-10">
+        <section aria-labelledby="reviews-heading" data-scene data-bg-stop="milk" className="sheet rounded-3xl py-10">
           <div className="mx-auto max-w-[1400px] px-4 sm:px-6">
             <div className="mb-6">
               <p data-scene-item className="text-xs font-semibold uppercase tracking-[0.18em] text-berry">Покупатели о мастерах</p>
@@ -301,7 +301,7 @@ export default async function HomePage() {
       )}
 
       {/* ---------- 10. Экосистема платформы ---------- */}
-      <section aria-labelledby="eco-heading" data-scene className="sheet rounded-3xl bg-milk-deep py-10">
+      <section aria-labelledby="eco-heading" data-scene data-bg-stop="deep" className="sheet rounded-3xl py-10">
         <div className="mx-auto max-w-[1400px] px-4 sm:px-6">
           <div className="mb-6">
             <p data-scene-item className="text-xs font-semibold uppercase tracking-[0.18em] text-berry">Одна платформа</p>
@@ -312,7 +312,7 @@ export default async function HomePage() {
               <Link key={e.title} href={e.href} className="group/ec flex min-w-0 flex-col gap-1.5 rounded-2xl border border-line bg-card p-5 transition hover:border-berry focus-visible:outline-berry">
                 <e.icon className="size-5 text-berry" aria-hidden />
                 <span className="font-semibold leading-snug">{e.title}</span>
-                <span className="text-sm leading-relaxed text-graphite-soft">{e.text}</span>
+                <span className="text-sm leading-relaxed text-[color:var(--page-soft)]">{e.text}</span>
               </Link>
             ))}
           </div>
@@ -320,13 +320,13 @@ export default async function HomePage() {
       </section>
 
       {/* ---------- 11. Бонусы и преимущества ---------- */}
-      <section aria-labelledby="bonus-heading" data-scene className="sheet rounded-3xl bg-card py-10">
+      <section aria-labelledby="bonus-heading" data-scene data-bg-stop="milk" className="sheet rounded-3xl py-10">
         <div className="mx-auto max-w-[1400px] px-4 sm:px-6">
           <div data-scene-item className="grid grid-cols-1 gap-4 rounded-3xl border border-line bg-berry-tint p-6 sm:p-8 lg:grid-cols-[1fr_auto] lg:items-center">
             <div className="min-w-0">
               <p className="text-xs font-semibold uppercase tracking-[0.18em] text-berry">Выгода каждого заказа</p>
               <h2 id="bonus-heading" className="mt-2 font-serif text-2xl leading-tight sm:text-3xl">Бонусы и преимущества</h2>
-              <p className="mt-3 max-w-2xl text-sm leading-relaxed text-graphite-soft">
+              <p className="mt-3 max-w-2xl text-sm leading-relaxed text-[color:var(--page-soft)]">
                 Приветственные баллы новым покупателям и начисления за выполненные заказы —
                 баллами можно оплачивать часть стоимости. Подарочные сертификаты — когда выбор
                 лучше оставить получателю. Прямой расчёт с кондитером без посредников.
@@ -351,7 +351,7 @@ export default async function HomePage() {
       </section>
 
       {/* ---------- 12. Профессионалам: тёмный лист ---------- */}
-      <section aria-labelledby="pros-heading" data-scene className="sheet overflow-hidden rounded-3xl bg-[#2A2018] py-12 text-[#F3EADC]">
+      <section aria-labelledby="pros-heading" data-scene data-bg-stop="choco" className="dark-sheet sheet overflow-hidden rounded-3xl py-12 text-[#F3EADC]">
         <div aria-hidden className="pointer-events-none absolute inset-0 opacity-[0.05]" style={{ backgroundImage: GRAIN }} />
         <div className="relative mx-auto max-w-[1400px] px-4 sm:px-6">
           <div className="mb-8 max-w-2xl">
@@ -381,7 +381,7 @@ export default async function HomePage() {
       </section>
 
       {/* ---------- 13. Информационные направления ---------- */}
-      <section aria-label="Дополнительные возможности" data-scene className="sheet rounded-3xl bg-card py-10">
+      <section aria-label="Дополнительные возможности" data-scene data-bg-stop="milk" className="sheet rounded-3xl py-10">
         <div className="mx-auto max-w-[1400px] px-4 sm:px-6">
           <div data-scene-item className="grid grid-cols-2 gap-4 lg:grid-cols-4">
             <MoreTile href="/gift-certificates" icon={Gift} title="Подарочные сертификаты" text="Электронные сертификаты разных номиналов" />
@@ -431,10 +431,10 @@ function ServiceTile({ s }: { s: HomeService }) {
       <div className="flex min-w-0 flex-1 flex-col gap-1 p-4">
         <span className="text-[11px] font-semibold uppercase tracking-wider text-berry">Услуга</span>
         <span className="font-semibold leading-snug">{s.title}</span>
-        <span className="inline-flex items-center gap-1 text-sm text-graphite-soft">
+        <span className="inline-flex items-center gap-1 text-sm text-[color:var(--page-soft)]">
           <MapPin className="size-3.5" aria-hidden /> {s.conditer_name}{s.city ? `, ${s.city}` : ''}
         </span>
-        <span className="mt-auto pt-1 text-sm font-semibold text-graphite">{money(s.price_minor)}{s.price_note ? ` · ${s.price_note}` : ''}</span>
+        <span className="mt-auto pt-1 text-sm font-semibold text-[color:var(--page-ink)]">{money(s.price_minor)}{s.price_note ? ` · ${s.price_note}` : ''}</span>
       </div>
     </Link>
   );
@@ -444,12 +444,12 @@ function ReviewCard({ r }: { r: HomeReview }) {
   return (
     <figure className="flex h-full min-w-0 flex-col gap-3 rounded-2xl border border-line bg-card p-5">
       <div className="flex items-center justify-between gap-2">
-        <span className="inline-flex items-center gap-1 font-semibold text-graphite">
+        <span className="inline-flex items-center gap-1 font-semibold text-[color:var(--page-ink)]">
           <Star className="size-4 fill-berry text-berry" aria-hidden /> {r.rating}
         </span>
-        <figcaption className="text-sm text-graphite-soft">{r.author}</figcaption>
+        <figcaption className="text-sm text-[color:var(--page-soft)]">{r.author}</figcaption>
       </div>
-      <blockquote className="text-sm leading-relaxed text-graphite-soft">{r.text}</blockquote>
+      <blockquote className="text-sm leading-relaxed text-[color:var(--page-soft)]">{r.text}</blockquote>
       {r.product_slug && (
         <Link href={`/product/${r.product_slug}`} className="mt-auto inline-flex items-center gap-1.5 text-xs font-semibold text-berry hover:text-berry-deep">
           <Cake className="size-3.5" aria-hidden /> {r.product_title ?? 'Изделие'}
@@ -464,7 +464,7 @@ function MoreTile({ href, icon: Icon, title, text }: { href: string; icon: Lucid
     <Link href={href} className="group/mr flex min-w-0 flex-col gap-1.5 rounded-2xl border border-line bg-card p-5 transition hover:border-berry focus-visible:outline-berry">
       <Icon className="size-5 text-berry" aria-hidden />
       <span className="font-semibold leading-snug">{title}</span>
-      <span className="text-sm leading-relaxed text-graphite-soft">{text}</span>
+      <span className="text-sm leading-relaxed text-[color:var(--page-soft)]">{text}</span>
     </Link>
   );
 }

@@ -24,7 +24,12 @@ export default async function WorkshopPage() {
   }
   const space = hasRole(user, 'studio') ? 'studio' as const : 'conditer' as const;
   return (
-    <WorkspaceShell space={space} roles={user.roles} userName={user.display_name}>
+    <WorkspaceShell
+      space={space}
+      roles={user.roles}
+      userName={user.display_name}
+      extraItems={[{ href: `/conditer/${user.id}`, label: 'Витрина и портфолио', icon: 'storefront' as const }]}
+    >
       <p className="mb-4 text-sm text-graphite-soft">
         Входящие заявки из конструктора (ТЗ §3.6): выберите подходящие проекты и отправьте собственное
         предложение — цена, состав, срок, доставка. Каждый исполнитель отвечает независимо.

@@ -94,16 +94,18 @@ function otherSpaces(space: WorkspaceSpace, roles: string[]): { href: string; la
 
 const FOLD_KEY = 'conditera-ws-folded';
 
-export function WorkspaceShell({ space, roles, userName, children }: {
+export function WorkspaceShell({ space, roles, userName, extraItems = [], children }: {
   space: WorkspaceSpace;
   roles: string[];
   userName: string;
+  extraItems?: { href: string; label: string; icon: IconKey; exact?: boolean }[];
   children: React.ReactNode;
 }) {
   const pathname = usePathname();
   const [folded, setFolded] = useState(false);
   const def = SPACES[space];
   const spaces = otherSpaces(space, roles);
+  const items: Item[] = [...def.items, ...extraItems];
 
   useEffect(() => {
     try { setFolded(localStorage.getItem(FOLD_KEY) === '1'); } catch { /* ignore */ }
@@ -136,7 +138,7 @@ export function WorkspaceShell({ space, roles, userName, children }: {
             </button>
           </div>
           <ul className={`flex gap-1 overflow-x-auto lg:flex-col lg:overflow-visible ${folded ? 'flex-col' : 'lg:mt-1'}`}>
-            {def.items.map((it) => {
+            {items.map((it) => {
               const path = it.href.split('#')[0] ?? it.href;
               const active = it.exact ? pathname === path : pathname.startsWith(path);
               const Icon = ICONS[it.icon];

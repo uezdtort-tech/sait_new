@@ -36,11 +36,11 @@ try {
 
   // 2. Шапка db041ec на публичном
   note(await page.locator('header button[aria-label*="Внешний вид"]').isVisible(), 'Шапка: «Внешний вид» (единый пункт)');
-  const more = page.locator('nav[aria-label="Основная навигация"] button[aria-haspopup="menu"]');
-  await more.click({ timeout: 20000 });
-  note(await page.locator('[role="menu"][aria-label="Дополнительные разделы"]').isVisible(), 'Шапка: подменю «Ещё» открылось');
+  const catDrop = page.locator('header nav[aria-label="Основная навигация"] button[aria-haspopup="menu"]').first();
+  await catDrop.click({ timeout: 20000 });
+  note(await page.locator('[role="menu"]').first().isVisible(), 'Шапка: Dropdown «Каталог» открылся');
   await page.keyboard.press('Escape');
-  note((await page.locator('[role="menu"][aria-label="Дополнительные разделы"]').count()) === 0, 'Шапка: «Ещё» закрывается по Escape');
+  note((await page.locator('[role="menu"]').count()) === 0, 'Шапка: Dropdown закрывается по Escape');
   await page.locator('header button[aria-label*="Внешний вид"]').click({ timeout: 20000 });
   await page.locator('[role="menu"][aria-label="Настройки оформления"] button', { hasText: 'Тёмная' }).click({ timeout: 20000 });
   note(await page.evaluate(() => document.documentElement.classList.contains('dark')), 'Тема: тёмная применилась публично');

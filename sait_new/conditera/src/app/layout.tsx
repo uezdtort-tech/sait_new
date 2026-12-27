@@ -1,7 +1,7 @@
 import { query } from '@/lib/db';
 import { SiteHeader } from '@/components/site-header';
 import { SiteFooter } from '@/components/site-footer';
-import { SideNav } from '@/components/side-nav';
+import { DrawerHost } from '@/components/drawer-host';
 import { BottomNav } from '@/components/bottom-nav';
 import { currentUser } from '@/lib/http';
 import { SITE_NAME, SITE_DESCRIPTION, appBaseUrlForSeo, absoluteUrl, jsonLdScript } from '@/lib/seo';
@@ -63,15 +63,22 @@ export const dynamic = 'force-dynamic';
 type MenuItem = { slug: string; title: string; path: string; location: string; sort_order: number };
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
-  const [menuItems, user] = await Promise.all([
+  const [menuItems, user, categories] = await Promise.all([
     query<MenuItem>(
       `select slug, title, path, location, sort_order from public.menu_items where is_visible = true order by sort_order`
     ).catch(() => [] as MenuItem[]),
     currentUser().catch(() => null),
+    // Категории для Dropdown «Каталог» и навигационного Drawer (реальные, из БД)
+    query<{ slug: string; title: string }>(
+      `select slug, title from public.categories where is_active = true and parent_id is null order by sort_order limit 12`
+    ).catch(() => [] as { slug: string; title: string }[]),
   ]);
 
   const header = menuItems.filter((m) => m.location === 'header');
   const footer = menuItems.filter((m) => m.location === 'footer');
+  // Разделы «Информация» для навигационного Drawer — из тех же menu_items
+  const INFO_SLUGS = ['menu-delivery', 'menu-payment', 'menu-support', 'menu-faq', 'menu-recipes', 'menu-loyalty'];
+  const infoItems = header.filter((m) => INFO_SLUGS.includes(m.slug)).map((m) => ({ slug: m.slug, title: m.title, path: m.path }));
 
   return (
     <html lang="ru" suppressHydrationWarning className={`${playfair.variable} ${geist.variable} ${geistMono.variable}`}>
@@ -113,18 +120,26 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       </head>
       <body className="min-h-screen flex flex-col bg-milk text-graphite antialiased">
         <Providers>
-          <div className="flex w-full min-w-0">
-            <SideNav user={user ? { roles: user.roles } : null} />
-            <div className="flex min-w-0 flex-1 flex-col">
-              <SiteHeader items={header} user={user ? { name: user.display_name, roles: user.roles, activeRole: user.active_role_context } : null} />
-              {/* pb для мобильной нижней навигации, чтобы футер не перекрывался */}
-              {/* main непрозрачный и z-выше футера: футер sticky bottom-0 «выезжает»
-                  из-под страницы при прокрутке (раскрытие, референс Habitat) */}
-              <main className="relative z-10 flex-1 w-full pb-16 bg-milk md:pb-0">{children}</main>
-              <SiteFooter items={footer} />
-            </div>
+          <div className="flex w-full min-w-0 flex-col">
+            <SiteHeader
+              items={header}
+              user={user ? { name: user.display_name, roles: user.roles, activeRole: user.active_role_context } : null}
+              categories={categories}
+              infoItems={infoItems}
+            />
+            {/* main непрозрачный на общем фоне страницы (var(--page-bg), управляется
+                контроллером прокрутки) и z-выше футера: футер sticky bottom-0 «выезжает»
+                из-под страницы при прокрутке (раскрытие, референс Habitat) */}
+            <main className="page-bg relative z-10 flex-1 w-full pb-16 md:pb-0">{children}</main>
+            <SiteFooter items={footer} />
           </div>
           <BottomNav />
+          {/* Единая система выдвижных панелей: навигация, профиль, корзина, фильтры */}
+          <DrawerHost
+            user={user ? { name: user.display_name, roles: user.roles } : null}
+            categories={categories}
+            infoItems={infoItems}
+          />
         </Providers>
         <Analytics />
       </body>

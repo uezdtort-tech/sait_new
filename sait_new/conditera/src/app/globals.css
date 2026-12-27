@@ -268,3 +268,28 @@ html.dark :focus-visible {
 .sheet--start { margin-top: 0; }
 .sheet--pad { padding-inline: 1rem; }
 @media (min-width: 640px) { .sheet--pad { padding-inline: 1.5rem; } }
+
+/* ===== Единые токены геометрии контролов (ТЗ §6): реальная высота, не локальные исключения ===== */
+:root {
+  --control-h: 44px;      /* кнопки и поля шапки */
+  --nav-item-h: 40px;     /* пункты меню и списков */
+  --drawer-w: 420px;      /* ширина выдвижной панели */
+}
+@media (prefers-reduced-motion: reduce) {
+  :root { --control-h: 44px; --nav-item-h: 40px; }
+}
+
+/* Появления Drawer (только transform/opacity) */
+@keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes slide-in-right { from { transform: translateX(100%); } to { transform: translateX(0); } }
+@keyframes slide-in-left { from { transform: translateX(-100%); } to { transform: translateX(0); } }
+
+.safe-b { padding-bottom: max(1.5rem, env(safe-area-inset-bottom)); }
+
+/* Общий фон страницы: меняется контроллером прокрутки через CSS custom properties */
+.page-bg { background-color: var(--page-bg, var(--color-milk)); }
+
+/* Тёмные стопы без JS: секции непрозрачны и читаемы; при активном контроллере
+   фон общий (интерполируется), секции прозрачны */
+html:not(.director-ready) .dark-sheet { background-color: #2A2018; }
+html.director-ready .dark-sheet { background-color: transparent; }

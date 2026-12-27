@@ -5,6 +5,7 @@ import { currentUser } from '@/lib/http';
 import { ProductCard, type ProductCardData } from '@/components/product-card';
 import { SearchInput } from '@/components/search-input';
 import { catalogSearch, categoryCounts, conditerOptions, type CatalogRow } from '@/lib/catalog-search';
+import { CatalogFiltersButton } from '@/components/catalog-filters-button';
 import { Breadcrumbs } from '@/components/breadcrumbs';
 import { buildSeoMetadata } from '@/lib/seo';
 import { SlidersHorizontal } from 'lucide-react';
@@ -130,13 +131,16 @@ export default async function CatalogPage({ searchParams }: { searchParams: Prom
           <h1 className="font-display text-3xl font-semibold text-graphite">{activeCat ? activeCat.title : 'Каталог'}</h1>
           <p className="mt-1 text-sm text-warmgray">{products.length} изделий</p>
         </div>
-        <div className="w-full max-w-md"><SearchInput initialQuery={q} /></div>
+        <div className="flex w-full max-w-md items-center gap-2">
+          <CatalogFiltersButton params={{ q, cat: catSlug ?? undefined, min: sp.min, max: sp.max, sort, type: sp.type }} categories={cats.map((c) => ({ slug: c.slug, title: c.title }))} />
+          <SearchInput initialQuery={q} />
+        </div>
       </div>
       {hint && <p className="mt-3 rounded-xl border border-line bg-card p-3 text-sm text-graphite-soft">{hint}</p>}
 
       <div className="mt-6 grid gap-6 lg:grid-cols-[260px_1fr] grid-cols-1">
         {/* Сайдбар фильтров по референсу */}
-        <aside aria-label="Фильтры каталога">
+        <aside aria-label="Фильтры каталога" className="hidden lg:block">
           <form action="/catalog" method="get" className="space-y-5">
             {q && <input type="hidden" name="q" value={q} />}
 

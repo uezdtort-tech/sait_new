@@ -123,6 +123,7 @@ export function FreshShowcase({ works }: { works: HomeFreshWork[] }) {
                   priceMinor: current.priceMinor,
                   conditerId: current.conditerId,
                   conditerName: current.conditerName,
+                  photo: current.photo,
                 }}
                 label="В корзину"
               />

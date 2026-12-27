@@ -59,7 +59,7 @@ try {
   if (await toCart.count()) {
     await toCart.click();
     await page.waitForTimeout(800);
-    const badge = await page.locator('[aria-label="Корзина"] span').textContent().catch(() => null);
+    const badge = await page.locator('header button[aria-label*="Корзина"] span').first().textContent().catch(() => null);
     note(badge !== null, `Корзина: счётчик в шапке (${badge})`);
     await page.goto(`${BASE}/checkout`, { waitUntil: 'networkidle', timeout: 45000 });
     note(await page.locator('h1').first().isVisible(), 'Корзина/checkout: страница видна');

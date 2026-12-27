@@ -10,6 +10,7 @@ export type CartItem = {
   qty: number;
   conditerId: string;
   conditerName: string;
+  photo?: string; // миниатюра для drawer корзины; цены серверно проверяются при оформлении
 };
 
 type CartState = {

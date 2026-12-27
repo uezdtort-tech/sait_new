@@ -28,3 +28,21 @@ export const CSS_VARS = {
   duration: '--scene-duration',
   ease: '--scene-ease',
 } as const;
+
+/*
+  Общий фон страницы (ТЗ §8-9): единый источник визуального состояния. Секции
+  главной помечаются data-bg-stop="<id>", контроллер прокрутки интерполирует
+  цвет фона и чернил между стопами в rAF (привязка к позиции прокрутки,
+  окно перехода вокруг границы секций). Приложения: --page-bg, --page-soft.
+  Тёмные стопы дополнительно переключают чернила (читаемость сохраняется
+  на протяжении всего перехода).
+*/
+export type BgStop = { bg: string; ink: string; soft: string };
+export const BG_STOPS: Record<string, BgStop> = {
+  milk: { bg: '#FAF7F2', ink: '#292725', soft: '#5A554F' },
+  deep: { bg: '#F4EFE8', ink: '#292725', soft: '#5A554F' },
+  tint: { bg: '#F7E9EE', ink: '#292725', soft: '#5A554F' },
+  choco: { bg: '#2A2018', ink: '#F3EADC', soft: '#CBBBA8' },
+};
+// Ширина окна перехода цвета вокруг границы секций, доли высоты вьюпорта
+export const BG_TRANSITION_HALF = 0.55;

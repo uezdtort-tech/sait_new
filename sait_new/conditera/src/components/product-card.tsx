@@ -82,7 +82,7 @@ export function ProductCard({ p }: { p: ProductCardData }) {
           </Link>
         ) : (
           <AddToCartButton
-            product={{ productId: p.productId, slug: p.slug, title: p.title, priceMinor: p.priceMinor, conditerId: p.conditerId, conditerName: p.conditerName }}
+            product={{ productId: p.productId, slug: p.slug, title: p.title, priceMinor: p.priceMinor, conditerId: p.conditerId, conditerName: p.conditerName, photo: p.photo }}
           />
         )}
       </div>
