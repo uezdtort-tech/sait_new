@@ -160,6 +160,9 @@ async function main() {
   await login(cond, 'anna@conditera.ru', 'Demo1234!');
   await cond.goto(`${BASE}/workshop`, { waitUntil: 'domcontentloaded' });
   await cond.waitForSelector('text=Заявки', { timeout: 15000 });
+  // Список заявок подгружается fetch'ем после рендера вкладки: ждём именно карточку,
+  // иначе в пакетном прогоне isVisible() отрабатывает до завершения GET /api/builder/inbox
+  await cond.locator('article:visible', { hasText: 'День рождения мамы' }).first().waitFor({ state: 'visible', timeout: 12000 }).catch(() => {});
   check(await cond.locator('article:visible', { hasText: 'День рождения мамы' }).first().isVisible().catch(() => false), 'заявка Евы видна в инбоксе мастерской');
   await cond.screenshot({ path: `${OUT}/02-workshop.png`, fullPage: true });
   await cond.locator('article', { hasText: 'День рождения мамы' }).getByRole('button').first().click();

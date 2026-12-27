@@ -37,7 +37,7 @@ import { AuthModal } from '@/components/auth-modal';
 import CityPicker from '@/components/city-picker';
 import { ThemeSwitcher } from '@/components/theme-switcher';
 import { BrandLogo } from '@/components/brand-logo';
-import { buildNavigation, isActivePath, isGroupActive, type NavItem, type NavGroup } from '@/lib/navigation';
+import { buildNavigation, isActivePath, isGroupActive, SERVICES_PATH, type NavItem, type NavGroup } from '@/lib/navigation';
 
 export type HeaderItem = { slug: string; title: string; path: string };
 export type HeaderUser = { name: string; roles: string[]; activeRole: string } | null;
@@ -202,11 +202,7 @@ export function SiteHeader({ items, user, categories }: {
                 {m.slug === 'menu-catalog' ? 'Каталог' : m.title}
               </Link>
             ))}
-            <Link href="/catalog?type=service" className={pill(pathname === '/catalog?type=service')}>
-              Услуги
-            </Link>
-
-            {/* Триггер Mega Menu: пилюля «Ещё» */}
+            {/* Триггер Mega Menu: пилюля «Ещё» (Услуги — подраздел каталога в панели) */}
             <button
               ref={megaBtnRef}
               type="button"
@@ -239,7 +235,7 @@ export function SiteHeader({ items, user, categories }: {
                   value={q}
                   onChange={(e) => setQ(e.target.value)}
                   placeholder="Поиск…"
-                  className="input-base !rounded-full pr-4 pl-10 py-2 [&::-webkit-search-cancel-button]:hidden"
+                  className="input-base !rounded-full !pr-4 !pl-10 py-2 [&::-webkit-search-cancel-button]:hidden"
                 />
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-warmgray" aria-hidden />
               </div>
@@ -249,10 +245,10 @@ export function SiteHeader({ items, user, categories }: {
           {/* Правый блок: темы, AI, избранное, корзина (Drawer), профиль (Drawer/вход), CTA, бургер */}
           <div className="ml-auto flex shrink-0 items-center gap-0 sm:gap-1">
             <ThemeSwitcher />
-            <Link href="/assistant" className="hidden sm:inline-flex rounded-full p-2 text-graphite-soft hover:bg-powder-soft touch-target" title="AI-помощник" aria-label="AI-помощник">
+            <Link href="/assistant" className="hidden sm:inline-flex items-center justify-center rounded-full p-2 text-graphite-soft hover:bg-powder-soft touch-target" title="AI-помощник" aria-label="AI-помощник">
               <Sparkles className="size-5 text-berry" aria-hidden />
             </Link>
-            <Link href="/cabinet/favorites" className="hidden sm:inline-flex rounded-full p-2 text-graphite-soft hover:bg-powder-soft touch-target" title="Избранное" aria-label="Избранное">
+            <Link href="/cabinet/favorites" className="hidden sm:inline-flex items-center justify-center rounded-full p-2 text-graphite-soft hover:bg-powder-soft touch-target" title="Избранное" aria-label="Избранное">
               <Heart className="size-5" aria-hidden />
             </Link>
             <button
@@ -342,6 +338,14 @@ export function SiteHeader({ items, user, categories }: {
                   className="flex h-[var(--nav-item-h)] items-center rounded-xl px-3 text-sm font-semibold text-berry transition hover:bg-powder-soft focus-visible:outline-berry"
                 >
                   Весь каталог
+                </Link>
+                <Link
+                  role="menuitem"
+                  href={SERVICES_PATH}
+                  onClick={closeMegaDeferred}
+                  className="flex h-[var(--nav-item-h)] items-center rounded-xl px-3 text-sm font-medium text-graphite transition hover:bg-powder-soft hover:text-berry focus-visible:bg-berry-tint focus-visible:text-berry focus-visible:outline-berry"
+                >
+                  Услуги кондитеров
                 </Link>
                 {categories.slice(0, 7).map((c) => (
                   <Link

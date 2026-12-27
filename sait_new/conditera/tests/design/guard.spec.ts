@@ -127,6 +127,99 @@ test.describe('Доступность: видимый фокус (ТЗ §5.4.8)'
   });
 });
 
+test.describe('Фирменные элементы (ТЗ §3-4)', () => {
+  test('Иконки AI и избранного строго центрированы в кнопках', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto('/', { waitUntil: 'networkidle' });
+    const centers = await page.evaluate(() => {
+      const c = (btn: Element | null) => {
+        if (!btn) return null;
+        const svg = btn.querySelector('svg');
+        if (!svg) return null;
+        const B = btn.getBoundingClientRect(), S = svg.getBoundingClientRect();
+        return { dx: S.x + S.width / 2 - (B.x + B.width / 2), dy: S.y + S.height / 2 - (B.y + B.height / 2) };
+      };
+      return {
+        ai: c(document.querySelector('header [title="AI-помощник"]')),
+        fav: c(document.querySelector('header [title="Избранное"]')),
+        cart: c(document.querySelector('header button[aria-label*="Корзина"]')),
+      };
+    });
+    for (const [k, v] of Object.entries(centers)) {
+      expect(v, `${k}: svg есть`).not.toBeNull();
+      expect(Math.abs(v!.dx), `${k}: центр по X`).toBeLessThan(1.5);
+      expect(Math.abs(v!.dy), `${k}: центр по Y`).toBeLessThan(1.5);
+    }
+  });
+
+  test('Надпись «Поиск» не пересекает иконку лупы при всех ширинах', async ({ page }) => {
+    for (const w of [1024, 1280, 1440]) {
+      await page.setViewportSize({ width: w, height: 900 });
+      await page.goto('/', { waitUntil: 'networkidle' });
+      const gap = await page.evaluate(() => {
+        const s = document.getElementById('site-search');
+        if (!s) return null;
+        const lupa = (s.parentElement as HTMLElement).querySelector('svg');
+        const padL = parseFloat(getComputedStyle(s).paddingLeft);
+        return (s.getBoundingClientRect().x + padL) - (lupa!.getBoundingClientRect().x + lupa!.getBoundingClientRect().width);
+      });
+      expect(gap, `${w}px: текст правее лупы`).toBeGreaterThan(0);
+    }
+  });
+
+  test('Логотип: сердце → Conditera → Cake Studios, все центрированы', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto('/', { waitUntil: 'networkidle' });
+    const logo = await page.evaluate(() => {
+      const el = document.querySelector('header a[aria-label*="Conditera"]')!;
+      const parts = [...el.children].map((e) => {
+        const b = e.getBoundingClientRect();
+        return { text: e.textContent.trim().slice(0, 14), cx: b.x + b.width / 2, y: b.y };
+      });
+      const cxs = parts.map((p) => p.cx);
+      const mid = (Math.min(...cxs) + Math.max(...cxs)) / 2;
+      return {
+        texts: parts.map((p) => p.text),
+        vertical: parts[0].y < parts[1].y && parts[1].y < parts[2].y,
+        maxDx: Math.max(...cxs.map((c) => Math.abs(c - mid))),
+      };
+    });
+    expect(logo.texts, 'состав композиции').toEqual(['', 'Conditera', 'Cake Studios']);
+    expect(logo.vertical, 'вертикальная последовательность').toBe(true);
+    expect(logo.maxDx, 'центры на одной оси').toBeLessThan(0.5);
+  });
+
+  test('Сердце: клубничный цвет не меняется при hover и в футере', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto('/', { waitUntil: 'networkidle' });
+    const fill = await page.evaluate(() => document.querySelector('header a[aria-label*="Conditera"] svg')!.getAttribute('fill'));
+    expect(fill, 'цвет зафиксирован атрибутом SVG').toBe('#A52E50');
+    await page.hover('header a[aria-label*="Conditera"]');
+    await page.waitForTimeout(250);
+    const fillHover = await page.evaluate(() => getComputedStyle(document.querySelector('header a[aria-label*="Conditera"] svg')!).fill);
+    expect(fillHover, 'hover не меняет цвет').toBe('rgb(165, 46, 80)');
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    await page.waitForTimeout(500);
+    const footerFill = await page.evaluate(() => document.querySelector('footer svg')?.getAttribute('fill'));
+    expect(footerFill, 'футер: сердце клубничное').toBe('#E3809E');
+  });
+
+  test('Конструктор — самостоятельный пункт шапки; «Услуги» не дублируют каталог', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto('/', { waitUntil: 'networkidle' });
+    const nav = await page.evaluate(() => [...document.querySelectorAll('header nav a')].map((a) => a.textContent.trim()));
+    expect(nav, 'основные направления').toEqual(['Каталог', 'Кондитеры', 'Конструктор']);
+    await page.locator('header nav button[aria-haspopup="menu"]').click();
+    await page.locator('[role="menu"]').waitFor();
+    const col = await page.evaluate(() => {
+      const colEl = [...document.querySelectorAll('[role="menu"] p')].find((p) => p.textContent === 'Каталог')!;
+      const items = [...colEl.parentElement!.querySelectorAll('[role="menuitem"]')].map((a) => ({ t: a.textContent!.trim(), href: a.getAttribute('href') }));
+      return items;
+    });
+    expect(col.some((i) => i.t === 'Услуги кондитеров' && i.href === '/catalog?type=service'), 'услуги — подраздел каталога в панели').toBe(true);
+  });
+});
+
 test.describe('Ошибки браузера (ТЗ §5.4.9)', () => {
   for (const path of PAGES) {
     test(`нет console.error на ${path}`, async ({ page }) => {

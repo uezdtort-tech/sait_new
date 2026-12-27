@@ -14,7 +14,12 @@ export type NavItem = { slug: string; title: string; path: string };
 export type NavGroup = { label: string; items: NavItem[] };
 
 // Приоритетные пилюли старой шапки (слева направо)
-export const NAV_PRIMARY_SLUGS = ['menu-catalog', 'menu-conditers', 'menu-wish'] as const;
+/* Первичные пилюли шапки: Каталог, Кондитеры, Конструктор (самостоятельное
+   направление, ТЗ §2.1). «Описать желание» (menu-wish) — главное действие
+   справа, не конкурирующая пилюля. Услуги — подраздел каталога (колонка
+   «Каталог» Mega-панели), не отдельный пункт шапки. */
+export const NAV_PRIMARY_SLUGS = ['menu-catalog', 'menu-conditers', 'menu-constructor'] as const;
+export const SERVICES_PATH = '/catalog?type=service';
 
 // Группы Mega-панели — восстановленный состав db041ec
 const NAV_GROUP_DEFS: { label: string; slugs: readonly string[] }[] = [
