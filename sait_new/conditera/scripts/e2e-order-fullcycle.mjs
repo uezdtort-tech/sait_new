@@ -28,7 +28,10 @@ cp.on('response', async (r) => {
 
 // --- 1. Покупатель создаёт заказ ---
 await login(cp, 'client@conditera.ru', 'Demo1234!');
-await cp.goto(`${BASE}/catalog`, { waitUntil: 'networkidle' });
+// Фиксированный продавец: первый товар каталога может смениться любым новым продавцом
+await cp.goto(`${BASE}/conditers`, { waitUntil: 'networkidle' });
+await cp.locator('a', { hasText: 'Студия «Сладкий уезд»' }).first().click();
+await cp.waitForLoadState('networkidle');
 const card = cp.locator('a[href^="/product/"]').first();
 await card.click();
 await cp.waitForURL(/\/product\//, { timeout: 8000 }).catch(async () => { await card.click(); await cp.waitForURL(/\/product\//, { timeout: 8000 }); });

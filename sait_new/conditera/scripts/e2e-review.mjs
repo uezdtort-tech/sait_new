@@ -59,9 +59,8 @@ await handBtn.click();
 await seller.reload({ waitUntil: 'networkidle' });
 
 await page.reload({ waitUntil: 'networkidle' });
-const receivedBtn = page.getByRole('button', { name: /Подтверждаю получение/ }).first();
-await receivedBtn.waitFor({ state: 'visible', timeout: 20000 });
-await receivedBtn.click();
+// «Выдан покупателю» кондитера переводит заказ сразу в completed — у клиента
+// появляется карточка завершённого заказа с формой отзыва
 await page.reload({ waitUntil: 'networkidle' });
 
 // completed-заказ покупателя (товарный, не услуга)
