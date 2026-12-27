@@ -1,20 +1,34 @@
 'use client';
 
 /*
-  Компактный Header публичной части (ТЗ §4.1–4.2) — постоянное боковое меню
-  публичных страниц убрано, контекстные действия раскрываются через Dropdown
-  и Drawer (единый drawer-store). Геометрия — общие токены --control-h/--nav-item-h.
+  Компактный Header публичной части с восстановленным Mega Menu.
 
-  Dropdown Menu (§4.2): раскрытие кликом и наведением (desktop), закрытие по Escape,
-  клику вне и выбору пункта, клавиатурная навигация (ArrowDown/ArrowUp), aria-expanded;
-  абсолютное позиционирование — без скачков высоты шапки.
+  ИСТОРИЯ (ТЗ §2): прежняя реализация найдена в git-истории — snapshot 9c5655a и
+  коммит db041ec («шапка — единый пункт «Внешний вид», три зоны, доступные
+  подменю»): пилюли-приоритеты + широкая раскрывающаяся панель с группами
+  Покупателям / Профессионалам / Бизнесу, открытие кликом и наведением, закрытие
+  по Escape / клику вне / выбору пункта, фокус на первый пункт при открытии.
+  Архивы conditera-source-2026-12-13/15.tar.gz подтверждают ту же структуру.
+
+  ВОССТАНОВЛЕНО: широкая Mega-панель (на всю ширину контейнера шапки — границы
+  соответствуют Header, ТЗ §6) с колонками «Каталог» (категории из БД) и тремя
+  группами menu_items. ОПТИМИЗИРОВАНО: узкие конкурирующие Dropdown «Информация»
+  и «Профессионалам» убраны (их пункты — в Mega-панели, дубли устранены), клик
+  всегда открывает панель (устранён рассинхрон hover+click), клавиатурное
+  открытие передаёт фокус в панель, при наведении фокус не крадётся.
+  Геометрия — общие токены --control-h / --nav-item-h (ТЗ §6).
+
+  Механика (ТЗ §3.2): клик открывает, повторный клик закрывает (если панель
+  была открыта кликом; после hover-открытия клик её оставляет), закрытие при
+  выборе маршрута, Escape, клике вне и уходе мыши из шапки; переключение
+  панелей одна (drawer-store), без мерцания и сдвигов макета.
 */
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { Suspense, useEffect, useRef, useState } from 'react';
 import {
-  Search, Heart, ShoppingCart, UserRound, LogOut, Sparkles, ChefHat,
-  ShieldCheck, ChevronDown, Menu, Wand2, Store, Handshake, type LucideIcon,
+  Search, Heart, ShoppingCart, UserRound, LogOut, Sparkles, ChevronDown,
+  Menu, Wand2, Store, Handshake, ClipboardList, LifeBuoy, ChefHat, type LucideIcon,
 } from 'lucide-react';
 import { useCartStore } from '@/lib/cart-store';
 import { useDrawerStore } from '@/lib/drawer-store';
@@ -23,102 +37,57 @@ import { AuthModal } from '@/components/auth-modal';
 import CityPicker from '@/components/city-picker';
 import { ThemeSwitcher } from '@/components/theme-switcher';
 import { BrandLogo } from '@/components/brand-logo';
+import { buildNavigation, isActivePath, isGroupActive, type NavItem, type NavGroup } from '@/lib/navigation';
 
 export type HeaderItem = { slug: string; title: string; path: string };
 export type HeaderUser = { name: string; roles: string[]; activeRole: string } | null;
 export type HeaderCategory = { slug: string; title: string };
 
-/* Единый Dropdown шапки: одна открытая панель за раз (локальное состояние компонента) */
-function HeaderDropdown({ label, items, activePath, match }: {
-  label: string;
-  items: { href: string; label: string; icon?: LucideIcon }[];
-  activePath?: string;
-  match?: (pathname: string) => boolean;
-}) {
-  const [open, setOpen] = useState(false);
-  const hoverTimer = useRef<number | null>(null);
-  const rootRef = useRef<HTMLDivElement>(null);
-  const btnRef = useRef<HTMLButtonElement>(null);
-  const pathname = usePathname();
+const GROUP_ICONS: Record<string, LucideIcon> = {
+  'menu-recipes': ChefHat,
+  'menu-loyalty': Heart,
+  'menu-delivery': LifeBuoy,
+  'menu-payment': ClipboardList,
+  'menu-support': LifeBuoy,
+  'menu-faq': ClipboardList,
+  'menu-for-pros': ChefHat,
+  'menu-workshop': Store,
+  'menu-cabinet': ClipboardList,
+  'menu-partners': Handshake,
+  'menu-suppliers': Handshake,
+  'menu-corporate': Handshake,
+  'menu-venues': Store,
+};
 
-  useEffect(() => { setOpen(false); }, [pathname]); // переход закрывает панель
-  useEffect(() => {
-    if (!open) return;
-    function onDoc(e: MouseEvent) { if (rootRef.current && !rootRef.current.contains(e.target as Node)) setOpen(false); }
-    function onKey(e: KeyboardEvent) {
-      if (e.key === 'Escape') { setOpen(false); btnRef.current?.focus(); return; }
-      const all = [...rootRef.current!.querySelectorAll<HTMLAnchorElement>('[role="menuitem"]')];
-      if (!all.length) return;
-      const idx = all.indexOf(document.activeElement as HTMLAnchorElement);
-      if (e.key === 'ArrowDown') { e.preventDefault(); (all[idx + 1] ?? all[0])?.focus(); }
-      if (e.key === 'ArrowUp') { e.preventDefault(); (all[idx - 1] ?? all[all.length - 1])?.focus(); }
-    }
-    document.addEventListener('mousedown', onDoc);
-    document.addEventListener('keydown', onKey);
-    return () => {
-      document.removeEventListener('mousedown', onDoc);
-      document.removeEventListener('keydown', onKey);
-    };
-  }, [open]);
-
-  const isActive = Boolean(
-    activePath && (pathname.startsWith(activePath) || pathname.startsWith('/product')) ||
-    (match?.(pathname)) ||
-    items.some((i) => pathname === i.href.split('?')[0])
-  );
-
+function MegaLink({ item, onNavigate }: { item: NavItem; onNavigate: () => void }) {
+  const Icon = GROUP_ICONS[item.slug];
   return (
-    <div
-      ref={rootRef}
-      className="relative"
-      onMouseEnter={() => { if (hoverTimer.current === null) hoverTimer.current = window.setTimeout(() => setOpen(true), 110); }}
-      onMouseLeave={() => { if (hoverTimer.current !== null) { window.clearTimeout(hoverTimer.current); hoverTimer.current = null; } setOpen(false); }}
+    <Link
+      role="menuitem"
+      href={item.path}
+      onClick={onNavigate}
+      className="flex h-[var(--nav-item-h)] items-center gap-2.5 rounded-xl px-3 text-sm font-medium text-graphite transition hover:bg-powder-soft hover:text-berry focus-visible:bg-berry-tint focus-visible:text-berry focus-visible:outline-berry"
     >
-      <button
-        ref={btnRef}
-        type="button"
-        /* Клик всегда открывает: hover мог открыть панель раньше, toggle по клику
-           давал «мгновенное закрытие» при задержке между mouseenter и click (§4.2) */
-        onClick={() => setOpen(true)}
-        onMouseEnter={() => setOpen(true)}
-        aria-expanded={open}
-        aria-haspopup="menu"
-        className={`inline-flex h-[var(--control-h)] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 text-sm font-semibold transition focus-visible:outline-berry ${
-          open || isActive ? 'bg-berry-tint text-berry' : 'text-graphite hover:bg-powder-soft'
-        }`}
-      >
-        {label}
-        <ChevronDown className={`size-3.5 transition ${open ? 'rotate-180' : ''} motion-reduce:transition-none`} aria-hidden />
-      </button>
-      {open && (
-        <div
-          role="menu"
-          aria-label={label}
-          className="absolute left-0 top-[calc(100%+6px)] z-50 w-72 rounded-2xl border border-line bg-card p-2 shadow-xl animate-[fade-in_.16s_ease-out] motion-reduce:animate-none"
-        >
-          {items.map((it) => (
-            <Link
-              key={it.href}
-              role="menuitem"
-              href={it.href}
-              onClick={() => setOpen(false)}
-              className="flex h-[var(--nav-item-h)] items-center gap-2.5 rounded-xl px-3 text-sm font-medium text-graphite transition hover:bg-powder-soft hover:text-berry focus-visible:bg-berry-tint focus-visible:text-berry focus-visible:outline-berry"
-            >
-              {it.icon && <it.icon className="size-4.5 shrink-0 text-berry" aria-hidden />}
-              <span className="min-w-0 truncate">{it.label}</span>
-            </Link>
-          ))}
-        </div>
-      )}
+      {Icon && <Icon className="size-4.5 shrink-0 text-berry" aria-hidden />}
+
+      <span className="min-w-0 truncate">{item.title}</span>
+    </Link>
+  );
+}
+
+function MegaColumn({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <div className="min-w-0">
+      <p className="mb-1.5 px-3 text-[11px] font-bold uppercase tracking-wider text-warmgray">{title}</p>
+      <div className="flex flex-col gap-0.5">{children}</div>
     </div>
   );
 }
 
-export function SiteHeader({ items, user, categories, infoItems }: {
+export function SiteHeader({ items, user, categories }: {
   items: HeaderItem[];
   user: HeaderUser;
   categories: HeaderCategory[];
-  infoItems: { title: string; path: string }[];
 }) {
   const router = useRouter();
   const pathname = usePathname();
@@ -126,12 +95,58 @@ export function SiteHeader({ items, user, categories, infoItems }: {
   const [q, setQ] = useState('');
   const [busy, setBusy] = useState(false);
   const [authOpen, setAuthOpen] = useState(false);
+  const [megaOpen, setMegaOpen] = useState(false);
+  // Панель открыта наведением: клик не должен её закрывать (устранён рассинхрон hover+click)
+  const openedByHover = useRef(false);
+  const megaBtnRef = useRef<HTMLButtonElement>(null);
+  const megaRootRef = useRef<HTMLDivElement>(null);
   const toggleDrawer = useDrawerStore((s) => s.toggle);
 
-  const bySlug = new Map(items.map((i) => [i.slug, i]));
+  // Единый источник навигации (menu_items БД → пилюли + группы Mega-панели)
+  const nav = buildNavigation(items);
   const isPro = user?.roles.some((r) => ['conditer', 'studio', 'admin', 'super_admin'].includes(r)) ?? false;
   const isAdmin = user?.roles.some((r) => r === 'admin' || r === 'super_admin') ?? false;
-  const wish = bySlug.get('menu-wish');
+  const wish = nav.bySlug.get('menu-wish');
+
+  // Ролевые пункты в Mega-панели: Мастерская видна только профессионалам,
+  // Управление — только администраторам (скрытие пункта не заменяет серверные guard'ы)
+  const megaGroups: NavGroup[] = nav.mega.map((g) => ({
+    ...g,
+    items: g.items.filter((it) => {
+      if (it.slug === 'menu-workshop') return isPro;
+      if (it.slug === 'menu-cabinet') return true;
+      if (it.slug === 'menu-for-pros') return true;
+      return true;
+    }),
+  })).filter((g) => g.items.length > 0);
+  if (isAdmin) {
+    const pro = megaGroups.find((g) => g.label === 'Профессионалам');
+    if (pro && !pro.items.some((i) => i.slug === 'menu-admin')) {
+      pro.items.push({ slug: 'menu-admin', title: 'Управление платформой', path: '/admin' });
+    }
+  }
+
+  // Закрытие: Escape (фокус возвращается на кнопку), клик вне, выбор маршрута
+  useEffect(() => { setMegaOpen(false); }, [pathname]);
+  useEffect(() => {
+    if (!megaOpen) return;
+    function onDoc(e: MouseEvent) {
+      if (megaRootRef.current && !megaRootRef.current.contains(e.target as Node)) setMegaOpen(false);
+    }
+    function onKey(e: KeyboardEvent) {
+      if (e.key === 'Escape') { setMegaOpen(false); megaBtnRef.current?.focus(); return; }
+      if (e.key === 'ArrowDown' && megaBtnRef.current === document.activeElement) {
+        e.preventDefault();
+        megaRootRef.current?.querySelector<HTMLAnchorElement>('[role="menuitem"]')?.focus();
+      }
+    }
+    document.addEventListener('mousedown', onDoc);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('mousedown', onDoc);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [megaOpen]);
 
   async function submitSearch(e: React.FormEvent) {
     e.preventDefault();
@@ -146,49 +161,71 @@ export function SiteHeader({ items, user, categories, infoItems }: {
     router.refresh();
   }
 
-  const catalogActive = pathname.startsWith('/catalog') || pathname.startsWith('/product');
+  function closeMega() {
+    setMegaOpen(false);
+    openedByHover.current = false;
+  }
+
+  /* Закрытие после выбора пункта: отложенное, чтобы не размонтировать Link до
+     старта перехода (панель также закроется по смене pathname — это резерв). */
+  function closeMegaDeferred() {
+    setTimeout(closeMega, 0);
+  }
 
   const pill = (active: boolean) =>
     `inline-flex h-[var(--control-h)] shrink-0 items-center whitespace-nowrap rounded-full px-3.5 text-sm font-semibold transition focus-visible:outline-berry ${
       active ? 'bg-berry-tint text-berry' : 'text-graphite hover:bg-powder-soft'
     }`;
 
+  const megaActive = isGroupActive(megaGroups.flatMap((g) => g.items), pathname) || megaOpen;
+
   return (
     <>
-      <header className="sticky top-0 z-40 w-full border-b border-line bg-milk/95 backdrop-blur supports-[backdrop-filter]:bg-milk/80 overflow-x-clip">
+      <header
+        ref={megaRootRef}
+        className="sticky top-0 z-40 w-full border-b border-line bg-milk/95 backdrop-blur supports-[backdrop-filter]:bg-milk/80 overflow-x-clip"
+        /* Уход мыши из шапки (включая Mega-панель) закрывает панель, открытую наведением */
+        onMouseLeave={() => { if (openedByHover.current) closeMega(); }}
+      >
         <div className="mx-auto flex h-16 max-w-7xl items-center gap-1.5 px-2 sm:gap-2 sm:px-4">
           <BrandLogo as="link" variant="light" tagline="adaptive" className="shrink-0" />
 
-          {/* Основная навигация (desktop): dropdown Каталог + прямые ссылки + dropdown Профессионалам */}
-          <nav aria-label="Основная навигация" className="ml-2 hidden min-w-0 items-center gap-0.5 lg:flex">
-            <HeaderDropdown
-              label="Каталог"
-              activePath="/catalog"
-              match={() => catalogActive}
-              items={categories.map((c) => ({ href: `/catalog?cat=${c.slug}`, label: c.title }))}
-            />
-            <Link href="/conditers" aria-current={pathname === '/conditers' ? 'page' : undefined} className={pill(pathname === '/conditers')}>
-              Кондитеры и мастерские
-            </Link>
-            <Link href="/catalog?type=service" className={pill(false)}>
+          {/* Основная навигация: пилюли-приоритеты + «Ещё» (Mega Menu), восстановлено из db041ec */}
+          <nav aria-label="Основная навигация" className="ml-1 hidden min-w-0 items-center gap-0.5 lg:flex">
+            {nav.primary.filter((m) => m.slug !== 'menu-wish').map((m) => (
+              <Link
+                key={m.slug}
+                href={m.path}
+                aria-current={isActivePath(m.path, pathname) ? 'page' : undefined}
+                className={pill(isActivePath(m.path, pathname))}
+              >
+                {m.slug === 'menu-catalog' ? 'Каталог' : m.title}
+              </Link>
+            ))}
+            <Link href="/catalog?type=service" className={pill(pathname === '/catalog?type=service')}>
               Услуги
             </Link>
-            <HeaderDropdown
-              label="Профессионалам"
-              items={[
-                { href: '/for-confectioners', label: 'Стать кондитером', icon: ChefHat },
-                { href: '/partners', label: 'Партнёрам', icon: Handshake },
-                ...(isPro ? [{ href: '/workshop', label: 'Мастерская', icon: Store }] : []),
-                ...(isAdmin ? [{ href: '/admin', label: 'Управление платформой', icon: ShieldCheck }] : []),
-              ]}
-            />
-            <HeaderDropdown
-              label="Информация"
-              items={infoItems.map((i) => ({ href: i.path, label: i.title }))}
-            />
+
+            {/* Триггер Mega Menu: пилюля «Ещё» */}
+            <button
+              ref={megaBtnRef}
+              type="button"
+              onClick={() => {
+                if (megaOpen && !openedByHover.current) closeMega();
+                else { setMegaOpen(true); openedByHover.current = false; }
+              }}
+              onMouseEnter={() => { openedByHover.current = true; setMegaOpen(true); }}
+              onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') openedByHover.current = false; }}
+              aria-expanded={megaOpen}
+              aria-haspopup="menu"
+              className={pill(megaActive) + ' gap-1'}
+            >
+              Ещё
+              <ChevronDown className={`size-3.5 transition ${megaOpen ? 'rotate-180' : ''} motion-reduce:transition-none`} aria-hidden />
+            </button>
           </nav>
 
-          {/* Центр: город и поиск (поиск виден на xl+, иначе — в навигационном Drawer/каталоге) */}
+          {/* Центр: город и поиск */}
           <div className="flex min-w-0 flex-1 items-center justify-center gap-2 overflow-hidden">
             <Suspense fallback={null}>
               <CityPicker />
@@ -209,7 +246,7 @@ export function SiteHeader({ items, user, categories, infoItems }: {
             </form>
           </div>
 
-          {/* Правый блок: темы, AI, избранное, корзина (Drawer), профиль (Drawer/вход), CTA */}
+          {/* Правый блок: темы, AI, избранное, корзина (Drawer), профиль (Drawer/вход), CTA, бургер */}
           <div className="ml-auto flex shrink-0 items-center gap-0 sm:gap-1">
             <ThemeSwitcher />
             <Link href="/assistant" className="hidden sm:inline-flex rounded-full p-2 text-graphite-soft hover:bg-powder-soft touch-target" title="AI-помощник" aria-label="AI-помощник">
@@ -247,27 +284,22 @@ export function SiteHeader({ items, user, categories, infoItems }: {
                 </button>
               </>
             ) : (
-              <>
-                <button
-                  type="button"
-                  onClick={() => toggleDrawer('profile')}
-                  aria-label="Профиль и вход"
-                  aria-haspopup="dialog"
-                  className="rounded-full p-2 text-graphite-soft transition hover:bg-powder-soft hover:text-berry touch-target focus-visible:outline-berry"
-                >
-                  <UserRound className="size-5" aria-hidden />
-                </button>
-                <button onClick={() => setAuthOpen(true)} className="btn-primary !px-3 !py-1.5 text-xs sm:!px-4 sm:!py-2 sm:text-sm">Войти</button>
-              </>
+              <button onClick={() => setAuthOpen(true)} className="btn-primary !px-3 !py-1.5 text-xs sm:!px-4 sm:!py-2 sm:text-sm">Войти</button>
             )}
 
+            {/* Главное действие платформы — пилюля-CTA (старое поведение menu-wish) */}
             {wish && (
-              <Link href="/wish" className="hidden h-[var(--control-h)] items-center gap-2 rounded-full bg-berry px-4 text-sm font-semibold text-white shadow-sm transition hover:bg-berry-deep focus-visible:outline-berry md:inline-flex">
+              <Link
+                href="/wish"
+                className={`hidden h-[var(--control-h)] items-center gap-2 whitespace-nowrap rounded-full px-4 text-sm font-semibold shadow-sm transition focus-visible:outline-berry md:inline-flex ${
+                  isActivePath(wish.path, pathname) ? 'bg-berry text-white' : 'bg-berry-tint text-berry-deep hover:bg-berry hover:text-white'
+                }`}
+              >
                 <Wand2 className="size-4" aria-hidden /> {wish.title}
               </Link>
             )}
 
-            {/* Бургер: навигационный Drawer (мобильный и компактный desktop) */}
+            {/* Бургер: мобильный Drawer-навигатор (та же структура групп — единый источник) */}
             <button
               type="button"
               onClick={() => toggleDrawer('nav')}
@@ -280,7 +312,7 @@ export function SiteHeader({ items, user, categories, infoItems }: {
           </div>
         </div>
 
-        {/* Мобильная строка: главное действие «Описать желание» всегда под рукой */}
+        {/* Mobile: главное действие всегда под рукой (e2e-контракт мобильной шапки) */}
         {wish && (
           <div className="border-t border-line px-3 py-2 lg:hidden">
             <Link
@@ -289,6 +321,46 @@ export function SiteHeader({ items, user, categories, infoItems }: {
             >
               <Wand2 className="mr-1.5 inline size-4" aria-hidden /> {wish.title}
             </Link>
+          </div>
+        )}
+
+        {/* ВОССТАНОВЛЕННОЕ MEGA MENU: широкая панель на всю ширину шапки (границы совпадают
+            с Header), колонки «Каталог» + три группы menu_items; открыта — одна за раз,
+            не конфликтует с Drawer (z-70) и мобильной строкой */}
+        {megaOpen && (
+          <div
+            role="menu"
+            aria-label="Дополнительные разделы"
+            className="absolute inset-x-0 top-full z-50 border-b border-line bg-card shadow-xl animate-[fade-in_.16s_ease-out] motion-reduce:animate-none"
+          >
+            <div className="mx-auto grid max-w-7xl grid-cols-2 gap-x-6 gap-y-4 px-4 py-5 sm:grid-cols-3 lg:grid-cols-[1.1fr_1fr_1fr_1fr]">
+              <MegaColumn title="Каталог">
+                <Link
+                  role="menuitem"
+                  href="/catalog"
+                  onClick={closeMegaDeferred}
+                  className="flex h-[var(--nav-item-h)] items-center rounded-xl px-3 text-sm font-semibold text-berry transition hover:bg-powder-soft focus-visible:outline-berry"
+                >
+                  Весь каталог
+                </Link>
+                {categories.slice(0, 7).map((c) => (
+                  <Link
+                    key={c.slug}
+                    role="menuitem"
+                    href={`/catalog?cat=${c.slug}`}
+                    onClick={closeMegaDeferred}
+                    className="flex h-[var(--nav-item-h)] items-center rounded-xl px-3 text-sm font-medium text-graphite transition hover:bg-powder-soft hover:text-berry focus-visible:bg-berry-tint focus-visible:text-berry focus-visible:outline-berry"
+                  >
+                    <span className="min-w-0 truncate">{c.title}</span>
+                  </Link>
+                ))}
+              </MegaColumn>
+              {megaGroups.map((g) => (
+                <MegaColumn key={g.label} title={g.label}>
+                  {g.items.map((it) => <MegaLink key={it.slug} item={it} onNavigate={closeMegaDeferred} />)}
+                </MegaColumn>
+              ))}
+            </div>
           </div>
         )}
       </header>

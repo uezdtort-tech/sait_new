@@ -76,9 +76,6 @@ export default async function RootLayout({ children }: { children: React.ReactNo
 
   const header = menuItems.filter((m) => m.location === 'header');
   const footer = menuItems.filter((m) => m.location === 'footer');
-  // Разделы «Информация» для навигационного Drawer — из тех же menu_items
-  const INFO_SLUGS = ['menu-delivery', 'menu-payment', 'menu-support', 'menu-faq', 'menu-recipes', 'menu-loyalty'];
-  const infoItems = header.filter((m) => INFO_SLUGS.includes(m.slug)).map((m) => ({ slug: m.slug, title: m.title, path: m.path }));
 
   return (
     <html lang="ru" suppressHydrationWarning className={`${playfair.variable} ${geist.variable} ${geistMono.variable}`}>
@@ -125,7 +122,6 @@ export default async function RootLayout({ children }: { children: React.ReactNo
               items={header}
               user={user ? { name: user.display_name, roles: user.roles, activeRole: user.active_role_context } : null}
               categories={categories}
-              infoItems={infoItems}
             />
             {/* main непрозрачный на общем фоне страницы (var(--page-bg), управляется
                 контроллером прокрутки) и z-выше футера: футер sticky bottom-0 «выезжает»
@@ -138,7 +134,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           <DrawerHost
             user={user ? { name: user.display_name, roles: user.roles } : null}
             categories={categories}
-            infoItems={infoItems}
+            headerItems={header.map((m) => ({ slug: m.slug, title: m.title, path: m.path }))}
           />
         </Providers>
         <Analytics />

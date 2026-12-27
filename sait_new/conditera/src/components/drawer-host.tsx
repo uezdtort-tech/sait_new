@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { Drawer } from '@/components/drawer';
 import { ListGroup, type ListGroupItem } from '@/components/list-group';
+import { buildNavigation } from '@/lib/navigation';
 import { useDrawerStore } from '@/lib/drawer-store';
 import { useCartStore } from '@/lib/cart-store';
 import { apiPost } from '@/lib/api-client';
@@ -32,10 +33,10 @@ const SORTS = [
   { value: 'rating', label: 'По рейтингу' },
 ] as const;
 
-export function DrawerHost({ user, categories, infoItems }: {
+export function DrawerHost({ user, categories, headerItems }: {
   user: DrawerHostUser;
   categories: DrawerCategory[];
-  infoItems: { slug: string; title: string; path: string }[];
+  headerItems: { slug: string; title: string; path: string }[];
 }) {
   const open = useDrawerStore((s) => s.open);
   const close = useDrawerStore((s) => s.close);
@@ -52,6 +53,8 @@ export function DrawerHost({ user, categories, infoItems }: {
 
   const isPro = user?.roles.some((r) => ['conditer', 'studio', 'admin', 'super_admin'].includes(r)) ?? false;
 
+  // Единый источник навигации: те же группы, что и в Mega Menu (menu_items БД)
+  const nav = buildNavigation(headerItems);
   const navGroups: { title: string; items: ListGroupItem[] }[] = useMemo(() => [
     {
       title: 'Покупателям',
@@ -70,19 +73,13 @@ export function DrawerHost({ user, categories, infoItems }: {
         { href: '/constructor', label: 'Конструктор торта', icon: Cake },
       ],
     },
-    {
-      title: 'Информация',
-      items: infoItems.map((i) => ({ href: i.path, label: i.title })),
-    },
-    {
-      title: 'Профессионалам',
-      items: [
-        { href: '/for-confectioners', label: 'Стать кондитером', icon: ChefHat },
-        { href: '/partners', label: 'Партнёрам', icon: Handshake },
-        ...(isPro ? [{ href: '/workshop', label: 'Мастерская', icon: Store }] : []),
-      ],
-    },
-  ], [infoItems, isPro]);
+    ...nav.mega.map((g) => ({
+      title: g.label,
+      items: g.items
+        .filter((it) => it.slug !== 'menu-workshop' || isPro)
+        .map((it) => ({ href: it.path, label: it.title })),
+    })),
+  ], [nav.mega, isPro]);
 
   return (
     <>

@@ -1,0 +1,180 @@
+{
+ "hex": [
+  {
+   "value": "#F3EADC",
+   "reason": "зафиксировано при внедрении guard-системы (ТЗ §5.4.2); осознанное значение — не удалять без аудита",
+   "where": [
+    "src/app/page.tsx:216",
+    "src/app/page.tsx:231",
+    "src/app/page.tsx:235",
+    "src/app/page.tsx:354",
+    "src/components/brand-logo.tsx:10",
+    "src/components/brand-logo.tsx:36"
+   ]
+  },
+  {
+   "value": "#E3809E",
+   "reason": "зафиксировано при внедрении guard-системы (ТЗ §5.4.2); осознанное значение — не удалять без аудита",
+   "where": [
+    "src/app/page.tsx:220",
+    "src/app/page.tsx:231",
+    "src/app/page.tsx:235",
+    "src/app/page.tsx:358",
+    "src/app/page.tsx:373",
+    "src/app/page.tsx:374"
+   ]
+  },
+  {
+   "value": "#CBBBA8",
+   "reason": "зафиксировано при внедрении guard-системы (ТЗ §5.4.2); осознанное значение — не удалять без аудита",
+   "where": [
+    "src/app/page.tsx:224",
+    "src/app/page.tsx:362",
+    "src/app/page.tsx:376",
+    "src/components/site-footer.tsx:11",
+    "src/components/site-footer.tsx:22",
+    "src/lib/scroll/scenes.config.ts:45"
+   ]
+  },
+  {
+   "value": "#2A2018",
+   "reason": "зафиксировано при внедрении guard-системы (ТЗ §5.4.2); осознанное значение — не удалять без аудита",
+   "where": [
+    "src/app/page.tsx:231",
+    "src/components/site-footer.tsx:11",
+    "src/components/site-footer.tsx:20",
+    "src/lib/scroll/scenes.config.ts:45"
+   ]
+  },
+  {
+   "value": "#FC3F1D",
+   "reason": "зафиксировано при внедрении guard-системы (ТЗ §5.4.2); осознанное значение — не удалять без аудита",
+   "where": [
+    "src/components/auth-modal.tsx:23"
+   ]
+  },
+  {
+   "value": "#E3381A",
+   "reason": "зафиксировано при внедрении guard-системы (ТЗ §5.4.2); осознанное значение — не удалять без аудита",
+   "where": [
+    "src/components/auth-modal.tsx:23"
+   ]
+  },
+  {
+   "value": "#0077FF",
+   "reason": "зафиксировано при внедрении guard-системы (ТЗ §5.4.2); осознанное значение — не удалять без аудита",
+   "where": [
+    "src/components/auth-modal.tsx:24"
+   ]
+  },
+  {
+   "value": "#0066DD",
+   "reason": "зафиксировано при внедрении guard-системы (ТЗ §5.4.2); осознанное значение — не удалять без аудита",
+   "where": [
+    "src/components/auth-modal.tsx:24"
+   ]
+  },
+  {
+   "value": "#A79B8A",
+   "reason": "зафиксировано при внедрении guard-системы (ТЗ §5.4.2); осознанное значение — не удалять без аудита",
+   "where": [
+    "src/components/brand-logo.tsx:11",
+    "src/components/brand-logo.tsx:36",
+    "src/components/site-footer.tsx:23",
+    "src/components/site-footer.tsx:68"
+   ]
+  },
+  {
+   "value": "#8E8271",
+   "reason": "зафиксировано при внедрении guard-системы (ТЗ §5.4.2); осознанное значение — не удалять без аудита",
+   "where": [
+    "src/components/site-footer.tsx:118"
+   ]
+  },
+  {
+   "value": "#FAF7F2",
+   "reason": "зафиксировано при внедрении guard-системы (ТЗ §5.4.2); осознанное значение — не удалять без аудита",
+   "where": [
+    "src/lib/scroll/scenes.config.ts:42"
+   ]
+  },
+  {
+   "value": "#292725",
+   "reason": "зафиксировано при внедрении guard-системы (ТЗ §5.4.2); осознанное значение — не удалять без аудита",
+   "where": [
+    "src/lib/scroll/scenes.config.ts:42",
+    "src/lib/scroll/scenes.config.ts:43",
+    "src/lib/scroll/scenes.config.ts:44"
+   ]
+  },
+  {
+   "value": "#5A554F",
+   "reason": "зафиксировано при внедрении guard-системы (ТЗ §5.4.2); осознанное значение — не удалять без аудита",
+   "where": [
+    "src/lib/scroll/scenes.config.ts:42",
+    "src/lib/scroll/scenes.config.ts:43",
+    "src/lib/scroll/scenes.config.ts:44"
+   ]
+  },
+  {
+   "value": "#F4EFE8",
+   "reason": "зафиксировано при внедрении guard-системы (ТЗ §5.4.2); осознанное значение — не удалять без аудита",
+   "where": [
+    "src/lib/scroll/scenes.config.ts:43"
+   ]
+  },
+  {
+   "value": "#F7E9EE",
+   "reason": "зафиксировано при внедрении guard-системы (ТЗ §5.4.2); осознанное значение — не удалять без аудита",
+   "where": [
+    "src/lib/scroll/scenes.config.ts:44"
+   ]
+  },
+  {
+   "value": "#A52E50",
+   "reason": "зафиксировано при внедрении guard-системы (ТЗ §5.4.2); осознанное значение — не удалять без аудита",
+   "where": [
+    "src/lib/theme-schemes.ts:6"
+   ]
+  },
+  {
+   "value": "#B4691E",
+   "reason": "зафиксировано при внедрении guard-системы (ТЗ §5.4.2); осознанное значение — не удалять без аудита",
+   "where": [
+    "src/lib/theme-schemes.ts:7"
+   ]
+  },
+  {
+   "value": "#2E7A5F",
+   "reason": "зафиксировано при внедрении guard-системы (ТЗ §5.4.2); осознанное значение — не удалять без аудита",
+   "where": [
+    "src/lib/theme-schemes.ts:8"
+   ]
+  },
+  {
+   "value": "#6D5BA8",
+   "reason": "зафиксировано при внедрении guard-системы (ТЗ §5.4.2); осознанное значение — не удалять без аудита",
+   "where": [
+    "src/lib/theme-schemes.ts:9"
+   ]
+  },
+  {
+   "value": "#6B3F2E",
+   "reason": "зафиксировано при внедрении guard-системы (ТЗ §5.4.2); осознанное значение — не удалять без аудита",
+   "where": [
+    "src/lib/theme-schemes.ts:10"
+   ]
+  }
+ ],
+ "fontSizes": [
+  "text-[11px]",
+  "text-[10px]",
+  "text-[8px]",
+  "text-[9px]",
+  "text-[44px]"
+ ],
+ "zIndexes": [
+  "z-[70]",
+  "z-[60]"
+ ]
+}

@@ -27,7 +27,11 @@
     "start:services": "node scripts/runtime/services-start.mjs",
     "start:services:watch": "node scripts/runtime/services-start.mjs --watch",
     "test:health": "node scripts/health-selftest.mjs",
-    "health:run": "node scripts/health-run.mjs"
+    "health:run": "node scripts/health-run.mjs",
+    "guard:tokens": "node scripts/guard-tokens.mjs",
+    "guard:visual": "playwright test --config playwright.design.config.ts",
+    "guard:visual:base": "playwright test --config playwright.design.config.ts tests/design/snapshots.spec.ts --update-snapshots",
+    "guard": "npm run guard:tokens && npm run guard:visual"
   },
   "dependencies": {
     "@tanstack/react-query": "^5.62.0",
