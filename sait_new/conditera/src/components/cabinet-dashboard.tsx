@@ -21,6 +21,7 @@ type Order = {
   service_request?: { base_price_minor?: number; event_date?: string | null; participants?: number | null; wish?: string; ref_urls?: string[]; selected_options?: { name: string; price_minor: number; note?: string }[]; agreed_terms?: string; agreed_lead?: string; agreed_message?: string } | null;
   proposal?: { price_minor: number; lead_note: string | null; terms: string; message: string | null; status: string; created_at: string } | null;
   items?: ReorderItem[] | null;
+  has_review?: boolean;
 };
 
 const STATUS_LABELS: Record<string, string> = {

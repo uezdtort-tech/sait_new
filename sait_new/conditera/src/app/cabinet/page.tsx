@@ -19,6 +19,7 @@ type OrderRow = {
   payment_method_hint: string | null; kind: 'cart' | 'service';
   service_request: ServiceRequestData | null; proposal: ProposalData | null;
   items: ReorderItem[] | null;
+  has_review?: boolean;
 };
 
 export default async function CabinetPage() {
@@ -41,7 +42,8 @@ export default async function CabinetPage() {
              )), '[]'::jsonb)
              from public.order_items oi
              left join public.products p on p.id = oi.product_id
-             where oi.order_id = o.id) as items
+             where oi.order_id = o.id) as items,
+            exists (select 1 from public.reviews r where r.order_id = o.id) as has_review
      from public.orders o
      join public.profiles pr on pr.id = case when o.client_id = $1 then o.conditer_id else o.client_id end
      where (o.client_id = $1 or o.conditer_id = $1)

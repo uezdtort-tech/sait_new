@@ -11,6 +11,7 @@ type Order = {
   payment_method_hint: string | null; kind: 'cart' | 'service';
   service_request?: { base_price_minor?: number; event_date?: string | null; participants?: number | null; wish?: string; ref_urls?: string[]; selected_options?: { name: string; price_minor: number; note?: string }[]; agreed_terms?: string; agreed_lead?: string; agreed_message?: string } | null;
   proposal?: { price_minor: number; lead_note: string | null; terms: string; message: string | null; status: string; created_at: string } | null;
+  has_review?: boolean;
 };
 
 // Действия сторон по заказу в зависимости от статуса (машина состояний ТЗ 3.8 / §6–§7).
@@ -32,6 +33,8 @@ export function OrderActions({
   const [comment, setComment] = useState('');
   const [showReview, setShowReview] = useState(false);
   const [showDispute, setShowDispute] = useState(false);
+  const [showCancel, setShowCancel] = useState(false);
+  const [cancelNote, setCancelNote] = useState('');
   const [disputeCategory, setDisputeCategory] = useState('quality');
   const [disputeReason, setDisputeReason] = useState('');
   const [rating, setRating] = useState(5);
@@ -285,12 +288,34 @@ export function OrderActions({
         >
           Я оплатил (заявление о переводе)
         </button>
+        {/* Отмена до производства: машина состояний разрешает cancelled из awaiting_payment
+            обеим сторонам (§6); деньги не удерживались платформой — прямой расчёт */}
+        {showCancel ? (
+          <button onClick={() => onStatus('cancelled', cancelNote || 'Покупатель отменил заказ до производства')} className="rounded-lg border border-stone-400 px-3 py-2 text-sm text-stone-600 hover:bg-stone-50 touch-target">
+            Отменить заказ
+          </button>
+        ) : (
+          <button onClick={() => setShowCancel(true)} className="rounded-lg border border-stone-400 px-3 py-2 text-sm text-stone-600 hover:bg-stone-50 touch-target">
+            Передумал — отменить
+          </button>
+        )}
       </div>
     );
   }
 
   if (order.status === 'awaiting_payment' && myRole === 'conditer') {
     return <p className="text-sm text-amber-700">Ожидание прямого перевода от покупателя (СБП/карта). Реквизиты и инструкции — в сообщении заказа.</p>;
+  }
+
+  if (order.status === 'payment_reported' && myRole === 'client') {
+    return (
+      <div className="flex flex-col gap-2 sm:flex-row items-start sm:items-center">
+        <p className="flex-1 text-sm text-graphite-soft">Вы сообщили о переводе — кондитер подтвердит получение денег, после чего начнёт производство.</p>
+        <button onClick={() => onStatus('cancelled', 'Покупатель отменил заказ после заявления о переводе (деньги не поступили)')} className="rounded-lg border border-stone-400 px-3 py-2 text-sm text-stone-600 hover:bg-stone-50 touch-target">
+          Отменить заказ
+        </button>
+      </div>
+    );
   }
 
   if (order.status === 'payment_reported' && myRole === 'conditer' && canConfirmPayment) {
@@ -413,9 +438,13 @@ export function OrderActions({
           </div>
         )}
         <div className="flex flex-wrap gap-2">
+        {order.has_review ? (
+          <span className="rounded-lg bg-emerald-50 px-4 py-2 text-sm font-medium text-emerald-800" aria-label="Отзыв оставлен">Вы оставили отзыв — спасибо!</span>
+        ) : (
         <button onClick={() => setShowReview((v) => !v)} className="rounded-lg border border-berry px-4 py-2 text-sm font-medium text-berry-deep hover:bg-berry-tint touch-target">
           {showReview ? 'Скрыть форму отзыва' : 'Оставить отзыв'}
         </button>
+        )}
         {showReview && (
           <div className="mt-3 rounded-xl border border-line bg-white p-4">
             <div className="flex items-center gap-1" role="radiogroup" aria-label="Оценка">

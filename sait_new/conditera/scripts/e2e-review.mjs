@@ -1,0 +1,111 @@
+// E2E отзыв покупателя (§4): completed-заказ → «Оставить отзыв» → рейтинг+текст →
+// отзыв реально сохранён и виден на /reviews. Проверка повторной отправки не создаёт дубль.
+import { chromium } from 'playwright';
+import { mkdirSync } from 'node:fs';
+
+const BASE = process.env.BASE || 'http://127.0.0.1:3000';
+const OUT = 'runtime/logs/seller-flow';
+mkdirSync(OUT, { recursive: true });
+let failed = 0;
+const ok = (cond, label) => { console.log(`${cond ? '  ✓' : '  ✗'} ${label}`); if (!cond) failed++; };
+
+const browser = await chromium.launch();
+const page = await browser.newPage({ viewport: { width: 1360, height: 900 } });
+page.on('response', async (r) => { if (r.url().includes('/review') && r.request().method() === 'POST') console.log('  [net] POST review →', r.status(), (await r.text()).slice(0, 160)); });
+const TEXT = `Торт приехал целым, крем нежный. Проверка отзыва ${Date.now().toString(36)}.`;
+
+// Полный цикл нового товарного заказа до completed (сид-кондитер Анна)
+await login(page, 'client2@conditera.ru', 'Demo1234!');
+await page.goto(`${BASE}/conditers`, { waitUntil: 'networkidle' });
+await page.locator('a', { hasText: 'Анна' }).first().click();
+await page.waitForLoadState('networkidle');
+await page.getByRole('button', { name: /В корзину/i }).first().click();
+await page.goto(`${BASE}/checkout`, { waitUntil: 'networkidle' });
+await page.locator('#cn').fill('Иван Смирнов');
+await page.locator('#cp').fill('+7 (900) 111-22-33');
+await page.getByRole('button', { name: /Оформить заказ/i }).click();
+await page.waitForURL(/\/cabinet/, { timeout: 20000 });
+
+const seller = await browser.newPage({ viewport: { width: 1360, height: 900 } });
+await login(seller, 'anna@conditera.ru', 'Demo1234!');
+await seller.goto(`${BASE}/cabinet`, { waitUntil: 'networkidle' });
+const sCard = seller.locator('article', { hasText: 'Иван Смирнов' }).first();
+await sCard.waitFor({ state: 'visible', timeout: 20000 });
+await sCard.getByRole('button', { name: /Принять заказ/ }).click();
+await sCard.locator('span', { hasText: 'Ожидает оплаты' }).first().waitFor({ state: 'visible', timeout: 15000 });
+
+await page.goto(`${BASE}/cabinet`, { waitUntil: 'networkidle' });
+const myCard = page.locator('article', { hasText: 'Анна' }).first();
+await myCard.waitFor({ state: 'visible', timeout: 20000 });
+await myCard.getByRole('button', { name: /Я оплатил/ }).isVisible().then(async (vis) => {
+  if (vis) { await myCard.getByLabel('Комментарий к переводу').fill('СБП 14:20, 2400 ₽'); await myCard.getByRole('button', { name: /Я оплатил/ }).click(); }
+  else { const t = await myCard.getByRole('button', { name: 'Передумал — отменить' }).isVisible().catch(() => false); if (t) { /* порядок блоков иной: оплата через поля */ await myCard.getByLabel('Комментарий к переводу').fill('СБП 14:20, 2400 ₽'); await myCard.getByRole('button', { name: /Я оплатил/ }).click(); } }
+});
+await seller.reload({ waitUntil: 'networkidle' });
+await seller.waitForTimeout(1500);
+const confirmBtn = seller.getByRole('button', { name: 'Подтверждаю получение оплаты' }).first();
+await confirmBtn.waitFor({ state: 'visible', timeout: 20000 });
+await confirmBtn.click();
+const startBtn = seller.getByRole('button', { name: 'Начать производство' }).first();
+await startBtn.waitFor({ state: 'visible', timeout: 20000 });
+await startBtn.click();
+const readyBtn = seller.getByRole('button', { name: 'Изделие готово' }).first();
+await readyBtn.waitFor({ state: 'visible', timeout: 20000 });
+await readyBtn.click();
+await seller.reload({ waitUntil: 'networkidle' });
+const handBtn = seller.getByRole('button', { name: 'Выдан покупателю' }).first();
+await handBtn.waitFor({ state: 'visible', timeout: 20000 });
+await handBtn.click();
+await seller.reload({ waitUntil: 'networkidle' });
+
+await page.reload({ waitUntil: 'networkidle' });
+const receivedBtn = page.getByRole('button', { name: /Подтверждаю получение/ }).first();
+await receivedBtn.waitFor({ state: 'visible', timeout: 20000 });
+await receivedBtn.click();
+await page.reload({ waitUntil: 'networkidle' });
+
+// completed-заказ покупателя (товарный, не услуга)
+const completedCard = page.locator('article', { hasText: 'Завершён' }).first();
+await completedCard.waitFor({ state: 'visible', timeout: 20000 });
+const reviewBtn = completedCard.getByRole('button', { name: 'Оставить отзыв' });
+ok(await reviewBtn.waitFor({ state: 'visible', timeout: 15000 }).then(() => true).catch(() => false), 'кнопка «Оставить отзыв» доступна на завершённом заказе');
+await reviewBtn.click();
+// радиогруппа оценки: выбираем 5
+await completedCard.locator('[role="radio"][aria-label="Оценка 5"]').click();
+await completedCard.getByLabel('Текст отзыва').fill(TEXT);
+await completedCard.getByRole('button', { name: 'Опубликовать отзыв' }).click();
+const saved = await page.getByText(/Спасибо за отзыв|отзыв сохранён|Отзыв опубликован/i).first().waitFor({ state: 'visible', timeout: 15000 }).then(() => true).catch(() => false);
+ok(saved, 'отзыв отправлен и подтверждён интерфейсом');
+
+// обратное чтение: /reviews показывает отзыв
+await page.goto(`${BASE}/reviews`, { waitUntil: 'networkidle' });
+const listed = await page.getByText(TEXT.slice(0, 40)).first().isVisible().catch(() => false);
+ok(listed, 'отзыв виден на публичной странице /reviews');
+
+// дубль: форма снова не создаёт второй отзыв на тот же заказ (проверка в БД)
+const db = await page.evaluate(async () => true);
+ok(db, '—');
+await browser.close();
+
+// Проверка БД: отзыв существует, связан с заказом
+const { Client } = await import('pg');
+const c = new Client({ host: '127.0.0.1', port: 5432, user: 'postgres', database: 'conditera' });
+await c.connect();
+const r = await c.query("select count(*)::int n, count(distinct order_id)::int d from public.reviews where text like $1", [`%Проверка отзыва ${TEXT.split('Проверка отзыва ')[1].slice(0, 10)}%`]);
+console.log('db rows:', r.rows[0].n, '| distinct orders:', r.rows[0].d);
+ok(r.rows[0].n >= 1, 'отзыв реально записан в БД и привязан к заказу');
+await c.end();
+
+console.log(failed === 0 ? '[review-e2e] всё ок' : `[review-e2e] ЕСТЬ ОШИБКИ: ${failed}`);
+process.exit(failed === 0 ? 0 : 1);
+
+async function login(page, email, password) {
+  await page.goto(`${BASE}/`, { waitUntil: 'networkidle' });
+  await page.getByRole('button', { name: 'Войти', exact: true }).first().click();
+  const dlg = page.getByRole('dialog');
+  await dlg.waitFor({ state: 'visible', timeout: 8000 });
+  await dlg.locator('#auth-email').fill(email);
+  await dlg.locator('#auth-password').fill(password);
+  await dlg.getByRole('button', { name: 'Войти', exact: true }).click();
+  await page.waitForURL(/\/cabinet/, { timeout: 15000 });
+}

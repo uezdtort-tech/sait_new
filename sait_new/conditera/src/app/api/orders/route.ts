@@ -192,7 +192,10 @@ export async function GET(req: Request) {
                from public.order_items oi
                left join public.products pp on pp.id = oi.product_id
                left join public.profiles pc on pc.id = o.conditer_id
-               where oi.order_id = o.id) as items
+               where oi.order_id = o.id) as items,
+              -- Отзыв уже оставлен покупателем: UI показывает «Отзыв оставлен» вместо формы,
+              -- повторная отправка не создаёт дубль (уникальность проверяется и в API)
+              exists (select 1 from public.reviews r where r.order_id = o.id) as has_review
        from public.orders o
        join public.profiles pr on pr.id = case when o.client_id = $1 then o.conditer_id else o.client_id end
        where o.client_id = $1 or o.conditer_id = $1
