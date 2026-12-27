@@ -12,6 +12,8 @@ const scenarios = [
   'e2e-service-market.cjs',
   'e2e-orders-flow.cjs',
   'e2e-seller-selfstart.mjs',
+  'e2e-organization.mjs',
+  'e2e-seller-selfstart.mjs',
   'e2e-order-client.mjs',
   'e2e-order-fullcycle.mjs',
   'e2e-order-negative.mjs',
