@@ -114,11 +114,13 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       <body className="min-h-screen flex flex-col bg-milk text-graphite antialiased">
         <Providers>
           <div className="flex w-full min-w-0">
-            <SideNav />
+            <SideNav user={user ? { roles: user.roles } : null} />
             <div className="flex min-w-0 flex-1 flex-col">
               <SiteHeader items={header} user={user ? { name: user.display_name, roles: user.roles, activeRole: user.active_role_context } : null} />
               {/* pb для мобильной нижней навигации, чтобы футер не перекрывался */}
-              <main className="flex-1 w-full pb-16 md:pb-0">{children}</main>
+              {/* main непрозрачный и z-выше футера: футер sticky bottom-0 «выезжает»
+                  из-под страницы при прокрутке (раскрытие, референс Habitat) */}
+              <main className="relative z-10 flex-1 w-full pb-16 bg-milk md:pb-0">{children}</main>
               <SiteFooter items={footer} />
             </div>
           </div>

@@ -1,6 +1,7 @@
 import { currentUser } from '@/lib/http';
 import { query, queryOne } from '@/lib/db';
 import { CabinetDashboard } from '@/components/cabinet-dashboard';
+import { WorkspaceShell } from '@/components/workspace/workspace-shell';
 import { redirect } from 'next/navigation';
 
 export const dynamic = 'force-dynamic';
@@ -61,14 +62,23 @@ export default async function CabinetPage() {
     [user.id]
   );
 
+  const space = user.roles.includes('admin') || user.roles.includes('super_admin')
+    ? 'admin' as const
+    : user.roles.includes('studio')
+      ? 'studio' as const
+      : user.roles.includes('conditer')
+        ? 'conditer' as const
+        : 'buyer' as const;
   return (
-    <CabinetDashboard
+    <WorkspaceShell space={space} roles={user.roles} userName={user.display_name}>
+      <CabinetDashboard
       user={{ name: user.display_name, roles: user.roles, activeRole: user.active_role_context, permissions: user.permissions }}
       orders={orders.map((o) => ({ ...o, total_minor: Number(o.total_minor), created_at: String(o.created_at), service_request: o.service_request ?? null, proposal: o.proposal ?? null }))}
       loyaltyPoints={Number(loyalty?.points ?? 0)}
       myProductsCount={Number(myProducts[0]?.count ?? 0)}
       unreadNotifications={Number(unreadNotifications[0]?.count ?? 0)}
-      earnings={{ earned: Number(earnings?.earned ?? 0), done: Number(earnings?.done ?? 0) }}
-    />
+        earnings={{ earned: Number(earnings?.earned ?? 0), done: Number(earnings?.done ?? 0) }}
+      />
+    </WorkspaceShell>
   );
 }

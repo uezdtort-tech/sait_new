@@ -5,14 +5,14 @@ import { ProductCard, type ProductCardData } from '@/components/product-card';
 import { HeroWish } from '@/components/hero-wish';
 import { ConditerShowcase } from '@/components/conditer-showcase';
 import { FreshShowcase } from '@/components/fresh-showcase';
-import { Reveal } from '@/components/reveal';
+import { ScrollScenes } from '@/components/scroll-scenes';
 import {
   homeCategories, homeConditerShowcases, homeFreshWorks, homePopular, homeServices, homeReviews, homeStats, homeFavoriteConditerIds,
   type HomeService, type HomeReview,
 } from '@/lib/home-data';
 import { money } from '@/lib/money';
 import {
-  Wand2, Search, ArrowRight, MapPin, Star, Gift, Percent, Newspaper, Headset, Cake,
+  Wand2, ArrowRight, MapPin, Star, Gift, Percent, Newspaper, Headset, Cake,
   CalendarDays, Users, Heart, Bot, ChefHat, Handshake, Sparkles, type LucideIcon,
 } from 'lucide-react';
 
@@ -20,7 +20,8 @@ export const dynamic = 'force-dynamic';
 
 export const metadata = buildSeoMetadata({ title: 'Conditera — торты, которые создают настроение', description: 'Пространство мастеров: опишите желание своими словами — подберём готовые изделия, услуги кондитеров или организуем индивидуальный заказ. Прямой расчёт с исполнителем.', path: '/' });
 
-// Секция 8: путь покупки — от слов к готовому заказу
+// Секция «Как работает»: шаги закреплённой композиции (data-scene-step —
+// активное состояние ведёт ScrollDirector по прогрессу прокрутки)
 const WISH_STEPS = [
   { icon: Wand2, title: 'Опишите', text: 'Своими словами: повод, дата, бюджет, референс-фото' },
   { icon: Users, title: 'Получите варианты', text: 'Готовые изделия, услуги кондитеров или индивидуальные предложения' },
@@ -28,7 +29,7 @@ const WISH_STEPS = [
   { icon: Heart, title: 'Получите заказ', text: 'Прямой расчёт с кондитером — без посредников и наценок' },
 ];
 
-// Секция 10: экосистема — только реально работающие возможности
+// Секция «Экосистема»: только реально работающие возможности
 const ECOSYSTEM: { icon: LucideIcon; title: string; text: string; href: string }[] = [
   { icon: Cake, title: 'Готовые изделия', text: 'Каталог тортов, десертов и наборов от частных кондитеров и мастерских', href: '/catalog' },
   { icon: CalendarDays, title: 'Услуги кондитеров', text: 'Выездной кондитер, мастер-классы, сладкие столы — заявка и согласование цены', href: '/catalog?type=service' },
@@ -38,7 +39,7 @@ const ECOSYSTEM: { icon: LucideIcon; title: string; text: string; href: string }
   { icon: Users, title: 'Пространство профессионалов', text: 'Мастерская кондитера: витрина, заказы, заявки, учёт заработка', href: '/workshop' },
 ];
 
-// Зернистая фактура тёмных панелей (та же, что у футера)
+// Зернистая фактура тёмных листов (та же, что у футера)
 const GRAIN =
   "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E\")";
 
@@ -57,45 +58,46 @@ export default async function HomePage() {
   ]);
 
   return (
-    <>
-      <div className="mx-auto max-w-[1400px] px-4 py-6 sm:px-6">
-        {/* ---------- 1. Вступительная композиция «Найдите своего кондитера» ---------- */}
-        <section aria-label="Найдите своего кондитера" className="overflow-hidden rounded-3xl border border-line bg-card">
-          <div className="grid grid-cols-1 gap-6 p-6 sm:p-10 lg:grid-cols-[1.05fr_0.95fr] lg:items-center">
+    <ScrollScenes>
+      {/* ---------- 1. Первый экран: главный CTA — описать желание ---------- */}
+      <section aria-label="Найдите своего кондитера" data-scene className="sheet sheet--start overflow-hidden rounded-3xl border border-line bg-card pt-8 pb-8 sm:pt-12">
+        <div className="mx-auto max-w-[1400px] px-4 sm:px-6">
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-[1.05fr_0.95fr] lg:items-center">
             <div className="min-w-0">
-              <p className="text-xs font-semibold uppercase tracking-[0.18em] text-berry">Conditera — пространство мастеров</p>
-              <h1 className="mt-3 font-serif text-3xl leading-[1.1] sm:text-4xl xl:text-5xl">
+              <p data-scene-item className="text-xs font-semibold uppercase tracking-[0.18em] text-berry">Conditera — пространство мастеров</p>
+              <h1 data-scene-item className="mt-3 font-serif text-3xl leading-[1.1] sm:text-4xl xl:text-5xl">
                 Найдите своего кондитера
               </h1>
-              <p className="mt-4 max-w-lg text-base leading-relaxed text-graphite-soft sm:text-lg">
+              <p data-scene-item className="mt-4 max-w-lg text-base leading-relaxed text-graphite-soft sm:text-lg">
                 Опишите, что вы хотите, — мы поможем организовать заказ. Авторские торты,
                 десерты и праздничные решения от частных мастеров и мастерских.
               </p>
-              <div className="mt-6 flex flex-wrap items-center gap-3">
+              <div data-scene-item className="mt-6 flex flex-wrap items-center gap-3">
+                {/* Единственная крупная CTA первого экрана (дубль в desktop-шапке удалён) */}
+                <Link
+                  href="/wish"
+                  className="inline-flex items-center gap-2 rounded-full bg-berry px-7 py-3.5 text-base font-semibold text-white shadow-sm transition hover:bg-berry-deep focus-visible:outline-berry"
+                >
+                  <Wand2 className="size-4.5" aria-hidden /> Описать желание
+                </Link>
                 <Link
                   href="/catalog"
-                  className="inline-flex items-center gap-2 rounded-full bg-berry px-6 py-3 text-sm font-semibold text-white transition hover:bg-berry-deep focus-visible:outline-berry"
+                  className="inline-flex items-center gap-2 rounded-full border border-line px-6 py-3.5 text-sm font-semibold text-graphite transition hover:border-berry hover:text-berry focus-visible:outline-berry"
                 >
-                  Смотреть каталог <ArrowRight className="size-4" aria-hidden />
+                  Смотреть каталог
                 </Link>
                 <Link
                   href="/conditers"
-                  className="inline-flex items-center gap-2 rounded-full border border-line px-6 py-3 text-sm font-semibold text-graphite transition hover:border-berry hover:text-berry focus-visible:outline-berry"
+                  className="inline-flex items-center gap-1 text-sm font-semibold text-berry hover:text-berry-deep focus-visible:outline-berry"
                 >
-                  Все мастера
-                </Link>
-                <Link
-                  href="/wish"
-                  className="inline-flex items-center gap-1.5 text-sm font-semibold text-berry hover:text-berry-deep focus-visible:outline-berry"
-                >
-                  <Wand2 className="size-4" aria-hidden /> Описать желание
+                  Все мастера <ArrowRight className="size-4" aria-hidden />
                 </Link>
               </div>
-              <p className="mt-5 text-sm text-graphite-soft">
+              <p data-scene-item className="mt-5 text-sm text-graphite-soft">
                 {stats.conditers} {plural(stats.conditers, 'мастер', 'мастера', 'мастеров')} · {stats.goods} {plural(stats.goods, 'изделие', 'изделия', 'изделий')} · {stats.cities} {plural(stats.cities, 'город', 'города', 'городов')}
               </p>
             </div>
-            <div className="grid min-w-0 grid-cols-2 grid-rows-2 gap-3">
+            <div data-scene-item className="grid min-w-0 grid-cols-2 grid-rows-2 gap-3">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src="/images/p-vyezd-konditer.jpg" alt="Кондитер за работой в мастерской" className="col-span-1 row-span-2 h-full min-h-56 w-full rounded-2xl object-cover" />
               {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -104,60 +106,64 @@ export default async function HomePage() {
               <img src="/images/hero-macarons.jpg" alt="Авторские макарони" className="h-full min-h-28 w-full rounded-2xl object-cover" />
             </div>
           </div>
-          <div className="border-t border-line bg-milk/60 px-6 py-6 sm:px-10">
+          <div className="mt-6 rounded-2xl border border-line bg-milk/60 px-4 py-6 sm:px-6">
             <HeroWish />
           </div>
-        </section>
+        </div>
+      </section>
 
-        {/* ---------- 2. Мастера и их коллекции ---------- */}
-        {showcases.length > 0 && (
-          <section aria-labelledby="masters-heading" className="mt-14">
-            <Reveal>
-              <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
-                <div>
-                  <p className="text-xs font-semibold uppercase tracking-[0.18em] text-berry">Знакомьтесь</p>
-                  <h2 id="masters-heading" className="mt-2 font-serif text-2xl sm:text-3xl">Мастера и их коллекции</h2>
-                  <p className="mt-2 max-w-2xl text-sm leading-relaxed text-graphite-soft">
-                    Каждый мастер — со своим характером и ассортиментом: реальные опубликованные
-                    изделия по категориям. Нажмите на категорию, чтобы увидеть её в каталоге этого мастера.
-                  </p>
-                </div>
-                <Link href="/conditers" className="inline-flex items-center gap-1 text-sm font-semibold text-berry hover:text-berry-deep">
-                  Все кондитеры <ArrowRight className="size-4" aria-hidden />
-                </Link>
-              </div>
-            </Reveal>
-            <div className="flex flex-col gap-6">
-              {showcases.map((c, i) => (
-                <Reveal key={c.id} delay={Math.min(i * 60, 180)}>
-                  <ConditerShowcase c={c} variant={i === 0 ? 'featured' : 'compact'} favorite={favIds.includes(c.id)} />
-                </Reveal>
-              ))}
-            </div>
-          </section>
-        )}
-
-        {/* ---------- 3. Свежие работы: многослойная витрина ---------- */}
-        {fresh.length > 0 && (
-          <Reveal>
-            <FreshShowcase works={fresh} />
-          </Reveal>
-        )}
-
-        {/* ---------- 4. Категории изделий ---------- */}
-        <section aria-labelledby="cats-heading" className="mt-14">
-          <Reveal>
+      {/* ---------- 2. Мастера и их коллекции ---------- */}
+      {showcases.length > 0 && (
+        <section aria-labelledby="masters-heading" data-scene className="sheet rounded-3xl bg-milk-deep py-10">
+          <div className="mx-auto max-w-[1400px] px-4 sm:px-6">
             <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
               <div>
-                <p className="text-xs font-semibold uppercase tracking-[0.18em] text-berry">Направления каталога</p>
-                <h2 id="cats-heading" className="mt-2 font-serif text-2xl sm:text-3xl">Категории изделий</h2>
+                <p data-scene-item className="text-xs font-semibold uppercase tracking-[0.18em] text-berry">Знакомьтесь</p>
+                <h2 data-scene-item id="masters-heading" className="mt-2 font-serif text-2xl sm:text-3xl">Мастера и их коллекции</h2>
+                <p data-scene-item className="mt-2 max-w-2xl text-sm leading-relaxed text-graphite-soft">
+                  Каждый мастер — со своим характером и ассортиментом: реальные опубликованные
+                  изделия по категориям. Нажмите на категорию, чтобы увидеть её в каталоге этого мастера.
+                </p>
               </div>
-              <Link href="/catalog" className="inline-flex items-center gap-1 text-sm font-semibold text-berry hover:text-berry-deep">
-                Весь каталог <ArrowRight className="size-4" aria-hidden />
+              <Link href="/conditers" className="inline-flex items-center gap-1 text-sm font-semibold text-berry hover:text-berry-deep">
+                Все кондитеры <ArrowRight className="size-4" aria-hidden />
               </Link>
             </div>
-          </Reveal>
-          <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
+            <div className="flex flex-col gap-6">
+              {showcases.map((c, i) => (
+                <div key={c.id} data-scene-item>
+                  <ConditerShowcase c={c} variant={i === 0 ? 'featured' : 'compact'} favorite={favIds.includes(c.id)} />
+                </div>
+              ))}
+            </div>
+          </div>
+        </section>
+      )}
+
+      {/* ---------- 3. Свежие работы: многослойная витрина ---------- */}
+      {fresh.length > 0 && (
+        <section data-scene className="sheet rounded-3xl bg-card py-10">
+          <div className="mx-auto max-w-[1400px] px-4 sm:px-6">
+            <div data-scene-item>
+              <FreshShowcase works={fresh} />
+            </div>
+          </div>
+        </section>
+      )}
+
+      {/* ---------- 4. Категории изделий ---------- */}
+      <section aria-labelledby="cats-heading" data-scene className="sheet rounded-3xl bg-berry-tint/40 py-10">
+        <div className="mx-auto max-w-[1400px] px-4 sm:px-6">
+          <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
+            <div>
+              <p data-scene-item className="text-xs font-semibold uppercase tracking-[0.18em] text-berry">Направления каталога</p>
+              <h2 data-scene-item id="cats-heading" className="mt-2 font-serif text-2xl sm:text-3xl">Категории изделий</h2>
+            </div>
+            <Link href="/catalog" className="inline-flex items-center gap-1 text-sm font-semibold text-berry hover:text-berry-deep">
+              Весь каталог <ArrowRight className="size-4" aria-hidden />
+            </Link>
+          </div>
+          <div data-scene-item className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
             {categories.map((cat) => (
               <Link
                 key={cat.slug}
@@ -173,125 +179,135 @@ export default async function HomePage() {
               </Link>
             ))}
           </div>
-        </section>
-
-        {/* ---------- 5. Популярные изделия (полные карточки: избранное, корзина) ---------- */}
-        {popular.length > 0 && (
-          <section aria-labelledby="popular-heading" className="mt-14">
-            <Reveal>
-              <div className="mb-6">
-                <p className="text-xs font-semibold uppercase tracking-[0.18em] text-berry">Выбор покупателей</p>
-                <h2 id="popular-heading" className="mt-2 font-serif text-2xl sm:text-3xl">Популярные изделия</h2>
-              </div>
-            </Reveal>
-            <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 xl:grid-cols-4">
-              {popular.map((p) => <ProductCard key={p.productId} p={toCard(p)} />)}
-            </div>
-          </section>
-        )}
-
-        {/* ---------- 6. Услуги кондитеров ---------- */}
-        {services.length > 0 && (
-          <section aria-labelledby="services-heading" className="mt-14">
-            <Reveal>
-              <div className="mb-6">
-                <p className="text-xs font-semibold uppercase tracking-[0.18em] text-berry">Больше, чем изделия</p>
-                <h2 id="services-heading" className="mt-2 font-serif text-2xl sm:text-3xl">Услуги кондитеров</h2>
-              </div>
-            </Reveal>
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-              {services.map((s) => <ServiceTile key={s.id} s={s} />)}
-            </div>
-          </section>
-        )}
-      </div>
-
-      {/* ---------- 7. Конструктор торта: тёмная full-bleed панель ---------- */}
-      <section aria-labelledby="builder-heading" className="relative mt-14 overflow-hidden bg-[#2A2018] text-[#F3EADC]">
-        <div aria-hidden className="pointer-events-none absolute inset-0 opacity-[0.05]" style={{ backgroundImage: GRAIN }} />
-        <div className="relative mx-auto grid max-w-[1400px] grid-cols-1 gap-6 px-4 py-12 sm:px-6 lg:grid-cols-[1.1fr_0.9fr] lg:items-center">
-          <Reveal>
-            <div>
-              <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[#E3809E]">Индивидуальный заказ</p>
-              <h2 id="builder-heading" className="mt-3 font-serif text-2xl leading-tight sm:text-3xl xl:text-4xl">
-                Соберите торт под свой праздник
-              </h2>
-              <p className="mt-4 max-w-xl text-sm leading-relaxed text-[#CBBBA8] sm:text-base">
-                Основа, начинка, декор — шаг за шагом формулируйте пожелание, а кондитеры
-                предложат свои варианты с ценами. Вы выбираете лучшее, оплата — напрямую мастеру.
-              </p>
-              <div className="mt-6 flex flex-wrap items-center gap-3">
-                <Link
-                  href="/constructor"
-                  className="inline-flex items-center gap-2 rounded-full bg-[#E3809E] px-6 py-3 text-sm font-semibold text-[#2A2018] transition hover:bg-[#F3EADC] focus-visible:outline-berry"
-                >
-                  <Cake className="size-4" aria-hidden /> Открыть конструктор
-                </Link>
-                <Link href="/wish" className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#E3809E] hover:text-[#F3EADC]">
-                  <Wand2 className="size-4" aria-hidden /> Или опишите желание
-                </Link>
-              </div>
-            </div>
-          </Reveal>
-          <Reveal delay={120}>
-            <div className="grid min-w-0 grid-cols-2 gap-3">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src="/images/p-tor-medovik.jpg" alt="Слоёный медовик — пример авторского торта" loading="lazy" className="h-44 w-full rounded-2xl object-cover sm:h-52" />
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src="/images/p-svad-dvuh-yarus.jpg" alt="Двухъярусный свадебный торт" loading="lazy" className="mt-6 h-44 w-full rounded-2xl object-cover sm:h-52" />
-            </div>
-          </Reveal>
         </div>
       </section>
 
-      <div className="mx-auto max-w-[1400px] px-4 sm:px-6">
-        {/* ---------- 8. Как работает Conditera ---------- */}
-        <section aria-labelledby="how-heading" className="mt-14">
-          <Reveal>
+      {/* ---------- 5. Популярные изделия (полные карточки: избранное, корзина) ---------- */}
+      {popular.length > 0 && (
+        <section aria-labelledby="popular-heading" data-scene className="sheet rounded-3xl bg-card py-10">
+          <div className="mx-auto max-w-[1400px] px-4 sm:px-6">
             <div className="mb-6">
-              <p className="text-xs font-semibold uppercase tracking-[0.18em] text-berry">Простой путь</p>
-              <h2 id="how-heading" className="mt-2 font-serif text-2xl sm:text-3xl">Как работает Conditera</h2>
+              <p data-scene-item className="text-xs font-semibold uppercase tracking-[0.18em] text-berry">Выбор покупателей</p>
+              <h2 data-scene-item id="popular-heading" className="mt-2 font-serif text-2xl sm:text-3xl">Популярные изделия</h2>
             </div>
-          </Reveal>
-          <ol className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            {WISH_STEPS.map((s, i) => (
-              <Reveal key={s.title} delay={i * 70}>
-                <li className="h-full rounded-2xl border border-line bg-card p-5">
-                  <div className="flex items-center gap-2 text-berry">
-                    <s.icon className="size-5" aria-hidden />
-                    <span className="text-xs font-bold uppercase tracking-wider">{i + 1}. {s.title}</span>
-                  </div>
-                  <p className="mt-2 text-sm leading-relaxed text-graphite-soft">{s.text}</p>
-                </li>
-              </Reveal>
-            ))}
-          </ol>
+            <div data-scene-item className="grid grid-cols-2 gap-4 sm:grid-cols-3 xl:grid-cols-4">
+              {popular.map((p) => <ProductCard key={p.productId} p={toCard(p)} />)}
+            </div>
+          </div>
         </section>
+      )}
 
-        {/* ---------- 9. Отзывы покупателей ---------- */}
-        {reviews.length > 0 && (
-          <section aria-labelledby="reviews-heading" className="mt-14">
-            <Reveal>
-              <div className="mb-6">
-                <p className="text-xs font-semibold uppercase tracking-[0.18em] text-berry">Покупатели о мастерах</p>
-                <h2 id="reviews-heading" className="mt-2 font-serif text-2xl sm:text-3xl">Отзывы</h2>
-              </div>
-            </Reveal>
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-              {reviews.map((r, i) => <Reveal key={r.id} delay={i * 70}><ReviewCard r={r} /></Reveal>)}
-            </div>
-          </section>
-        )}
-
-        {/* ---------- 10. Экосистема платформы ---------- */}
-        <section aria-labelledby="eco-heading" className="mt-14">
-          <Reveal>
+      {/* ---------- 6. Услуги кондитеров ---------- */}
+      {services.length > 0 && (
+        <section aria-labelledby="services-heading" data-scene className="sheet rounded-3xl bg-milk-deep py-10">
+          <div className="mx-auto max-w-[1400px] px-4 sm:px-6">
             <div className="mb-6">
-              <p className="text-xs font-semibold uppercase tracking-[0.18em] text-berry">Одна платформа</p>
-              <h2 id="eco-heading" className="mt-2 font-serif text-2xl sm:text-3xl">Экосистема Conditera</h2>
+              <p data-scene-item className="text-xs font-semibold uppercase tracking-[0.18em] text-berry">Больше, чем изделия</p>
+              <h2 data-scene-item id="services-heading" className="mt-2 font-serif text-2xl sm:text-3xl">Услуги кондитеров</h2>
             </div>
-          </Reveal>
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            <div data-scene-item className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+              {services.map((s) => <ServiceTile key={s.id} s={s} />)}
+            </div>
+          </div>
+        </section>
+      )}
+
+      {/* ---------- 7. Конструктор торта: тёмный лист ---------- */}
+      <section aria-labelledby="builder-heading" data-scene className="sheet overflow-hidden rounded-3xl bg-[#2A2018] py-12 text-[#F3EADC]">
+        <div aria-hidden className="pointer-events-none absolute inset-0 opacity-[0.05]" style={{ backgroundImage: GRAIN }} />
+        <div className="relative mx-auto grid max-w-[1400px] grid-cols-1 gap-6 px-4 sm:px-6 lg:grid-cols-[1.1fr_0.9fr] lg:items-center">
+          <div>
+            <p data-scene-item className="text-xs font-semibold uppercase tracking-[0.18em] text-[#E3809E]">Индивидуальный заказ</p>
+            <h2 data-scene-item id="builder-heading" className="mt-3 font-serif text-2xl leading-tight sm:text-3xl xl:text-4xl">
+              Соберите торт под свой праздник
+            </h2>
+            <p data-scene-item className="mt-4 max-w-xl text-sm leading-relaxed text-[#CBBBA8] sm:text-base">
+              Основа, начинка, декор — шаг за шагом формулируйте пожелание, а кондитеры
+              предложат свои варианты с ценами. Вы выбираете лучшее, оплата — напрямую мастеру.
+            </p>
+            <div data-scene-item className="mt-6 flex flex-wrap items-center gap-3">
+              <Link
+                href="/constructor"
+                className="inline-flex items-center gap-2 rounded-full bg-[#E3809E] px-6 py-3 text-sm font-semibold text-[#2A2018] transition hover:bg-[#F3EADC] focus-visible:outline-berry"
+              >
+                <Cake className="size-4" aria-hidden /> Открыть конструктор
+              </Link>
+              <Link href="/wish" className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#E3809E] hover:text-[#F3EADC]">
+                <Wand2 className="size-4" aria-hidden /> Или опишите желание
+              </Link>
+            </div>
+          </div>
+          <div data-scene-item className="grid min-w-0 grid-cols-2 gap-3">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/images/p-tor-medovik.jpg" alt="Слоёный медовик — пример авторского торта" loading="lazy" className="h-44 w-full rounded-2xl object-cover sm:h-52" />
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/images/p-svad-dvuh-yarus.jpg" alt="Двухъярусный свадебный торт" loading="lazy" className="mt-6 h-44 w-full rounded-2xl object-cover sm:h-52" />
+          </div>
+        </div>
+      </section>
+
+      {/* ---------- 8. Как работает Conditera: закреплённая композиция ---------- */}
+      <section aria-labelledby="how-heading" data-scene data-scene-pin className="sheet rounded-3xl bg-berry-tint py-12">
+        <div className="mx-auto max-w-[1400px] px-4 sm:px-6">
+          <div className="grid grid-cols-1 gap-8 lg:grid-cols-[0.9fr_1.1fr]">
+            {/* Закреплённая часть: заголовок и фото остаются, шаги сменяются */}
+            <div className="lg:sticky lg:top-24 lg:self-start">
+              <p data-scene-item className="text-xs font-semibold uppercase tracking-[0.18em] text-berry">Простой путь</p>
+              <h2 data-scene-item id="how-heading" className="mt-2 font-serif text-2xl leading-tight sm:text-3xl xl:text-4xl">
+                Как работает Conditera
+              </h2>
+              <p data-scene-item className="mt-3 max-w-md text-sm leading-relaxed text-graphite-soft">
+                От свободной формулировки желания — к готовому заказу. Платформа организует
+                процесс: предложения мастеров, согласование, производство и передача.
+              </p>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img data-scene-item src="/images/p-vyezd-konditer.jpg" alt="Кондитер завершает декор торта" loading="lazy" className="mt-6 hidden h-56 w-full max-w-md rounded-2xl object-cover lg:block" />
+            </div>
+            <ol data-scene-track className="flex flex-col gap-4">
+              {WISH_STEPS.map((s, i) => (
+                <li
+                  key={s.title}
+                  data-scene-step
+                  className="flex min-h-44 gap-4 rounded-2xl border border-line bg-card p-5 sm:p-6"
+                >
+                  <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-berry-tint text-berry">
+                    <s.icon className="size-5" aria-hidden />
+                  </span>
+                  <span className="min-w-0">
+                    <span className="block text-xs font-bold uppercase tracking-wider text-berry">Шаг {i + 1}</span>
+                    <span className="mt-1 block font-serif text-xl leading-snug sm:text-2xl">{s.title}</span>
+                    <span className="mt-1.5 block text-sm leading-relaxed text-graphite-soft">{s.text}</span>
+                  </span>
+                </li>
+              ))}
+            </ol>
+          </div>
+        </div>
+      </section>
+
+      {/* ---------- 9. Отзывы покупателей ---------- */}
+      {reviews.length > 0 && (
+        <section aria-labelledby="reviews-heading" data-scene className="sheet rounded-3xl bg-card py-10">
+          <div className="mx-auto max-w-[1400px] px-4 sm:px-6">
+            <div className="mb-6">
+              <p data-scene-item className="text-xs font-semibold uppercase tracking-[0.18em] text-berry">Покупатели о мастерах</p>
+              <h2 data-scene-item id="reviews-heading" className="mt-2 font-serif text-2xl sm:text-3xl">Отзывы</h2>
+            </div>
+            <div data-scene-item className="grid grid-cols-1 gap-4 md:grid-cols-3">
+              {reviews.map((r) => <ReviewCard key={r.id} r={r} />)}
+            </div>
+          </div>
+        </section>
+      )}
+
+      {/* ---------- 10. Экосистема платформы ---------- */}
+      <section aria-labelledby="eco-heading" data-scene className="sheet rounded-3xl bg-milk-deep py-10">
+        <div className="mx-auto max-w-[1400px] px-4 sm:px-6">
+          <div className="mb-6">
+            <p data-scene-item className="text-xs font-semibold uppercase tracking-[0.18em] text-berry">Одна платформа</p>
+            <h2 data-scene-item id="eco-heading" className="mt-2 font-serif text-2xl sm:text-3xl">Экосистема Conditera</h2>
+          </div>
+          <div data-scene-item className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {ECOSYSTEM.map((e) => (
               <Link key={e.title} href={e.href} className="group/ec flex min-w-0 flex-col gap-1.5 rounded-2xl border border-line bg-card p-5 transition hover:border-berry focus-visible:outline-berry">
                 <e.icon className="size-5 text-berry" aria-hidden />
@@ -300,86 +316,82 @@ export default async function HomePage() {
               </Link>
             ))}
           </div>
-        </section>
+        </div>
+      </section>
 
-        {/* ---------- 12. Бонусы и преимущества ---------- */}
-        <section aria-labelledby="bonus-heading" className="mt-14">
-          <Reveal>
-            <div className="grid grid-cols-1 gap-4 rounded-3xl border border-line bg-berry-tint p-6 sm:p-8 lg:grid-cols-[1fr_auto] lg:items-center">
-              <div className="min-w-0">
-                <p className="text-xs font-semibold uppercase tracking-[0.18em] text-berry">Выгода каждого заказа</p>
-                <h2 id="bonus-heading" className="mt-2 font-serif text-2xl leading-tight sm:text-3xl">Бонусы и преимущества</h2>
-                <p className="mt-3 max-w-2xl text-sm leading-relaxed text-graphite-soft">
-                  Приветственные баллы новым покупателям и начисления за выполненные заказы —
-                  баллами можно оплачивать часть стоимости. Подарочные сертификаты — когда выбор
-                  лучше оставить получателю. Прямой расчёт с кондитером без посредников.
-                </p>
-              </div>
-              <div className="flex flex-wrap items-center gap-3">
-                <Link
-                  href="/loyalty"
-                  className="inline-flex items-center gap-2 rounded-full bg-berry px-6 py-3 text-sm font-semibold text-white transition hover:bg-berry-deep focus-visible:outline-berry"
-                >
-                  <Sparkles className="size-4" aria-hidden /> О бонусах
-                </Link>
-                <Link
-                  href="/gift-certificates"
-                  className="inline-flex items-center gap-2 rounded-full border border-line bg-card px-6 py-3 text-sm font-semibold text-graphite transition hover:border-berry hover:text-berry focus-visible:outline-berry"
-                >
-                  <Gift className="size-4" aria-hidden /> Сертификаты
-                </Link>
-              </div>
-            </div>
-          </Reveal>
-        </section>
-      </div>
-
-      {/* ---------- 11. Профессионалам: тёмная full-bleed панель ---------- */}
-      <section aria-labelledby="pros-heading" className="relative mt-14 overflow-hidden bg-[#2A2018] text-[#F3EADC]">
-        <div aria-hidden className="pointer-events-none absolute inset-0 opacity-[0.05]" style={{ backgroundImage: GRAIN }} />
-        <div className="relative mx-auto max-w-[1400px] px-4 py-12 sm:px-6">
-          <Reveal>
-            <div className="mb-8 max-w-2xl">
-              <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[#E3809E]">Растите с нами</p>
-              <h2 id="pros-heading" className="mt-3 font-serif text-2xl leading-tight sm:text-3xl xl:text-4xl">
-                Профессионалам и мастерским
-              </h2>
-              <p className="mt-4 text-sm leading-relaxed text-[#CBBBA8] sm:text-base">
-                Собственная витрина, приём заказов, заявки на индивидуальные торты и учёт
-                заработка. Присоединяйтесь — заявки покупателей приходят напрямую.
+      {/* ---------- 11. Бонусы и преимущества ---------- */}
+      <section aria-labelledby="bonus-heading" data-scene className="sheet rounded-3xl bg-card py-10">
+        <div className="mx-auto max-w-[1400px] px-4 sm:px-6">
+          <div data-scene-item className="grid grid-cols-1 gap-4 rounded-3xl border border-line bg-berry-tint p-6 sm:p-8 lg:grid-cols-[1fr_auto] lg:items-center">
+            <div className="min-w-0">
+              <p className="text-xs font-semibold uppercase tracking-[0.18em] text-berry">Выгода каждого заказа</p>
+              <h2 id="bonus-heading" className="mt-2 font-serif text-2xl leading-tight sm:text-3xl">Бонусы и преимущества</h2>
+              <p className="mt-3 max-w-2xl text-sm leading-relaxed text-graphite-soft">
+                Приветственные баллы новым покупателям и начисления за выполненные заказы —
+                баллами можно оплачивать часть стоимости. Подарочные сертификаты — когда выбор
+                лучше оставить получателю. Прямой расчёт с кондитером без посредников.
               </p>
             </div>
-          </Reveal>
+            <div className="flex flex-wrap items-center gap-3">
+              <Link
+                href="/loyalty"
+                className="inline-flex items-center gap-2 rounded-full bg-berry px-6 py-3 text-sm font-semibold text-white transition hover:bg-berry-deep focus-visible:outline-berry"
+              >
+                <Sparkles className="size-4" aria-hidden /> О бонусах
+              </Link>
+              <Link
+                href="/gift-certificates"
+                className="inline-flex items-center gap-2 rounded-full border border-line bg-card px-6 py-3 text-sm font-semibold text-graphite transition hover:border-berry hover:text-berry focus-visible:outline-berry"
+              >
+                <Gift className="size-4" aria-hidden /> Сертификаты
+              </Link>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* ---------- 12. Профессионалам: тёмный лист ---------- */}
+      <section aria-labelledby="pros-heading" data-scene className="sheet overflow-hidden rounded-3xl bg-[#2A2018] py-12 text-[#F3EADC]">
+        <div aria-hidden className="pointer-events-none absolute inset-0 opacity-[0.05]" style={{ backgroundImage: GRAIN }} />
+        <div className="relative mx-auto max-w-[1400px] px-4 sm:px-6">
+          <div className="mb-8 max-w-2xl">
+            <p data-scene-item className="text-xs font-semibold uppercase tracking-[0.18em] text-[#E3809E]">Растите с нами</p>
+            <h2 data-scene-item id="pros-heading" className="mt-3 font-serif text-2xl leading-tight sm:text-3xl xl:text-4xl">
+              Профессионалам и мастерским
+            </h2>
+            <p data-scene-item className="mt-4 text-sm leading-relaxed text-[#CBBBA8] sm:text-base">
+              Собственная витрина, приём заказов, заявки на индивидуальные торты и учёт
+              заработка. Присоединяйтесь — заявки покупателей приходят напрямую.
+            </p>
+          </div>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
             {[
               { href: '/for-confectioners', icon: ChefHat, title: 'Стать кондитером', text: 'Регистрация и начало продаж на платформе' },
               { href: '/workshop', icon: Cake, title: 'Мастерская', text: 'Витрина, заказы, заявки, аналитика' },
               { href: '/partners', icon: Handshake, title: 'Партнёрам', text: 'Сотрудничество для магазинов, студий и доставки' },
-            ].map((t, i) => (
-              <Reveal key={t.href} delay={i * 80}>
-                <Link href={t.href} className="flex h-full min-w-0 flex-col gap-1.5 rounded-2xl border border-white/10 bg-white/5 p-5 transition hover:border-[#E3809E] focus-visible:outline-berry">
-                  <t.icon className="size-5 text-[#E3809E]" aria-hidden />
-                  <span className="font-semibold leading-snug">{t.title}</span>
-                  <span className="text-sm leading-relaxed text-[#CBBBA8]">{t.text}</span>
-                </Link>
-              </Reveal>
+            ].map((t) => (
+              <Link key={t.href} data-scene-item href={t.href} className="flex h-full min-w-0 flex-col gap-1.5 rounded-2xl border border-white/10 bg-white/5 p-5 transition hover:border-[#E3809E] focus-visible:outline-berry">
+                <t.icon className="size-5 text-[#E3809E]" aria-hidden />
+                <span className="font-semibold leading-snug">{t.title}</span>
+                <span className="text-sm leading-relaxed text-[#CBBBA8]">{t.text}</span>
+              </Link>
             ))}
           </div>
         </div>
       </section>
 
-      <div className="mx-auto max-w-[1400px] px-4 sm:px-6">
-        {/* Информационные направления: реальные маршруты */}
-        <section aria-label="Дополнительные возможности" className="mt-14">
-          <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+      {/* ---------- 13. Информационные направления ---------- */}
+      <section aria-label="Дополнительные возможности" data-scene className="sheet rounded-3xl bg-card py-10">
+        <div className="mx-auto max-w-[1400px] px-4 sm:px-6">
+          <div data-scene-item className="grid grid-cols-2 gap-4 lg:grid-cols-4">
             <MoreTile href="/gift-certificates" icon={Gift} title="Подарочные сертификаты" text="Электронные сертификаты разных номиналов" />
             <MoreTile href="/promotions" icon={Percent} title="Акции" text="Действующие предложения мастеров" />
             <MoreTile href="/blog" icon={Newspaper} title="Блог" text="Истории мастеров и полезные материалы" />
             <MoreTile href="/support" icon={Headset} title="Поддержка" text="Помощь на каждом шаге заказа" />
           </div>
-        </section>
-      </div>
-    </>
+        </div>
+      </section>
+    </ScrollScenes>
   );
 }
 

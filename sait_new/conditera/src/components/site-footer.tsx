@@ -54,7 +54,10 @@ export function SiteFooter({ items }: { items: FooterItem[] }) {
   const extra = items.filter((i) => !usedSlugs.has(i.slug) && !usedPaths.has(i.path));
 
   return (
-    <footer className={`relative mt-auto ${CHOCO} ${CREAM_SOFT}`}>
+    // Раскрытие футера (референс Habitat): sticky bottom-0 — футер прижат к низу
+    // вьюпорта и «выезжает» из-под страницы (main z-10 непрозрачный сверху);
+    // работает в обе стороны прокрутки без JavaScript.
+    <footer className={`relative mt-auto ${CHOCO} ${CREAM_SOFT} sticky bottom-0 z-0 rounded-t-[2rem]`}>
       {/* Зернистая фактура поверх шоколадного фона */}
       <div aria-hidden className="pointer-events-none absolute inset-0 opacity-[0.05]" style={{ backgroundImage: GRAIN }} />
       {/* Редакционный призыв: крупная антиква перед навигацией (не дублирует ссылки) */}

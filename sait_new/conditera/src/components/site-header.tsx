@@ -23,7 +23,10 @@ const GROUPS: { label: string; slugs: string[] }[] = [
   { label: 'Профессионалам', slugs: ['menu-for-pros', 'menu-workshop', 'menu-cabinet'] },
   { label: 'Бизнесу', slugs: ['menu-partners', 'menu-suppliers', 'menu-corporate', 'menu-venues'] },
 ];
-const PRIMARY = ['menu-wish', 'menu-catalog', 'menu-constructor', 'menu-conditers'];
+const PRIMARY = ['menu-catalog', 'menu-constructor', 'menu-conditers'];
+/* «Описать желание» (menu-wish) исключена из PRIMARY (§4 ТЗ: одно логичное место
+   для действия): desktop — крупная CTA в hero, мобильный — большая кнопка шапки.
+   Навигационный пункт остаётся в сайднаве (группа «Создать заказ»). */
 
 export function SiteHeader({ items, user }: { items: HeaderItem[]; user: HeaderUser }) {
   const router = useRouter();
