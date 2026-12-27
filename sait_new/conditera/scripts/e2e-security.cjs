@@ -226,6 +226,7 @@ async function cleanup() {
   await pg.query(`delete from public.audit_log where actor_user_id in (select id from auth.users where email like 'rl-%@x.ru')`);
   await pg.query(`delete from public.notification_deliveries where recipient_user_id in (select id from auth.users where email like 'rl-%@x.ru')`);
   await pg.query(`delete from public.in_app_notifications where user_id in (select id from auth.users where email like 'rl-%@x.ru')`);
+  await pg.query(`delete from public.notification_deliveries where recipient_user_id in (select id from auth.users where email like 'rl-%@x.ru')`);
   await pg.query(`delete from public.user_roles where user_id in (select id from auth.users where email like 'rl-%@x.ru')`);
   await pg.query(`delete from auth.users where email like 'rl-%@x.ru'`);
   for (const email of ['sec-client-a@conditera.ru', 'sec-client-b@conditera.ru']) {

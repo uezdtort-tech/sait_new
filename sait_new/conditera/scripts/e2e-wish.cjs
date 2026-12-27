@@ -113,8 +113,11 @@ async function main() {
     `select coalesce(sum(total_minor),0)::text as e, count(*)::text as n from public.orders
      where conditer_id = (select id from auth.users where email='studio@conditera.ru') and status='completed'`
   )).rows[0];
-  // Сумма в кабинете обязана совпадать с БД (никаких фиктивных чисел)
-  check(earnText.replace(/\u00A0/g, ' ').includes('9 890') && Number(dbEarn.e) === 989000 && dbEarn.n === '2', `БД = UI: заработок 9 890 ₽ из ${dbEarn.n} завершённых заказов (earned=${dbEarn.e})`);
+  // Сумма в кабинете обязана совпадать с БД (никаких фиктивных чисел).
+  // Ожидание динамическое: данные e2e-прогонов накапливаются в БД, хардкод суммы ломал тест.
+  const expectRub = new Intl.NumberFormat('ru-RU').format(Math.round(Number(dbEarn.e) / 100)).replace(/\u00A0/g, ' ');
+  const uiNorm = earnText.replace(/\u00A0/g, ' ');
+  check(uiNorm.includes(expectRub) && uiNorm.includes(`завершённых заказов: ${dbEarn.n}`), `БД = UI: заработок ${expectRub} ₽ из ${dbEarn.n} завершённых заказов (earned=${dbEarn.e})`);
 
   console.log('--- 6. Уточнение для custom и честный бюджет ---');
   const cg = await browser.newContext({ viewport: { width: 1360, height: 900 } });

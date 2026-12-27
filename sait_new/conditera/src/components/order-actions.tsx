@@ -366,6 +366,11 @@ export function OrderActions({
         {order.status === 'delivering' && myRole === 'client' && (
           <p className="text-sm text-graphite-soft">Проверьте изделие при получении — фото выше показывают факт исполнения. После подтверждения передачи заказ завершится.</p>
         )}
+        {/* Подтверждение получения покупателем (ТЗ §1.15): завершает заказ на его стороне,
+            кондитер видит тот же статус. Машина состояний разрешает completed обеим сторонам. */}
+        <button onClick={() => onStatus('completed', 'Получение подтверждено покупателем')} className="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-700 touch-target">
+          Подтверждаю получение — завершить заказ
+        </button>
       </div>
     );
   }
@@ -459,8 +464,20 @@ export function OrderActions({
     );
   }
 
-  // Спор доступен и в промежуточных статусах производства для обеих сторон
+  // Спор доступен и в промежуточных статусах производства для обеих сторон.
+  // Покупатель в «Готов»/«Доставка» (если фото не приложены) видит подтверждение получения.
   if (['payment_confirmed', 'in_progress', 'ready', 'delivering'].includes(order.status)) {
+    if (myRole === 'client' && ['ready', 'delivering'].includes(order.status)) {
+      return (
+        <div className="space-y-2">
+          <p className="text-sm text-graphite-soft">Изделие готово к передаче. Проверьте его при получении и подтвердите — заказ завершится.</p>
+          <button onClick={() => onStatus('completed', 'Получение подтверждено покупателем')} className="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-700 touch-target">
+            Подтверждаю получение — завершить заказ
+          </button>
+          {disputeBlock}
+        </div>
+      );
+    }
     return disputeBlock;
   }
 

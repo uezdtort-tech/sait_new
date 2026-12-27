@@ -180,7 +180,7 @@ test.describe('Фирменные элементы (ТЗ §3-4)', () => {
       const mid = (Math.min(...cxs) + Math.max(...cxs)) / 2;
       return {
         texts: parts.map((p) => p.text),
-        vertical: parts[0].y < parts[1].y && parts[1].y < parts[2].y,
+        vertical: parts.length === 3 && parts[0]!.y < parts[1]!.y && parts[1]!.y < parts[2]!.y,
         maxDx: Math.max(...cxs.map((c) => Math.abs(c - mid))),
       };
     });

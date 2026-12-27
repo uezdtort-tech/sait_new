@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { toast } from 'sonner';
@@ -40,6 +41,7 @@ export function CabinetDashboard({ user, orders, loyaltyPoints, myProductsCount,
   earnings?: { earned: number; done: number };
 }) {
   const qc = useQueryClient();
+  const router = useRouter();
   const [busyId, setBusyId] = useState<string | null>(null);
 
   const isConditer = user.roles.includes('conditer') || user.roles.includes('studio');
@@ -52,6 +54,7 @@ export function CabinetDashboard({ user, orders, loyaltyPoints, myProductsCount,
     if (res.ok) {
       toast.success(res.data.message);
       qc.invalidateQueries();
+      router.refresh();
     } else {
       toast.error(res.error.message);
     }
@@ -64,6 +67,7 @@ export function CabinetDashboard({ user, orders, loyaltyPoints, myProductsCount,
     if (res.ok) {
       toast.success(res.data.message);
       qc.invalidateQueries();
+      router.refresh();
     } else {
       toast.error(res.error.message);
     }
@@ -76,6 +80,7 @@ export function CabinetDashboard({ user, orders, loyaltyPoints, myProductsCount,
     if (res.ok) {
       toast.success(res.data.message);
       qc.invalidateQueries();
+      router.refresh();
     } else {
       toast.error(res.error.message);
     }
@@ -88,6 +93,7 @@ export function CabinetDashboard({ user, orders, loyaltyPoints, myProductsCount,
     if (res.ok) {
       toast.success(res.data.message);
       qc.invalidateQueries();
+      router.refresh();
     } else {
       toast.error(res.error.message);
     }
@@ -101,6 +107,7 @@ export function CabinetDashboard({ user, orders, loyaltyPoints, myProductsCount,
     if (res.ok) {
       toast.success(res.data.message);
       qc.invalidateQueries();
+      router.refresh();
     } else {
       toast.error(res.error.message);
     }
@@ -113,6 +120,7 @@ export function CabinetDashboard({ user, orders, loyaltyPoints, myProductsCount,
     if (res.ok) {
       toast.success(res.data.message);
       qc.invalidateQueries();
+      router.refresh();
     } else {
       toast.error(res.error.message);
     }
