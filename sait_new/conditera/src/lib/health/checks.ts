@@ -214,13 +214,20 @@ async function loginProbe(email: string): Promise<{ cookie: string; csrf: string
   const c0 = await fetch(`${BASE_URL}/api/csrf`, { headers: { Origin: BASE_URL } });
   const jar = new Map<string, string>();
   for (const s of c0.headers.getSetCookie?.() ?? []) { const p = String(s.split(';')[0]); const i = p.indexOf('='); if (i > 0) jar.set(p.slice(0, i), p.slice(i + 1)); }
-  const lr = await fetch(`${BASE_URL}/api/auth/login`, {
-    method: 'POST',
-    headers: { 'content-type': 'application/json', cookie: [...jar.entries()].map(([k, v]) => `${k}=${v}`).join('; '), origin: BASE_URL, 'x-csrf-token': jar.get('conditera-csrf') ?? '' },
-    body: JSON.stringify({ email, password: 'Demo1234!' }),
-  });
-  if (!lr.ok) throw new Error(`login ${email} → ${lr.status}`);
-  for (const s of lr.headers.getSetCookie?.() ?? []) { const p = String(s.split(';')[0]); const i = p.indexOf('='); if (i > 0) jar.set(p.slice(0, i), p.slice(i + 1)); }
+  // Лимит входов считается по IP (скользящее окно). Пробы идут пакетами — 429 повторяем с паузой,
+  // иначе мониторинг краснеет из-за соседних проверок, а не из-за реального дефекта.
+  let lr: Response | null = null;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    lr = await fetch(`${BASE_URL}/api/auth/login`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', cookie: [...jar.entries()].map(([k, v]) => `${k}=${v}`).join('; '), origin: BASE_URL, 'x-csrf-token': jar.get('conditera-csrf') ?? '' },
+      body: JSON.stringify({ email, password: 'Demo1234!' }),
+    });
+    if (lr.status !== 429) break;
+    await new Promise((r) => setTimeout(r, 8000));
+  }
+  if (!lr!.ok) throw new Error(`login ${email} → ${lr!.status}`);
+  for (const s of lr!.headers.getSetCookie?.() ?? []) { const p = String(s.split(';')[0]); const i = p.indexOf('='); if (i > 0) jar.set(p.slice(0, i), p.slice(i + 1)); }
   return { cookie: [...jar.entries()].map(([k, v]) => `${k}=${v}`).join('; '), csrf: jar.get('conditera-csrf') ?? '' };
 }
 async function probeApi(s: { cookie: string; csrf: string }, method: string, path: string, body?: unknown) {
@@ -240,13 +247,18 @@ const checkFlowInvalidTransition: CheckFn = async () => {
   const { r, d } = await ms(async () => {
     const client = await loginProbe('client@conditera.ru');
     // Кондитер-владелец: продукт и его исполнитель определяются динамически (каталог расширяется)
+    // Владелец — ТОЛЬКО сид-кондитер с известным паролем (Demo1234!): e2e-прогоны создают
+    // продавцов с случайными паролями и товарами; недетерминированный limit 1 без ORDER BY
+    // ловил их и краснел на 401. Детерминированно: studio/anna, старейший активный товар.
     const owner = (await query<{ email: string }>(
       `select u.email from public.products p join public.profiles pr on pr.id = p.conditer_id join auth.users u on u.id = pr.id
-       where p.kind = 'good' and p.is_active and p.moderation_state = 'approved' limit 1`
+       where p.kind = 'good' and p.is_active and p.moderation_state = 'approved'
+         and u.email in ('studio@conditera.ru','anna@conditera.ru')
+       order by p.created_at asc limit 1`
     ))[0];
     if (!owner) return { error: 'в каталоге нет одобренных изделий', oid: null, jump: null };
     const conditer = await loginProbe(owner.email);
-    const prod = (await query<{ id: string }>(`select p.id from public.products p join public.profiles pr on pr.id = p.conditer_id join auth.users u on u.id = pr.id where u.email = $1 and p.kind = 'good' limit 1`, [owner.email]))[0];
+    const prod = (await query<{ id: string }>(`select p.id from public.products p join public.profiles pr on pr.id = p.conditer_id join auth.users u on u.id = pr.id where u.email = $1 and p.kind = 'good' order by p.created_at asc limit 1`, [owner.email]))[0];
     if (!prod) return { error: 'не найдено изделие владельца', oid: null, jump: null };
     const created = await probeApi(client, 'POST', '/api/orders', {
       items: [{ productId: prod.id, qty: 1 }],
@@ -274,17 +286,21 @@ const checkFlowVisibility: CheckFn = async () => {
     const client = await loginProbe('client@conditera.ru');
     const ownerRow = (await query<{ email: string }>(
       `select u.email from public.products p join public.profiles pr on pr.id = p.conditer_id join auth.users u on u.id = pr.id
-       where p.kind = 'good' and p.is_active and p.moderation_state = 'approved' limit 1`
+       where p.kind = 'good' and p.is_active and p.moderation_state = 'approved'
+         and u.email in ('studio@conditera.ru','anna@conditera.ru')
+       order by p.created_at asc limit 1`
     ))[0];
     if (!ownerRow) return { error: 'в каталоге нет одобренных изделий', oid: null, owner: null, foreign: null };
+    // Второй участник пробы — второй сид-кондитер (известный пароль, детерминированный выбор)
     const foreignRow = (await query<{ email: string }>(
       `select u.email from auth.users u join public.user_roles ur on ur.user_id = u.id join public.roles rl on rl.id = ur.role_id
-       where rl.slug = 'conditer' and u.email <> $1 and u.email like '%@conditera.ru' limit 1`, [ownerRow.email]
+       where rl.slug = 'conditer' and u.email in ('studio@conditera.ru','anna@conditera.ru') and u.email <> $1
+       order by u.email limit 1`, [ownerRow.email]
     ))[0];
     if (!foreignRow) return { error: 'нет второго кондитера для пробы', oid: null, owner: null, foreign: null };
     const conditer = await loginProbe(ownerRow.email);
     const other = await loginProbe(foreignRow.email);
-    const prod = (await query<{ id: string }>(`select p.id from public.products p join public.profiles pr on pr.id = p.conditer_id join auth.users u on u.id = pr.id where u.email = $1 and p.kind = 'good' limit 1`, [ownerRow.email]))[0];
+    const prod = (await query<{ id: string }>(`select p.id from public.products p join public.profiles pr on pr.id = p.conditer_id join auth.users u on u.id = pr.id where u.email = $1 and p.kind = 'good' order by p.created_at asc limit 1`, [ownerRow.email]))[0];
     if (!prod) return { error: 'не найдено изделие владельца', oid: null, owner: null, foreign: null };
     const created = await probeApi(client, 'POST', '/api/orders', {
       items: [{ productId: prod.id, qty: 1 }],

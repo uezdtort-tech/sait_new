@@ -12,6 +12,14 @@ const ok = (cond, label) => { console.log(`${cond ? '  ✓' : '  ✗'} ${label}`
 const browser = await chromium.launch();
 const page = await browser.newPage({ viewport: { width: 1360, height: 900 } });
 page.on('response', async (r) => { if (r.url().includes('/review') && r.request().method() === 'POST') console.log('  [net] POST review →', r.status(), (await r.text()).slice(0, 160)); });
+// Детерминированность: все карточки — только СВОЙ заказ этого прогона (id из ответа POST /api/orders),
+// иначе .first() по имени контакта цеплял бы заказы прошлых прогонов того же продавца.
+let orderId = null;
+page.on('response', async (r) => {
+  if (r.request().method() === 'POST' && r.url().endsWith('/api/orders')) {
+    try { const j = await r.json(); orderId = j?.data?.order_id ?? j?.order_id ?? null; } catch {}
+  }
+});
 const TEXT = `Торт приехал целым, крем нежный. Проверка отзыва ${Date.now().toString(36)}.`;
 
 // Полный цикл нового товарного заказа до completed (сид-кондитер Анна)
@@ -29,13 +37,13 @@ await page.waitForURL(/\/cabinet/, { timeout: 20000 });
 const seller = await browser.newPage({ viewport: { width: 1360, height: 900 } });
 await login(seller, 'studio@conditera.ru', 'Demo1234!');
 await seller.goto(`${BASE}/cabinet`, { waitUntil: 'networkidle' });
-const sCard = seller.locator('article', { hasText: 'Иван Смирнов' }).first();
+const sCard = seller.locator('article', { hasText: orderId.slice(0, 8) }).first();
 await sCard.waitFor({ state: 'visible', timeout: 20000 });
 await sCard.getByRole('button', { name: /Принять заказ/ }).click();
 await sCard.locator('span', { hasText: 'Ожидает оплаты' }).first().waitFor({ state: 'visible', timeout: 15000 });
 
 await page.goto(`${BASE}/cabinet`, { waitUntil: 'networkidle' });
-const myCard = page.locator('article', { hasText: 'Студия' }).first();
+const myCard = page.locator('article', { hasText: orderId.slice(0, 8) }).first();
 await myCard.waitFor({ state: 'visible', timeout: 20000 });
 await myCard.getByRole('button', { name: /Я оплатил/ }).isVisible().then(async (vis) => {
   if (vis) { await myCard.getByLabel('Комментарий к переводу').fill('СБП 14:20, 2400 ₽'); await myCard.getByRole('button', { name: /Я оплатил/ }).click(); }
@@ -43,17 +51,17 @@ await myCard.getByRole('button', { name: /Я оплатил/ }).isVisible().then
 });
 await seller.reload({ waitUntil: 'networkidle' });
 await seller.waitForTimeout(1500);
-const confirmBtn = seller.getByRole('button', { name: 'Подтверждаю получение оплаты' }).first();
+const confirmBtn = sCard.getByRole('button', { name: 'Подтверждаю получение оплаты' }).first();
 await confirmBtn.waitFor({ state: 'visible', timeout: 20000 });
 await confirmBtn.click();
-const startBtn = seller.getByRole('button', { name: 'Начать производство' }).first();
+const startBtn = sCard.getByRole('button', { name: 'Начать производство' }).first();
 await startBtn.waitFor({ state: 'visible', timeout: 20000 });
 await startBtn.click();
-const readyBtn = seller.getByRole('button', { name: 'Изделие готово' }).first();
+const readyBtn = sCard.getByRole('button', { name: 'Изделие готово' }).first();
 await readyBtn.waitFor({ state: 'visible', timeout: 20000 });
 await readyBtn.click();
 await seller.reload({ waitUntil: 'networkidle' });
-const handBtn = seller.getByRole('button', { name: 'Выдан покупателю' }).first();
+const handBtn = sCard.getByRole('button', { name: 'Выдан покупателю' }).first();
 await handBtn.waitFor({ state: 'visible', timeout: 20000 });
 await handBtn.click();
 await seller.reload({ waitUntil: 'networkidle' });
@@ -63,8 +71,8 @@ await page.reload({ waitUntil: 'networkidle' });
 // появляется карточка завершённого заказа с формой отзыва
 await page.reload({ waitUntil: 'networkidle' });
 
-// completed-заказ покупателя (товарный, не услуга)
-const completedCard = page.locator('article', { hasText: 'Завершён' }).first();
+// completed-заказ покупателя (товарный, не услуга) — свой заказ прогона
+const completedCard = page.locator('article', { hasText: orderId.slice(0, 8) }).first();
 await completedCard.waitFor({ state: 'visible', timeout: 20000 });
 const reviewBtn = completedCard.getByRole('button', { name: 'Оставить отзыв' });
 ok(await reviewBtn.waitFor({ state: 'visible', timeout: 15000 }).then(() => true).catch(() => false), 'кнопка «Оставить отзыв» доступна на завершённом заказе');

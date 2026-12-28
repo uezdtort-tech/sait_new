@@ -4,6 +4,10 @@ out/
 build/
 .env.local
 .env*.local
+# Секреты окружений развёртывания (compose/production/staging) — только шаблоны *.example в git
+.env.docker
+.env.production
+.env.staging
 runtime/pgdata/
 runtime/logs/
 runtime/socks/

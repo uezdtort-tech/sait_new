@@ -53,10 +53,12 @@ const [inviteResp] = await Promise.all([
 ]);
 ok(Boolean(inviteResp) && inviteResp.status() === 201, `приглашение manager отправлено (${inviteResp?.status() ?? 'нет ответа'} ${(await inviteResp?.text().catch(() => '')) ?? ''})`);
 
-// 2. Сотрудник принимает приглашение
+// 2. Сотрудник принимает приглашение — строго приглашение в СВОЮ новую мастерскую этого прогона,
+// а не «первую попавшуюся кнопку» (в кабинете модератора могли остаться приглашения прошлых прогонов)
 await login(member, 'moderator@conditera.ru', 'Demo1234!');
 await member.goto(`${BASE}/cabinet`, { waitUntil: 'networkidle' });
-const acceptBtn = member.getByRole('button', { name: 'Принять приглашение' }).first();
+const invRow = member.locator('[aria-label="Приглашения"] > div', { hasText: ORG_NAME }).first();
+const acceptBtn = invRow.getByRole('button', { name: 'Принять приглашение' });
 ok(await acceptBtn.waitFor({ state: 'visible', timeout: 15000 }).then(() => true).catch(() => false), 'сотрудник видит приглашение в кабинете');
 await acceptBtn.click();
 await member.getByText(/приняли приглашение/i).first().waitFor({ state: 'visible', timeout: 15000 }).catch(() => {});
@@ -136,15 +138,19 @@ await ws.waitFor({ state: 'visible', timeout: 15000 }).catch(() => {});
 const orderVisible = await member.getByText('Новый').first().isVisible().catch(() => false);
 ok(orderVisible, 'сотрудник видит заказ организации в мастерской');
 
-const assignOk = await member.evaluate(async (orderId) => {
+const assignOk = await member.evaluate(async ({ orderId, orgName }) => {
   const csrf = decodeURIComponent(document.cookie.split('; ').find((c) => c.startsWith('conditera-csrf='))?.split('=')[1] ?? '');
+  const orgs = (await (await fetch('/api/organizations', { credentials: 'same-origin' })).json()).data.organizations;
+  // Владелец именно той мастерской, в которую только что приняли (не «последняя в списке» —
+  // список отсортирован по created_at desc и растёт с каждым прогоном)
+  const myOrg = orgs.find((o) => o.display_name === orgName);
   const r = await fetch(`/api/orders/${orderId}/assign`, {
     method: 'POST', credentials: 'same-origin',
     headers: { 'Content-Type': 'application/json', 'x-csrf-token': csrf },
-    body: JSON.stringify({ user_id: (await (await fetch('/api/organizations', { credentials: 'same-origin' })).json()).data.organizations.at(-1).owner_user_id }),
+    body: JSON.stringify({ user_id: myOrg.owner_user_id }),
   });
   return r.status;
-}, catPage.orderId);
+}, { orderId: catPage.orderId, orgName: ORG_NAME });
 ok(assignOk === 200, `назначен ответственный (${assignOk})`);
 
 // 6. Разрешённые этапы обработки сотрудником-менеджером

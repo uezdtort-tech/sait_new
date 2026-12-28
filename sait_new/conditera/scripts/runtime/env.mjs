@@ -16,6 +16,11 @@ export function loadEnv() {
       }
     }
   }
+  // Явные переменные процесса СТАРШЕ файла (12-factor): позволяют направить runtime-скрипты
+  // (migrate/seed/backup/restore) в другое окружение — staging-БД, scratch-БД дрилла, CI.
+  for (const [k, v] of Object.entries(process.env)) {
+    if (/^[A-Z0-9_]+$/.test(k) && v !== undefined && v !== '') env[k] = v;
+  }
   return env;
 }
 

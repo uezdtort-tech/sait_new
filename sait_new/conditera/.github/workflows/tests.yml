@@ -80,7 +80,7 @@ jobs:
       - name: Полный сценарий двух ролей (Playwright, библиотечный)
         working-directory: conditera
         run: npm run test:flow
-      - name: Guard: design tokens (визуальная целостность, ТЗ §5)
+      - name: "Guard: design tokens (визуальная целостность, ТЗ §5)"
         run: npm run guard:tokens
 
       - name: Playwright E2E (desktop + mobile)

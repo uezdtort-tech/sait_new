@@ -1,38 +1,8 @@
-# Caddyfile Conditera: TLS-терминация и маршрутизация единой точки входа.
-# Healthcheck через админ-эндпоинт, закреплённый глобальным блоком admin localhost:2019
-# (иначе контейнер уходит в unhealthy — типовая ошибка, учтена по мастер-промпту §4).
-{
-	admin localhost:2019
-}
+# Caddyfile Conditera.
+# Прод-маршрутизация (TLS conditera.ru → kong/app/chat) живёт в docker/Caddyfile —
+# его монтирует compose-сервис caddy из docker/compose.yml. Не дублируем её здесь.
+# Этот файл — только локальная dev-схема песочницы/машины без Docker (app :3000, chat :3030).
 
-# Целевой домен (прод): conditera.ru
-conditera.ru {
-	# Supabase runtime: маршруты API единого runtime → gateway (Kong) внутри docker-сети
-	handle /auth/* {
-		reverse_proxy supabase-gateway:8000
-	}
-	handle /rest/* {
-		reverse_proxy supabase-gateway:8000
-	}
-	handle /storage/* {
-		reverse_proxy supabase-gateway:8000
-	}
-	handle /realtime/* {
-		reverse_proxy supabase-gateway:8000
-	}
-
-	# Chat-сервис: только через gateway, никаких прямых обращений к :3030
-	handle /socket.io* {
-		reverse_proxy chat:3030
-	}
-
-	# Приложение Next.js (app + /api)
-	handle {
-		reverse_proxy app:3000
-	}
-}
-
-# Локальная dev-среда
 localhost:8080 {
 	handle /socket.io* {
 		reverse_proxy 127.0.0.1:3030

@@ -13,6 +13,12 @@ services:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set in .env.docker}
       POSTGRES_DB: conditera
+      # Пароли контуров для initdb-скрипта ролей (docker/initdb/01-runtime-roles.sh)
+      CONDITERA_APP_DB_PASSWORD: ${CONDITERA_APP_DB_PASSWORD:?set in .env.docker}
+      CONDITERA_MIGRATOR_DB_PASSWORD: ${CONDITERA_MIGRATOR_DB_PASSWORD:?set in .env.docker}
+      GOTRUE_DB_PASSWORD: ${GOTRUE_DB_PASSWORD:?set in .env.docker}
+      STORAGE_DB_PASSWORD: ${STORAGE_DB_PASSWORD:?set in .env.docker}
+      AUTHENTICATOR_DB_PASSWORD: ${AUTHENTICATOR_DB_PASSWORD:?set in .env.docker}
     volumes:
       - db-data:/var/lib/postgresql/data
       - ./initdb:/docker-entrypoint-initdb.d:ro
@@ -39,7 +45,7 @@ services:
       SITE_URL: ${SITE_URL:-http://localhost:3000}
       URI_ALLOW_LIST: ${SITE_URL:-http://localhost:3000}
       GOTRUE_DB_DRIVER: postgres
-      GOTRUE_DB_DATABASE_URL: postgres://supabase_auth_admin:${POSTGRES_PASSWORD}@db:5432/conditera
+      GOTRUE_DB_DATABASE_URL: postgres://supabase_auth_admin:${GOTRUE_DB_PASSWORD}@db:5432/conditera
       GOTRUE_JWT_SECRET: ${JWT_SECRET:?set in .env.docker}
       GOTRUE_JWT_EXP: "3600"
       GOTRUE_JWT_AUD: authenticated
@@ -77,7 +83,7 @@ services:
       db:
         condition: service_healthy
     environment:
-      PGRST_DB_URI: postgres://authenticator:${POSTGRES_PASSWORD}@db:5432/conditera
+      PGRST_DB_URI: postgres://authenticator:${AUTHENTICATOR_DB_PASSWORD}@db:5432/conditera
       PGRST_DB_SCHEMAS: public
       PGRST_DB_ANON_ROLE: anon
       PGRST_JWT_SECRET: ${JWT_SECRET}
@@ -98,7 +104,7 @@ services:
     environment:
       ANON_KEY: ${STORAGE_ANON_KEY:-anon-placeholder-configure-jwt}
       SERVICE_KEY: ${STORAGE_SERVICE_KEY:-service-placeholder-configure-jwt}
-      DATABASE_URL: postgres://supabase_storage_admin:${POSTGRES_PASSWORD}@db:5432/conditera
+      DATABASE_URL: postgres://supabase_storage_admin:${STORAGE_DB_PASSWORD}@db:5432/conditera
       DB_MIGRATIONS_PATH: /usr/app/migrations
       STORAGE_BACKEND: file
       STORAGE_FILE_PATH: /var/lib/storage
@@ -153,7 +159,20 @@ services:
       CONDITERA_DB_PASSWORD: ${CONDITERA_APP_DB_PASSWORD:?set in .env.docker}
       JWT_SECRET: ${JWT_SECRET}
       CONDITERA_MIGRATE_DB_PASSWORD: ${CONDITERA_MIGRATOR_DB_PASSWORD:?set in .env.docker}
-      DEMO_SEED: "0"
+      # Провайдеры уведомлений/OAuth — приложение честно сообщает о не настроенных каналах в /api/health
+      NEXT_PUBLIC_SITE_URL: ${SITE_URL:-http://localhost:3000}
+      APP_URL: ${SITE_URL:-http://localhost:3000}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASS: ${SMTP_PASS:-}
+      SMTP_FROM: ${SMTP_FROM:-}
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
+      TELEGRAM_WEBHOOK_SECRET: ${TELEGRAM_WEBHOOK_SECRET:-}
+      TELEGRAM_CHANNEL_ID: ${TELEGRAM_CHANNEL_ID:-}
+      TELEGRAM_ADMIN_CHAT_IDS: ${TELEGRAM_ADMIN_CHAT_IDS:-}
+      CRON_SECRET: ${CRON_SECRET:-}
+      SEED_DEMO_USERS: "0"
     ports:
       - "127.0.0.1:3000:3000"
     healthcheck:
@@ -162,6 +181,74 @@ services:
       timeout: 5s
       retries: 10
 
+  # Outbox-worker: доставка уведомлений (in-app всегда; email — при настроенном SMTP).
+  # Образ тот же, что и у приложения; отличается только команда (worker не слушает порты).
+  worker:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+    restart: unless-stopped
+    depends_on:
+      app:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      PGHOST: db
+      PGPORT: "5432"
+      PGDATABASE: conditera
+      CONDITERA_DB_USER: conditera_app
+      CONDITERA_DB_PASSWORD: ${CONDITERA_APP_DB_PASSWORD:?set in .env.docker}
+      JWT_SECRET: ${JWT_SECRET}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASS: ${SMTP_PASS:-}
+      SMTP_FROM: ${SMTP_FROM:-Conditera <no-reply@conditera.ru>}
+      SMS_PROVIDER_KEY: ${SMS_PROVIDER_KEY:-}
+    command: ["node", "services/worker/index.mjs"]
+
+  # Chat (socket.io) :3030 — наружу только через Caddy (/socket.io), порт не публикуется
+  chat:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      PGHOST: db
+      PGPORT: "5432"
+      PGDATABASE: conditera
+      CONDITERA_DB_USER: conditera_app
+      CONDITERA_DB_PASSWORD: ${CONDITERA_APP_DB_PASSWORD:?set in .env.docker}
+      JWT_SECRET: ${JWT_SECRET}
+      PORT: "3030"
+    command: ["node", "services/chat/index.mjs"]
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O- http://localhost:3030/health | grep -q ok"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+
+  # Caddy: единая точка входа 80/443, TLS-авто; внутренние сервисы наружу не выходят
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    depends_on:
+      app:
+        condition: service_started
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+
 volumes:
   db-data:
   storage-data:
+  caddy-data:
+  caddy-config:

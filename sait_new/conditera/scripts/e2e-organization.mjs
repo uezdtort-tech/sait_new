@@ -11,19 +11,23 @@ const ok = (cond, label) => { console.log(`${cond ? '  ✓' : '  ✗'} ${label}`
 const browser = await chromium.launch();
 const page = await browser.newPage({ viewport: { width: 1360, height: 900 } });
 
+// Имя организации уникально для прогона: фиксированное имя копилось бы в кабинете
+// владельца и приглашённого, ломая локаторы и семантику повторных приглашений (§6 изоляция прогонов)
+const ORG_NAME = `Мастерская «Тесто и Слобода ${Date.now().toString(36)}»`;
+
 await login(page, 'seller-my67ie1n@conditera.ru', 'SellerPass2026!');
 await page.goto(`${BASE}/cabinet`, { waitUntil: 'networkidle' });
 const nameInput = page.getByPlaceholder('Название организации');
 ok(await nameInput.waitFor({ state: 'visible', timeout: 15000 }).then(() => true).catch(() => false), 'панель организаций открыта');
 
 // UI-создание
-await nameInput.fill(`Мастерская «Тесто и Слобода»`);
+await nameInput.fill(ORG_NAME);
 await page.getByRole('button', { name: 'Создать', exact: true }).click();
-const created = await page.getByText('Мастерская «Тесто и Слобода»').first().waitFor({ state: 'visible', timeout: 15000 }).then(() => true).catch(() => false);
+const created = await page.getByText(ORG_NAME).first().waitFor({ state: 'visible', timeout: 15000 }).then(() => true).catch(() => false);
 ok(created, 'организация создана и видна владельцу в списке');
 
 // Приглашение зарегистрированного сотрудника через UI
-const emailInput = page.locator('[aria-label="Организация Мастерская «Тесто и Слобода»"]').first().locator('input[aria-label^="Email сотрудника"]');
+const emailInput = page.locator(`[aria-label="Организация ${ORG_NAME}"]`).first().locator('input[aria-label^="Email сотрудника"]');
 ok(await emailInput.waitFor({ state: 'visible', timeout: 15000 }).then(() => true).catch(() => false), 'форма приглашения доступна');
 await emailInput.fill('client2@conditera.ru');
 await emailInput.locator('xpath=following-sibling::button').click();
@@ -52,10 +56,11 @@ ok(alienResp === 404, `приглашение в чужую/несуществу
 // Принятие приглашения приглашённым (client2) в собственной сессии
 const p2 = await browser.newPage({ viewport: { width: 1360, height: 900 } });
 await login(p2, 'client2@conditera.ru', 'Demo1234!');
-const acceptOk = await p2.evaluate(async () => {
+const acceptOk = await p2.evaluate(async (orgName) => {
   const m = document.cookie.match(/(?:^|;\s*)conditera-csrf=([^;]+)/);
   const orgs = (await (await fetch('/api/organizations', { credentials: 'same-origin' })).json())?.data?.organizations ?? [];
-  const invitedOrg = orgs.find((o) => o.display_name.includes('Тесто и Слобода'));
+  const invitedOrg = orgs.find((o) => o.display_name === orgName && o.my_status === 'invited')
+    ?? orgs.find((o) => o.display_name === orgName);
   if (!invitedOrg) return { s: 0, seen: false };
   const r = await fetch('/api/organizations/accept', {
     method: 'POST', credentials: 'same-origin',
@@ -63,7 +68,7 @@ const acceptOk = await p2.evaluate(async () => {
     body: JSON.stringify({ organization_id: invitedOrg.id }),
   });
   return { s: r.status, seen: true };
-});
+}, ORG_NAME);
 ok(acceptOk.seen, 'приглашённый видит организацию в кабинете');
 ok(acceptOk.s === 200, `приглашение принято (${acceptOk.s})`);
 await p2.close();

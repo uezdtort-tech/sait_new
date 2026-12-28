@@ -1,0 +1,50 @@
+# Caddyfile целевого docker-стека Conditera (docker/compose.yml).
+# TLS автоматически (Let's Encrypt) для conditera.ru; локальная отладка — localhost:8080.
+# Наружу публикуются только 80/443: приложение, gateway Supabase-runtime (/auth /rest /storage),
+# socket.io чата. db/gotrue/postgrest/storage-api/kong/chat/worker наружу не выходят.
+{
+	admin localhost:2019
+}
+
+# Прод-домен: имена сервисов — имена compose-сервисов docker/compose.yml
+conditera.ru {
+	# Supabase runtime (auth/rest/storage) через Kong
+	handle /auth/* {
+		reverse_proxy kong:8000
+	}
+	handle /rest/* {
+		reverse_proxy kong:8000
+	}
+	handle /storage/* {
+		reverse_proxy kong:8000
+	}
+
+	# Chat: только через единый вход, прямого :3030 наружу нет
+	handle /socket.io* {
+		reverse_proxy chat:3030
+	}
+
+	# Приложение Next.js (страницы + /api)
+	handle {
+		reverse_proxy app:3000
+	}
+}
+
+# Локальная проверка стека без домена (docker compose --env-file .env.docker с SITE_URL=localhost)
+http://localhost:8080 {
+	handle /auth/* {
+		reverse_proxy kong:8000
+	}
+	handle /rest/* {
+		reverse_proxy kong:8000
+	}
+	handle /storage/* {
+		reverse_proxy kong:8000
+	}
+	handle /socket.io* {
+		reverse_proxy chat:3030
+	}
+	handle {
+		reverse_proxy app:3000
+	}
+}

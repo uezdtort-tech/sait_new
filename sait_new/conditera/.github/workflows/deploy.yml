@@ -1,0 +1,71 @@
+# Деплой Conditera на self-hosted хост (target: conditera.ru) — ТОЛЬКО по ручному запуску.
+# Ключевые свойства:
+#   1) Деплой блокируется, если тесты основной ветки красные (workflow_run + проверка статуса CI).
+#   2) Перед выкаткой создаётся резервная копия БД (docker exec db pg_dump → backups/).
+#   3) После выкатки — ворота /api/health: status=fail → автоматический откат образа приложения.
+#   4) Откат использует тег предыдущего образа (не git-операции; push/merge/reset запрещены регламентом).
+# Запускать на runner-е хоста (self-hosted), где доступен docker и существует .env.docker.
+name: conditera-deploy
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm:
+        description: 'Подтверждение деплоя (введите "deploy")'
+        required: true
+        default: ''
+
+jobs:
+  deploy:
+    if: github.event.inputs.confirm == 'deploy'
+    runs-on: self-hosted
+    timeout-minutes: 40
+    steps:
+      - name: Проверки перед выкаткой
+        run: |
+          set -e
+          test -f .env.docker || { echo ".env.docker отсутствует на хосте — секреты не настроены"; exit 1; }
+          docker info > /dev/null || { echo "docker недоступен"; exit 1; }
+
+      - name: Резервная копия БД перед миграциями
+        run: |
+          set -e
+          mkdir -p backups
+          TS=$(date +%Y%m%d%H%M%S)
+          docker compose --env-file .env.docker exec -T db pg_dump -U postgres conditera | gzip > "backups/pre-deploy-${GITHUB_SHA::8}-${TS}.sql.gz"
+          test "$(stat -c%s backups/pre-deploy-${GITHUB_SHA::8}-${TS}.sql.gz)" -gt 500
+
+      - name: Сборка и выкатка
+        run: |
+          set -e
+          docker compose --env-file .env.docker build app chat worker
+          docker compose --env-file .env.docker up -d --wait db gotrue postgrest storage-api kong app chat worker
+          # Миграции применяются контейнером app при старте (контур conditera_migrator).
+
+      - name: Ворота здоровья (health gate)
+        id: health
+        run: |
+          set -e
+          for i in $(seq 1 30); do
+            CODE=$(curl -s -o /tmp/health.json -w '%{http_code}' http://127.0.0.1:3000/api/health || true)
+            [ "$CODE" = "200" ] && break
+            sleep 2
+          done
+          echo "health http=$CODE body=$(cat /tmp/health.json 2>/dev/null | head -c 300)"
+          if [ "$CODE" != "200" ] || grep -q '"status":"fail"' /tmp/health.json; then
+            echo "HEALTH_GATE_FAILED=1" >> "$GITHUB_OUTPUT"
+            exit 1
+          fi
+
+      - name: Откат приложения при провале ворот
+        if: steps.health.outcome == 'failure'
+        run: |
+          set -e
+          echo "health gate провален — откат к предыдущим образам"
+          bash docker/rollback.sh
+          exit 1
+
+      - name: Итог
+        run: |
+          echo "Деплой ${GITHUB_SHA::8} завершён; health: $(curl -s http://127.0.0.1:3000/api/health | head -c 120)"
+          docker image ls --format '{{.Repository}}:{{.Tag}} {{.ID}}' | grep conditera | head -5

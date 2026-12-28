@@ -14,7 +14,14 @@ const browser = await chromium.launch();
 const client = await browser.newPage({ viewport: { width: 1360, height: 900 } });
 const seller = await browser.newPage({ viewport: { width: 1360, height: 900 } });
 
-const stamp = Date.now().toString(36);
+// Детерминированность: карточки ищем по id СВОЕГО заказа, а не «первая попавшаяся с Иваном Смирновым» —
+// кабинет накопил заказы прошлых прогонов, и .first() по контакту ломал бы изоляцию прогона.
+let orderId = null;
+client.on('response', async (r) => {
+  if (r.request().method() === 'POST' && r.url().endsWith('/api/orders')) {
+    try { const j = await r.json(); orderId = j?.data?.order_id ?? j?.order_id ?? null; } catch {}
+  }
+});
 
 // 1. Покупатель client2 заказывает товар Анны (сид-кондитер) через каталог её страницы
 await login(client, 'client2@conditera.ru', 'Demo1234!');
@@ -34,7 +41,7 @@ ok(true, 'заказ оформлен покупателем');
 // 2. Кондитер принимает заказ
 await login(seller, 'anna@conditera.ru', 'Demo1234!');
 await seller.goto(`${BASE}/cabinet`, { waitUntil: 'networkidle' });
-const orderCard = seller.locator('article', { hasText: 'Иван Смирнов' }).first();
+const orderCard = seller.locator('article', { hasText: orderId.slice(0, 8) }).first();
 await orderCard.waitFor({ state: 'visible', timeout: 20000 });
 await orderCard.getByRole('button', { name: /Принять заказ/ }).click();
 const awaiting = await orderCard.locator('span', { hasText: 'Ожидает оплаты' }).first().waitFor({ state: 'visible', timeout: 15000 }).then(() => true).catch(() => false);
@@ -42,7 +49,7 @@ ok(awaiting, 'кондитер принял заказ (awaiting_payment)');
 
 // 3. Покупатель отменяет: двухшаговая кнопка, случайный повод
 await client.goto(`${BASE}/cabinet`, { waitUntil: 'networkidle' });
-const cCard = client.locator('article', { hasText: 'Анна' }).first();
+const cCard = client.locator('article', { hasText: orderId.slice(0, 8) }).first();
 await cCard.waitFor({ state: 'visible', timeout: 20000 });
 const preBtn = cCard.getByRole('button', { name: 'Передумал — отменить' });
 ok(await preBtn.waitFor({ state: 'visible', timeout: 15000 }).then(() => true).catch(() => false), 'кнопка отмены доступна покупателю (awaiting_payment)');
@@ -53,7 +60,7 @@ ok(cancelledClient, 'статус «Отменён» виден покупате
 
 // 4. Кондитер видит отмену со стороны покупателя
 await seller.goto(`${BASE}/cabinet`, { waitUntil: 'networkidle' });
-const cancelledSeller = await seller.locator('article', { hasText: 'Иван Смирнов' }).first().locator('span', { hasText: 'Отменён' }).first().waitFor({ state: 'visible', timeout: 15000 }).then(() => true).catch(() => false);
+const cancelledSeller = await seller.locator('article', { hasText: orderId.slice(0, 8) }).first().locator('span', { hasText: 'Отменён' }).first().waitFor({ state: 'visible', timeout: 15000 }).then(() => true).catch(() => false);
 ok(cancelledSeller, 'статус «Отменён» виден кондитеру');
 await client.screenshot({ path: `${OUT}/07-client-cancelled.png`, fullPage: false });
 

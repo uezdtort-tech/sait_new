@@ -1,0 +1,36 @@
+=== 1/7 PostgreSQL 17 binaries ===
+downloaded: 15M
+bin
+lib
+share
+initdb (PostgreSQL) 17.4
+PG17_BINARIES_OK
+=== 2/7 pgvector (postgresql-17-pgvector из Debian pool) ===
+member: data.tar.xz 259116
+vector.so установлен
+=== 3/7 .env.local ===
+создан (JWT_SECRET сгенерирован)
+gitignore OK
+runtime/pg уже содержит бинари PG — оставляем
+=== 4/7 npm install ===
+npm notice To update run: npm install -g npm@12.2.3
+npm notice
+=== 5/7 База данных ===
+[restore] готово; недостающие миграции применит db:migrate
+waiting for server to start.... stopped waiting
+127.0.0.1:5432 - accepting connections
+[bootstrap] OK: PostgreSQL 17.4 on x86_64-pc-linux-gnu, compiled by gcc (Deb ...
+[bootstrap] pgvector: 0.8.0
+[migrate] контур: conditera_migrator (не суперпользователь)
+[migrate] схема актуальна, новых миграций нет
+[seed] OK (идемпотентно): roles=30 permissions=42 matrix=204 categories=38 fillings=46 menu=42 products=50 recipes=3 knowledge_docs=8 users=29
+=== 6/7 Playwright chromium ===
+chromium уже установлен
+=== 7/7 production build ===
+
+ƒ  (Dynamic)  server-rendered on demand
+
+=== 8/8 запуск сервисов (public preview зависит от :3000) ===
+app :3000 = 200
+chat :3030 = 200
+REBUILD_DONE
