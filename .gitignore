@@ -13,3 +13,7 @@ conditera/runtime/pg17.jar
 conditera/runtime/pg17jar/
 conditera/runtime/pgsrc.tar.bz2
 conditera/runtime/pgvector.tar.gz
+
+# корневые runtime-артефакты песочницы (скриншоты свипов, логи) — вне Git
+runtime/logs/
+runtime/backups/
