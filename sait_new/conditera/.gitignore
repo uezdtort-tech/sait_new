@@ -27,3 +27,4 @@ tsconfig.tsbuildinfo
 *.tsbuildinfo
 .zcode-site/
 runtime/backups/
+runtime/pgdata-staging/
