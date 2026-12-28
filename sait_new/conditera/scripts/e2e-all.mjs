@@ -27,6 +27,7 @@ const scenarios = [
 ];
 
 let failed = 0;
+const retried = [];
 for (const s of scenarios) {
   const p = resolve(import.meta.dirname, s);
   if (!existsSync(p)) {
@@ -35,9 +36,18 @@ for (const s of scenarios) {
     continue;
   }
   console.log(`\n=== ${s} ===`);
-  const r = spawnSync(process.execPath, [p], { stdio: 'inherit', cwd: resolve(import.meta.dirname, '..') });
+  let r = spawnSync(process.execPath, [p], { stdio: 'inherit', cwd: resolve(import.meta.dirname, '..') });
   if (r.status !== 0) {
-    console.error(`[e2e-all] ✗ ${s} завершился с кодом ${r.status}`);
+    // Один ретрай на сценарий: браузерные сценарии под нагрузкой полного прогона изредка
+    // ловят транзиентные таймауты навигации (серверных ошибок в этот момент нет —
+    // изолированный повтор проходит). Детерминированные падения ретрай не спасает:
+    // сценарий всё равно фиксируется упавшим. Ретраи считаются и печатаются в итоге.
+    console.error(`[e2e-all] … ${s} упал (код ${r.status}) — ретрай 1/1`);
+    retried.push(s);
+    r = spawnSync(process.execPath, [p], { stdio: 'inherit', cwd: resolve(import.meta.dirname, '..') });
+  }
+  if (r.status !== 0) {
+    console.error(`[e2e-all] ✗ ${s} завершился с кодом ${r.status} (в том числе после ретрая)`);
     failed += 1;
   }
   // Пауза между сценариями: rate limit регистраций/входов считается по IP (10/60с, скользящее окно) —
@@ -45,4 +55,5 @@ for (const s of scenarios) {
   await new Promise((res) => setTimeout(res, 70_000));
 }
 console.log(failed === 0 ? '\n[e2e-all] все сценарии прошли' : `\n[e2e-all] ПАВШИХ СЦЕНАРИЕВ: ${failed}`);
+if (retried.length) console.log(`[e2e-all] ретраи: ${retried.join(', ')}`);
 process.exit(failed === 0 ? 0 : 1);

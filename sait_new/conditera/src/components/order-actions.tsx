@@ -42,19 +42,27 @@ export function OrderActions({
   // Фотографии готового изделия: кондитер прикладывает при переводе в «Готов», покупатель видит их
   const [photos, setPhotos] = useState<{ url: string; alt: string }[]>(order.fulfilment_photos ?? []);
   const [uploadErr, setUploadErr] = useState<string | null>(null);
+  // Число незавершённых загрузок: пока фото летит на сервер, «Изделие готово» заблокирована —
+  // иначе клик до завершения отправки уходит БЕЗ фото (фото теряется, покупатель его не видит).
+  const [uploadsInFlight, setUploadsInFlight] = useState(0);
 
   async function uploadPhotos(files: FileList | null) {
     if (!files?.length) return;
     setUploadErr(null);
     const next: { url: string; alt: string }[] = [...photos];
-    for (const f of [...files].slice(0, 3 - photos.length)) {
-      const form = new FormData();
-      form.append('file', f, f.name);
-      const res = await apiFetch<{ url: string }>('/api/upload', { method: 'POST', body: form });
-      if (res.ok) next.push({ url: res.data.url, alt: 'Готовое изделие — фото к заказу' });
-      else setUploadErr(res.error.message);
+    setUploadsInFlight((n) => n + 1);
+    try {
+      for (const f of [...files].slice(0, 3 - photos.length)) {
+        const form = new FormData();
+        form.append('file', f, f.name);
+        const res = await apiFetch<{ url: string }>('/api/upload', { method: 'POST', body: form });
+        if (res.ok) next.push({ url: res.data.url, alt: 'Готовое изделие — фото к заказу' });
+        else setUploadErr(res.error.message);
+      }
+    } finally {
+      setPhotos(next);
+      setUploadsInFlight((n) => Math.max(0, n - 1));
     }
-    setPhotos(next);
   }
   // Согласование условий (кондитер)
   const [showNegotiate, setShowNegotiate] = useState(false);
@@ -362,14 +370,16 @@ export function OrderActions({
                 ))}
               </div>
             )}
+            {uploadsInFlight > 0 && <p className="mt-1 text-xs text-graphite-soft" role="status">Фото загружаются…</p>}
             {uploadErr && <p className="mt-1 text-xs text-red-700">{uploadErr}</p>}
           </div>
         )}
         <button
           onClick={() => onStatus('ready', undefined, !isService && photos.length > 0 ? { fulfilment_photos: photos } : undefined)}
-          className="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-700 touch-target"
+          disabled={uploadsInFlight > 0}
+          className="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-700 touch-target disabled:opacity-50"
         >
-          {isService ? 'Услуга оказана — готова к передаче' : photos.length > 0 ? 'Изделие готово — отправить фото покупателю' : 'Изделие готово'}
+          {uploadsInFlight > 0 ? 'Фото загружаются…' : isService ? 'Услуга оказана — готова к передаче' : photos.length > 0 ? 'Изделие готово — отправить фото покупателю' : 'Изделие готово'}
         </button>
       </div>
     );

@@ -15,7 +15,28 @@ const page = await browser.newPage({ viewport: { width: 1360, height: 900 } });
 // владельца и приглашённого, ломая локаторы и семантику повторных приглашений (§6 изоляция прогонов)
 const ORG_NAME = `Мастерская «Тесто и Слобода ${Date.now().toString(36)}»`;
 
-await login(page, 'seller-my67ie1n@conditera.ru', 'SellerPass2026!');
+// Самодостаточность: владелец организации регистрируется ЗДЕСЬ (уникальный email на прогон).
+// Прежний вход под захардкоженным email старого прогона зависел от накопленных данных
+// и падал на чистой БД (staging): пользователь не существовал.
+const OWNER_EMAIL = `org-owner-${Date.now().toString(36)}@conditera.ru`;
+const OWNER_PASS = 'SellerPass2026!';
+{
+  const reg = await browser.newPage({ viewport: { width: 1360, height: 900 } });
+  await reg.goto(`${BASE}/`, { waitUntil: 'networkidle' });
+  await reg.getByRole('button', { name: 'Войти', exact: true }).first().click();
+  const dlg = reg.getByRole('dialog');
+  await dlg.waitFor({ state: 'visible', timeout: 8000 });
+  await dlg.getByRole('tab', { name: 'Регистрация' }).click();
+  await dlg.locator('label', { hasText: 'Кондитер' }).first().click();
+  await dlg.locator('#auth-name').fill(`Мастерская-владелец ${Date.now().toString(36)}`);
+  await dlg.locator('#auth-reg-email').fill(OWNER_EMAIL);
+  await dlg.locator('#auth-reg-password').fill(OWNER_PASS);
+  await dlg.getByRole('button', { name: /Зарегистриров|Создать/ }).click();
+  await reg.waitForURL(/\/cabinet/, { timeout: 15000 });
+  await reg.close();
+  ok(true, `владелец организации зарегистрирован: ${OWNER_EMAIL}`);
+}
+await login(page, OWNER_EMAIL, OWNER_PASS);
 await page.goto(`${BASE}/cabinet`, { waitUntil: 'networkidle' });
 const nameInput = page.getByPlaceholder('Название организации');
 ok(await nameInput.waitFor({ state: 'visible', timeout: 15000 }).then(() => true).catch(() => false), 'панель организаций открыта');
