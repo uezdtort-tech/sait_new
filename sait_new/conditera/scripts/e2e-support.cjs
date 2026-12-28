@@ -3,7 +3,7 @@
 // история доступна после re-login (данные из БД).
 const { chromium } = require('playwright');
 
-const BASE = 'http://127.0.0.1:3000';
+const BASE = process.env.BASE || 'http://127.0.0.1:3000';
 const SUBJ = `Тест чата e2e ${Date.now()}`;
 let failures = 0;
 const ok = (m) => console.log(`  ✓ ${m}`);
@@ -83,7 +83,7 @@ async function main() {
 
   console.log('--- 5. Сообщения реально в БД ---');
   const { Client } = require('pg');
-  const c = new Client({ connectionString: 'postgresql://postgres:postgres@127.0.0.1:5432/conditera' });
+  const c = new Client({ connectionString: (`postgresql://postgres:${process.env.PGPASSWORD || 'postgres'}@${process.env.PGHOST || '127.0.0.1'}:${process.env.PGPORT || 5432}/${process.env.PGDATABASE || 'conditera'}`) });
   await c.connect();
   const rows = await c.query(`select count(*)::int as n from public.chat_messages m join public.chat_threads t on t.id = m.thread_id where t.subject = $1`, [SUBJ]);
   check(rows.rows[0].n >= 3, `в БД сохранено сообщений: ${rows.rows[0].n} (≥3)`);

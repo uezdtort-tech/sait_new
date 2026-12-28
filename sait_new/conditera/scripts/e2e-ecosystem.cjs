@@ -45,7 +45,7 @@ function api(t, method, path, body) {
 }
 
 async function cleanup() {
-  const pg = new Client({ connectionString: 'postgresql://postgres:postgres@127.0.0.1:5432/conditera' });
+  const pg = new Client({ connectionString: (`postgresql://postgres:${process.env.PGPASSWORD || 'postgres'}@${process.env.PGHOST || '127.0.0.1'}:${process.env.PGPORT || 5432}/${process.env.PGDATABASE || 'conditera'}`) });
   await pg.connect();
   for (const email of ['eco-a@conditera.ru', 'eco-b@conditera.ru']) {
     const uid = (await pg.query(`select id from auth.users where email = $1`, [email])).rows[0]?.id;
@@ -76,7 +76,7 @@ async function cleanup() {
 
 async function main() {
   await cleanup();
-  const pg = new Client({ connectionString: 'postgresql://postgres:postgres@127.0.0.1:5432/conditera' });
+  const pg = new Client({ connectionString: (`postgresql://postgres:${process.env.PGPASSWORD || 'postgres'}@${process.env.PGHOST || '127.0.0.1'}:${process.env.PGPORT || 5432}/${process.env.PGDATABASE || 'conditera'}`) });
   await pg.connect();
 
   console.log('--- 1. Сопутствующие товары на карточке ---');

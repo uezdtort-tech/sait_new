@@ -20,7 +20,7 @@ const fail = (m) => { console.error(`[FAIL] ${m}`); process.exitCode = 1; };
 
 // ---------- БД ----------
 async function pg() {
-  const c = new Client({ connectionString: 'postgresql://postgres:postgres@127.0.0.1:5432/conditera' });
+  const c = new Client({ connectionString: (`postgresql://postgres:${process.env.PGPASSWORD || 'postgres'}@${process.env.PGHOST || '127.0.0.1'}:${process.env.PGPORT || 5432}/${process.env.PGDATABASE || 'conditera'}`) });
   await c.connect();
   return c;
 }
@@ -69,7 +69,7 @@ async function configMock(profile, nonceMode = 'good') {
 
 // Очистка vk-пользователя за тестом (vk-test@mail.ru) — не оставляем запись после прогона
 async function cleanupOauth() {
-  const c = new Client({ connectionString: 'postgresql://postgres:postgres@127.0.0.1:5432/conditera' });
+  const c = new Client({ connectionString: (`postgresql://postgres:${process.env.PGPASSWORD || 'postgres'}@${process.env.PGHOST || '127.0.0.1'}:${process.env.PGPORT || 5432}/${process.env.PGDATABASE || 'conditera'}`) });
   await c.connect();
   // все тестовые oauth-пользователи: Яндекс (olya-test), VK (vk-test), Google (google-test)
   const uids = (await c.query(`select id from auth.users where email in ('olya-test@yandex.ru','vk-test@mail.ru','google-test@gmail.com')`)).rows.map((r) => r.id);

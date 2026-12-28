@@ -4,7 +4,7 @@
 const { chromium } = require('playwright');
 const { Client } = require('pg');
 
-const BASE = 'http://127.0.0.1:3000';
+const BASE = process.env.BASE || 'http://127.0.0.1:3000';
 // Множитель лимитов берём из .env.local сервера (dev/CI) или окружения — иначе тест не
 // переполнит окно лимита и не увидит честный 429 (см. CONDITERA_RATE_LIMIT_MULTIPLIER в http.ts).
 function envLocalOf(name) {
@@ -70,7 +70,7 @@ async function main() {
   ok('пользователь B зарегистрирован (клиент)');
 
   console.log('--- 1. Эскалация прав через клиентские запросы ---');
-  const pg = new Client({ connectionString: 'postgresql://postgres:postgres@127.0.0.1:5432/conditera' });
+  const pg = new Client({ connectionString: (`postgresql://postgres:${process.env.PGPASSWORD || 'postgres'}@${process.env.PGHOST || '127.0.0.1'}:${process.env.PGPORT || 5432}/${process.env.PGDATABASE || 'conditera'}`) });
   await pg.connect();
   const adminId = (await pg.query(`select id from public.profiles where display_name = 'Администратор платформы'`)).rows[0].id;
   const meA = await pageA.evaluate(async () => (await (await fetch('/api/auth/me', { credentials: 'same-origin' })).json()));
@@ -170,14 +170,14 @@ async function main() {
   check(foreignProject.status === 403, `чужой проект конструктора → 403 (${foreignProject.status})`);
 
   console.log('--- 7. RLS-границы (прямой доступ под ролями БД) ---');
-  const appConn = new Client({ connectionString: 'postgresql://conditera_app@127.0.0.1:5432/conditera' });
+  const appConn = new Client({ connectionString: (`postgresql://conditera_app:${process.env.PGPASSWORD || ''}@${process.env.PGHOST || '127.0.0.1'}:${process.env.PGPORT || 5432}/${process.env.PGDATABASE || 'conditera'}`) });
   await appConn.connect();
   try { await appConn.query('create table zz_hack(x int)'); fail('DDL под conditera_app разрешён'); } catch { ok('DDL под conditera_app запрещён'); }
   try { await appConn.query('grant conditera_migrator to conditera_app'); fail('эскалация роли разрешена'); } catch { ok('эскалация роли запрещена'); }
   try { await appConn.query('select aud from auth.users limit 1'); fail('системная колонка auth.users доступна'); } catch { ok('системные колонки auth.users недоступны'); }
   await appConn.end();
   // authenticated-эмуляция: пользователь без JWT-контекста не видит чужих заказов
-  const authEmul = new Client({ connectionString: 'postgresql://postgres:postgres@127.0.0.1:5432/conditera' });
+  const authEmul = new Client({ connectionString: (`postgresql://postgres:${process.env.PGPASSWORD || 'postgres'}@${process.env.PGHOST || '127.0.0.1'}:${process.env.PGPORT || 5432}/${process.env.PGDATABASE || 'conditera'}`) });
   await authEmul.connect();
   await authEmul.query('set role authenticated');
   const emulRes = await authEmul.query('select count(*)::int as n from public.orders');
@@ -220,7 +220,7 @@ async function loginViaApi(email, password) {
 }
 
 async function cleanup() {
-  const pg = new Client({ connectionString: 'postgresql://postgres:postgres@127.0.0.1:5432/conditera' });
+  const pg = new Client({ connectionString: (`postgresql://postgres:${process.env.PGPASSWORD || 'postgres'}@${process.env.PGHOST || '127.0.0.1'}:${process.env.PGPORT || 5432}/${process.env.PGDATABASE || 'conditera'}`) });
   await pg.connect();
   // rl-* — пользователи из теста rate-limit регистраций
   await pg.query(`delete from public.audit_log where actor_user_id in (select id from auth.users where email like 'rl-%@x.ru')`);

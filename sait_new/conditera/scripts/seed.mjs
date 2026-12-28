@@ -3,6 +3,7 @@
 // Объёмы по мастер-промпту §6: матрица ролей ~60, категории ~28 (2 уровня), начинки ~45,
 // товары ~12 витринных, menu_items ~26, плюс демо-пользователи и шаблоны уведомлений.
 import { readFileSync, existsSync, writeFileSync } from 'node:fs';
+import { loadEnv } from './runtime/env.mjs';
 import { resolve } from 'node:path';
 import { createHash } from 'node:crypto';
 import { Client } from 'pg';
@@ -11,14 +12,9 @@ import bcrypt from 'bcryptjs';
 const ROOT = resolve(import.meta.dirname, '..');
 
 // ---- env ----
-const env = {};
-const envPath = resolve(ROOT, '.env.local');
-if (existsSync(envPath)) {
-  for (const line of readFileSync(envPath, 'utf8').split('\n')) {
-    const m = line.match(/^([A-Z0-9_]+)=(.*)$/);
-    if (m) env[m[1]] = m[2];
-  }
-}
+// Общий загрузчик (scripts/runtime/env.mjs): process env СТАРШЕ .env.local (12-factor) —
+// позволяет направить сид в staging/scratch-БД (PGPORT=... npm run db:seed), как migrate/backup.
+const env = loadEnv();
 
 const DEMO_PASSWORD = 'Demo1234!';
 

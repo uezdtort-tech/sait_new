@@ -2,18 +2,13 @@
 // применены, ключевые функции/политики/ограничения существуют. Падает при любой утрате
 // объектов, от которых зависит бизнес-логика (машина состояний, идемпотентность, RLS).
 import { Client } from 'pg';
+import { loadEnv } from './runtime/env.mjs';
 import { readFileSync, existsSync, readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import assert from 'node:assert/strict';
 
-const env = {};
-const envPath = resolve(import.meta.dirname, '.env.local');
-if (existsSync(envPath)) {
-  for (const line of readFileSync(envPath, 'utf8').split('\n')) {
-    const m = line.match(/^([A-Z0-9_]+)=(.*)$/);
-    if (m) env[m[1]] = m[2];
-  }
-}
+// env: общий загрузчик — process env старше .env.local (направление в staging/CI)
+const env = loadEnv();
 
 const client = new Client({
   connectionString: `postgresql://${env.PGSUPERUSER || 'postgres'}@${env.PGHOST || '127.0.0.1'}:${env.PGPORT || 5432}/${env.PGDATABASE || 'conditera'}`,

@@ -9,14 +9,14 @@
 // (другой кондитер не видит чужой заказ), идемпотентность заявки.
 const { chromium } = require('playwright');
 
-const BASE = 'http://127.0.0.1:3000';
+const BASE = process.env.BASE || 'http://127.0.0.1:3000';
 const OUT = '/tmp/e2e-service';
 require('fs').mkdirSync(OUT, { recursive: true });
 let failures = 0;
 const ok = (m) => console.log(`  ✓ ${m}`);
 const fail = (m) => { console.error(`  ✗ ${m}`); failures += 1; };
 const check = (c, m) => (c ? ok(m) : fail(m));
-const PG = 'postgresql://postgres:postgres@127.0.0.1:5432/conditera';
+const PG = (`postgresql://postgres:${process.env.PGPASSWORD || 'postgres'}@${process.env.PGHOST || '127.0.0.1'}:${process.env.PGPORT || 5432}/${process.env.PGDATABASE || 'conditera'}`);
 
 async function pg(sql, params = []) {
   const { Client } = require('pg');

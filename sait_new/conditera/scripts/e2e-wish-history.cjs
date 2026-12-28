@@ -3,7 +3,7 @@
 const { chromium } = require('playwright');
 const { Client } = require('pg');
 
-const BASE = process.env.BASE_URL || 'http://127.0.0.1:3000';
+const BASE = process.env.BASE || 'http://127.0.0.1:3000';
 const OUT = '/tmp/e2e-wish-history';
 require('fs').mkdirSync(OUT, { recursive: true });
 let failures = 0;
@@ -16,6 +16,7 @@ for (const line of require('fs').readFileSync(require('path').resolve(__dirname,
   const m = line.match(/^([A-Z0-9_]+)=(.*)$/);
   if (m) env[m[1]] = m[2];
 }
+for (const [k, v] of Object.entries(process.env)) { if (/^[A-Z0-9_]+$/.test(k) && v) env[k] = v; } // process env старше .env.local (staging/CI-направление)
 const pg = (sql, args) => {
   const c = new Client({ connectionString: `postgresql://${env.PGSUPERUSER || 'postgres'}@${env.PGHOST || '127.0.0.1'}:${env.PGPORT || 5432}/${env.PGDATABASE || 'conditera'}` });
   return c.connect().then(() => c.query(sql, args)).finally(() => c.end());

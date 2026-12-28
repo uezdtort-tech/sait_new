@@ -25,4 +25,7 @@ COPY --from=builder /build/services ./services
 EXPOSE 3000
 # Приложение стартует ТОЛЬКО после healthcheck db (compose depends_on).
 # Миграции выполняются в контуре conditera_migrator; сида в production нет (DEMO_SEED=0).
-CMD ["sh", "-c", "node scripts/runtime/db-migrate.mjs && node services/chat/index.mjs & exec node server.js"]
+# ВАЖНО: миграции строго ДО старта сервера — прежний `db-migrate && chat & exec server`
+# из-за приоритета `&` запускал миграции параллельно с сервером: на чистом деплое сервер
+# поднимался до применения миграций, а провал миграций не останавливал контейнер.
+CMD ["sh", "-c", "node scripts/runtime/db-migrate.mjs && { node services/chat/index.mjs & } && exec node server.js"]

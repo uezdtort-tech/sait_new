@@ -11,7 +11,7 @@ const browser = await chromium.launch();
 const page = await browser.newPage();
 
 // Доступ к БД для подготовки кейсов (id товара по slug, реальный чужой заказ)
-const dbc = new Client({ host: '127.0.0.1', port: 5432, user: 'postgres', database: 'conditera' });
+const dbc = new Client({ host: process.env.PGHOST || '127.0.0.1', port: Number(process.env.PGPORT || 5432), user: process.env.PGUSER || 'postgres', password: process.env.PGPASSWORD, database: process.env.PGDATABASE || 'conditera' });
 await dbc.connect();
 
 // Внутристраницный fetch с CSRF double-submit (как api-client)
@@ -104,7 +104,7 @@ ok(forged.status === 201 || forged.status === 200, `заказ с поддела
 await browser.close();
 
 // --- 6. БД: единственный источник истины — цены из products, total = сумма позиций ---
-const c = new Client({ host: '127.0.0.1', port: 5432, user: 'postgres', database: 'conditera' });
+const c = new Client({ host: process.env.PGHOST || '127.0.0.1', port: Number(process.env.PGPORT || 5432), user: process.env.PGUSER || 'postgres', password: process.env.PGPASSWORD, database: process.env.PGDATABASE || 'conditera' });
 await c.connect();
 const db = await c.query(
   `select left(o.id::text,8) id, o.total_minor, o.status,

@@ -2,7 +2,7 @@
 // главное действие «Описать желание» видно, мобильное меню открывается группами,
 // переход по пункту закрывает меню и ведёт на целевую страницу.
 const { chromium } = require('playwright');
-const BASE = process.env.BASE_URL || 'http://127.0.0.1:3000';
+const BASE = process.env.BASE || 'http://127.0.0.1:3000';
 let failures = 0;
 const check = (c, m) => (c ? console.log(`  ✓ ${m}`) : (console.error(`  ✗ ${m}`), failures += 1));
 

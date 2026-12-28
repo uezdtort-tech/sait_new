@@ -31,7 +31,7 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
 // (причина наблюдаемых повторяющихся профилей). Удаляются только тестовые записи
 // prof-*@conditera.ru и имена Петра Профилева — реальные пользователи не затрагиваются.
 async function cleanupTestUsers(emailExact) {
-  const pg = new Client({ connectionString: 'postgresql://postgres:postgres@127.0.0.1:5432/conditera' });
+  const pg = new Client({ connectionString: (`postgresql://postgres:${process.env.PGPASSWORD || 'postgres'}@${process.env.PGHOST || '127.0.0.1'}:${process.env.PGPORT || 5432}/${process.env.PGDATABASE || 'conditera'}`) });
   await pg.connect();
   const sel = emailExact
     ? `select id from auth.users where email = $1 or email like 'prof-%@conditera.ru'`

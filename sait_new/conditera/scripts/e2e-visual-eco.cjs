@@ -3,7 +3,7 @@
 const { chromium } = require('playwright');
 const { Client } = require('pg');
 
-const BASE = 'http://127.0.0.1:3000';
+const BASE = process.env.BASE || 'http://127.0.0.1:3000';
 const OUT = '/home/z/my-project/download/preview';
 const EMAIL = 'vis-eco@conditera.ru';
 let failures = 0;
@@ -45,7 +45,7 @@ function api(access, csrf, method, path, body) {
   });
 }
 async function cleanup() {
-  const pg = new Client({ connectionString: 'postgresql://postgres:postgres@127.0.0.1:5432/conditera' });
+  const pg = new Client({ connectionString: (`postgresql://postgres:${process.env.PGPASSWORD || 'postgres'}@${process.env.PGHOST || '127.0.0.1'}:${process.env.PGPORT || 5432}/${process.env.PGDATABASE || 'conditera'}`) });
   await pg.connect();
   const uid = (await pg.query(`select id from auth.users where email = $1`, [EMAIL])).rows[0]?.id;
   if (uid) {
@@ -85,7 +85,7 @@ async function loginPage(page, email, password) {
   const csrf = await getCsrf();
   const access = await registerApi(EMAIL, 'Визуальная Проверка');
   const anna = await loginApi('anna@conditera.ru', 'Demo1234!');
-  const pg = new Client({ connectionString: 'postgresql://postgres:postgres@127.0.0.1:5432/conditera' });
+  const pg = new Client({ connectionString: (`postgresql://postgres:${process.env.PGPASSWORD || 'postgres'}@${process.env.PGHOST || '127.0.0.1'}:${process.env.PGPORT || 5432}/${process.env.PGDATABASE || 'conditera'}`) });
   await pg.connect();
   const prod = (await pg.query(`select p.id from public.products p join public.profiles pr on pr.id = p.conditer_id where pr.display_name like 'Анна%' and p.is_active and p.moderation_state='approved' limit 1`)).rows[0];
   const ord = await api(access, csrf, 'POST', '/api/orders', { items: [{ productId: prod.id, qty: 1 }], delivery_method: 'pickup', contact_name: 'Визуальная', contact_phone: '+7 900 000-00-11', payment_method_hint: 'sbp', idempotency_key: 'vis-1' });
@@ -197,7 +197,7 @@ async function loginPage(page, email, password) {
 
   await browser.close();
   await cleanup(); // удаляем своего пользователя и его заказы
-  const pg2 = new Client({ connectionString: 'postgresql://postgres:postgres@127.0.0.1:5432/conditera' });
+  const pg2 = new Client({ connectionString: (`postgresql://postgres:${process.env.PGPASSWORD || 'postgres'}@${process.env.PGHOST || '127.0.0.1'}:${process.env.PGPORT || 5432}/${process.env.PGDATABASE || 'conditera'}`) });
   await pg2.connect();
   const left = (await pg2.query(`select count(*)::int n from auth.users where email = $1`, [EMAIL])).rows[0].n;
   await pg2.end();

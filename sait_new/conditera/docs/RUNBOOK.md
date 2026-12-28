@@ -182,9 +182,20 @@ bash docker/rollback.sh   # перезапуск app/chat/worker с предыд
 (команда напечатается скриптом). Git-операции (push/merge/reset) откатом не являются и регламентом запрещены.
 
 ### Staging (изоляция от production)
-Тот же compose-стек под отдельным проектом compose и доменом: скопировать `.env.docker`
-в `.env.staging` (другие POSTGRES_PASSWORD/пароли контуров, SITE_URL=https://staging.<домен>),
-поднять `docker compose --project-name conditera-staging --env-file .env.staging up -d --build`.
-Отдельные тома (`db-data`, `storage-data`) создаются per-project — данные production не пересекаются.
-Полный пользовательский цикл на staging — прогон `npm run test:e2e` (18 сценариев) против staging-адреса:
-`BASE=http://staging.<домен> npm run test:e2e`.
+Тот же compose-стек под отдельным проектом compose и доменом:
+```bash
+bash scripts/gen-staging-env.sh         # .env.staging: СВОИ 9 секретов (не пересекаются с production), chmod 600
+node scripts/gen-storage-keys.mjs .env.staging   # → вставить STORAGE_*_KEY в .env.staging
+node scripts/runtime/env-guard.mjs      # изоляция: пустые секреты/пересечения staging↔production запрещены
+docker compose --project-name conditera-staging --env-file .env.staging up -d --build
+# Полный E2E против staging: BASE — адрес приложения, PG* — контур БД для прямых проверок данных.
+# Без PG* DB-проверки сценариев уйдут в локальную dev-БД и сравнение «БД = UI» станет некорректным.
+BASE=https://staging.<домен> PGPORT=<порт-staging-БД> npm run test:e2e    # 18 сценариев
+```
+- Отдельные тома (`db-data`, `storage-data`) создаются per-project — данные production не пересекаются.
+- Guard (`scripts/runtime/env-guard.mjs`) падает (exit 1), если хоть один обязательный секрет пуст,
+  короче 24 символов, содержит dev-заглушку или СОВПАДАЕТ с соседним контуром. Проверять после
+  каждой генерации env-файлов; деплой при падении guard запрещён.
+- Направление runtime-скриптов в другой контур — только через переменные окружения
+  (process env старше .env.local, см. scripts/runtime/env.mjs): `PGPORT=5433 npm run db:migrate`.
+  Скрипты seed/rag-index/unit-tests используют тот же загрузчик; частные парсеры .env.local у них удалены.

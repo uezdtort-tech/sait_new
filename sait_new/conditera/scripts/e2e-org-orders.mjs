@@ -66,7 +66,7 @@ ok(true, 'приглашение принято (invited → active)');
 
 // 3. Товар организации: владелец создаёт с org_id (проверка полномочий на сервере)
 const { Client } = await import('pg');
-const pg = new Client({ host: '127.0.0.1', port: 5432, user: 'postgres', database: 'conditera' });
+const pg = new Client({ host: process.env.PGHOST || '127.0.0.1', port: Number(process.env.PGPORT || 5432), user: process.env.PGUSER || 'postgres', password: process.env.PGPASSWORD, database: process.env.PGDATABASE || 'conditera' });
 await pg.connect();
 const categoryId = (await pg.query("select id::text from public.categories where slug = 'cakes' limit 1")).rows[0]?.id;
 ok(Boolean(categoryId), 'категория cakes получена из БД');

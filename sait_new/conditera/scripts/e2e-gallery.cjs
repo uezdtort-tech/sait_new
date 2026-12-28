@@ -11,7 +11,7 @@ const TITLE = 'Морковный торт с финиками';
 const fail = (m) => { console.error(`[FAIL] ${m}`); process.exitCode = 1; };
 
 async function pg() {
-  const c = new Client({ connectionString: 'postgresql://postgres:postgres@127.0.0.1:5432/conditera' });
+  const c = new Client({ connectionString: (`postgresql://postgres:${process.env.PGPASSWORD || 'postgres'}@${process.env.PGHOST || '127.0.0.1'}:${process.env.PGPORT || 5432}/${process.env.PGDATABASE || 'conditera'}`) });
   await c.connect();
   return c;
 }

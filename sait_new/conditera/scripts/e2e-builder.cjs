@@ -3,7 +3,7 @@
 // админ: пользователи/роли, словарь, аудит; цветовые схемы и тёмная тема.
 const { chromium } = require('playwright');
 
-const BASE = 'http://127.0.0.1:3000';
+const BASE = process.env.BASE || 'http://127.0.0.1:3000';
 const OUT = '/tmp/e2e-builder';
 require('fs').mkdirSync(OUT, { recursive: true });
 let failures = 0;
@@ -11,7 +11,7 @@ let failures = 0;
 // Чистим тестовую учётку Евы (повторный прогон: 409 при регистрации)
 async function pgCleanup() {
   const { Client } = require('pg');
-  const c = new Client({ connectionString: 'postgresql://postgres:postgres@127.0.0.1:5432/conditera' });
+  const c = new Client({ connectionString: (`postgresql://postgres:${process.env.PGPASSWORD || 'postgres'}@${process.env.PGHOST || '127.0.0.1'}:${process.env.PGPORT || 5432}/${process.env.PGDATABASE || 'conditera'}`) });
   await c.connect();
   const uids = (await c.query(`select id from auth.users where email like 'eva-%'`)).rows.map(r => r.id);
   for (const uid of uids) {
@@ -34,7 +34,7 @@ const check = (c, m) => (c ? ok(m) : fail(m));
 // Разовый pg-запрос для проверок фактического состояния данных
 async function pgOne(sql, params = []) {
   const { Client } = require('pg');
-  const c = new Client({ connectionString: 'postgresql://postgres:postgres@127.0.0.1:5432/conditera' });
+  const c = new Client({ connectionString: (`postgresql://postgres:${process.env.PGPASSWORD || 'postgres'}@${process.env.PGHOST || '127.0.0.1'}:${process.env.PGPORT || 5432}/${process.env.PGDATABASE || 'conditera'}`) });
   await c.connect();
   const r = await c.query(sql, params);
   await c.end();
@@ -318,7 +318,7 @@ async function main() {
 
   console.log('--- 6. БД: неизменность предложения и снимок заказа ---');
   const { Client } = require('pg');
-  const c = new Client({ connectionString: 'postgresql://postgres:postgres@127.0.0.1:5432/conditera' });
+  const c = new Client({ connectionString: (`postgresql://postgres:${process.env.PGPASSWORD || 'postgres'}@${process.env.PGHOST || '127.0.0.1'}:${process.env.PGPORT || 5432}/${process.env.PGDATABASE || 'conditera'}`) });
   await c.connect();
   const proj = await c.query(`select id, status, estimate_minor, order_id from public.cake_projects where user_id = (select id from profiles where display_name = 'Ева Конструктор') order by created_at asc limit 1`);
   check(proj.rows[0]?.status === 'accepted', 'БД: проект accepted');

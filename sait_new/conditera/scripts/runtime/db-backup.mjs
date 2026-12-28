@@ -27,13 +27,19 @@ function main() {
   execFileSync('bash', ['-c', 'exec gzip -9 > "$1"', 'gzip', outFile], { input: dump, stdio: ['pipe', 'pipe', 'inherit'] });
   const size = statSync(outFile).size;
   if (size < 500) throw new Error(`дамп подозрительно мал (${size} байт) — не сохраняю`);
-  // git-отслеживаемая копия
-  try {
-    const repoDir = resolve(repoBackup, '..');
-    mkdirSync(repoDir, { recursive: true });
-    copyFileSync(outFile, repoBackup);
-  } catch (e) {
-    console.error('[backup] git-копия не удалась:', e.message);
+  // git-отслеживаемая копия — ТОЛЬКО для основного (dev/production) контура.
+  // Дриллы staging/scratch направляются env-переменными (PGPORT/PGDATABASE) и НЕ должны
+  // затирать git-копию основного контура: CONDITERA_BACKUP_GIT_COPY=0 отключает её.
+  if (process.env.CONDITERA_BACKUP_GIT_COPY === '0') {
+    console.log('[backup] git-копия пропущена (CONDITERA_BACKUP_GIT_COPY=0 — дрилл вторичного контура)');
+  } else {
+    try {
+      const repoDir = resolve(repoBackup, '..');
+      mkdirSync(repoDir, { recursive: true });
+      copyFileSync(outFile, repoBackup);
+    } catch (e) {
+      console.error('[backup] git-копия не удалась:', e.message);
+    }
   }
   // ротация
   const dumps = readdirSync(outDir).filter((f) => f.startsWith('conditera-') && f.endsWith('.sql.gz')).sort();

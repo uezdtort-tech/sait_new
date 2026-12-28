@@ -2,6 +2,7 @@
 // Индексация RAG: embeddings для всех чанков (локальная детерминированная модель dev-среды).
 // Идемпотентно: пересоздаёт embeddings только для чанков, у которых нет вектора текущей модели.
 import { readFileSync, existsSync } from 'node:fs';
+import { loadEnv } from './runtime/env.mjs';
 import { resolve } from 'node:path';
 import { Client } from 'pg';
 import { createRequire } from 'node:module';
@@ -10,14 +11,8 @@ const ROOT = resolve(import.meta.dirname, '..');
 // Локальная модель — та же функция, что и в src/lib/rag/embedding.ts (единый источник)
 const require2 = createRequire(resolve(ROOT, 'package.json'));
 // компиляция ts не нужна: воспроизводим алгоритм через tsx? Нет — повторяем его в JS (версия зафиксирована v1)
-const env = {};
-const envPath = resolve(ROOT, '.env.local');
-if (existsSync(envPath)) {
-  for (const line of readFileSync(envPath, 'utf8').split('\n')) {
-    const m = line.match(/^([A-Z0-9_]+)=(.*)$/);
-    if (m) env[m[1]] = m[2];
-  }
-}
+// env: общий загрузчик — process env старше .env.local (направление в staging/CI)
+const env = loadEnv();
 
 const DIMS = 384;
 function normalize(text) {
