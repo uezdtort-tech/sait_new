@@ -5,18 +5,30 @@
 ## Вариант A — машина с Docker (целевая, Windows-хост владельца)
 
 ```bash
-# 1. Зависимости: Docker Desktop + git + Node.js 20.9+
+# 1. Зависимости: Docker 24+ (compose v2.20+ для include) + git
 git clone <repo> conditera && cd conditera
-cp .env.example .env.local        # заполнить JWT_SECRET (openssl rand -hex 32) и секреты провайдеров
-# 2. Поднять стек (app + chat + worker + supabase-gateway + caddy)
-docker compose up -d --build
-# 3. Миграции и сиды (изнутри контейнера app или с хоста при локальной БД)
-npm install && npm run db:migrate && npm run db:seed
+
+# 2. Окружение: сгенерировать обязательные секреты (9 шт., chmod 600) и дополнить провайдеров
+bash scripts/gen-docker-env.sh          # пишет .env.docker в текущем каталоге
+node scripts/gen-storage-keys.mjs .env.docker   # → вставить STORAGE_*_KEY в .env.docker
+
+# 3. Поднять стек (db + gotrue + postgrest + storage + kong + app + chat + worker + caddy)
+#    Миграции применяет контейнер app при старте (контур conditera_migrator).
+docker compose --env-file .env.docker up -d --build
+
 # 4. Проверка health
-curl http://localhost/api/health   # status: ok | degraded (без настроенных SMTP/SMS)
+curl http://127.0.0.1:3000/api/health   # status: ok | degraded (без настроенных SMTP/SMS)
 ```
 
-Caddy терминирует TLS и публикует только 80/443; PostgreSQL, gateway и chat наружу не выходят.
+Что делает среда при первом старте: initdb-контур `docker/initdb/01-runtime-roles.sh`
+создаёт роли контуров (conditera_app / conditera_migrator / GoTrue / Storage /
+authenticator), права и расширения; app-контейнер применяет миграции из
+`supabase/migrations` и поднимает Next.js; worker обрабатывает outbox-уведомления.
+Caddy терминирует TLS (conditera.ru — см. docker/Caddyfile) и публикует только 80/443;
+PostgreSQL, gateway, chat и worker наружу не выходят.
+
+Резервные копии и восстановление: `npm run db:backup` (дамп + ротация + git-копия),
+`npm run db:restore [--force]`. Мониторинг: `node scripts/monitor.mjs` (см. §«Эксплуатация»).
 
 ## Вариант B — среда без Docker (проверено в песочнице разработки)
 
@@ -137,3 +149,34 @@ bash scripts/runtime/restore-env.sh
   проверка по таблицам, а не по расширению vector: bootstrap создаёт расширения до миграций.
 - Логи: /tmp/restore-env.log; приложение: /tmp/conditera-app.log; health: /api/health
   (status «degraded» без SMTP/SMS — честное состояние, не ошибка).
+
+## Эксплуатация: бэкапы, мониторинг, деплой, откат
+
+### Резервное копирование и восстановление (проверено дриллом)
+```bash
+npm run db:backup                  # pg_dump → gzip → runtime/backups/<ts>.sql.gz (+ git-копия backups/conditera-latest.sql.gz, ротация KEEP=5)
+npm run db:restore [файл] --force  # восстановление (без --force отказывается перезаписывать непустую БД)
+```
+Дрилл 2026-12-28: дамп 255 КБ восстановлен в scratch-БД; расхождений по строкам нет
+(orders 46, organizations 23, organization_members 42, order_status_history 102, products 50, auth.users 29).
+
+### Мониторинг
+```bash
+node scripts/monitor.mjs                    # опрос /api/health каждые 30с + Health Center раз в час
+node scripts/monitor.mjs --interval=10 --heavy-every=86400
+node scripts/health-run.mjs                 # разовый полный прогон Health Center (24 проверки)
+```
+Алерты: журнал `runtime/logs/monitor-alerts.log` всегда; Telegram — только при настроенных
+`TELEGRAM_BOT_TOKEN` + `TELEGRAM_ADMIN_CHAT_IDS` (честное состояние «не настроено» в противном случае).
+
+### Деплой (self-hosted, только вручную)
+`.github/workflows/deploy.yml` — workflow_dispatch с подтверждением `confirm=deploy`:
+pre-deploy дамп БД → build → `up -d --wait` → ворота /api/health → при провале автоматический
+откат. Деплой требует самохостед-раннер с доступом к docker и `.env.docker`.
+
+### Откат
+```bash
+bash docker/rollback.sh   # перезапуск app/chat/worker с предыдущим образом; миграции БД автоматически НЕ откатываются
+```
+Последняя мера при несовместимой миграции — восстановление БД из pre-deploy дампа
+(команда напечатается скриптом). Git-операции (push/merge/reset) откатом не являются и регламентом запрещены.

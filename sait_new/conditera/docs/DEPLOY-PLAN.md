@@ -8,10 +8,10 @@
 |---|---|
 | Production repository | `github.com/uezdtort-tech/sait_new` (публичный) |
 | Ветки | `main` и `feat/mvp-order-flow` — **обе на коммите `1b9a660`** (рабочая разработка не опубликована) |
-| Deployment-механизм | self-hosted Docker-стек: `conditera/docker/compose.yml` (postgres:17, Supabase GoTrue + PostgREST + Storage + Kong, app, chat, worker) + `Caddyfile` (TLS conditera.ru) |
+| Deployment-механизм | self-hosted Docker-стек: `conditera/docker/compose.yml` (postgres:17 + initdb-контур ролей, Supabase GoTrue + PostgREST + Storage + Kong, app, chat, worker, caddy) + `docker/Caddyfile` (TLS conditera.ru); корневой `docker-compose.yml` — include-шимм |
 | Хост | `conditera.ru` → 185.218.111.176 (DNS жив; HTTP из песочницы разработки к этому IP заблокирован — фактический commit сайта напрямую не определяется) |
 | Production-БД | PostgreSQL 17 в контейнере compose (том `db-data`), схема через `db:migrate`, контур migrator |
-| Переменные окружения | `.env.docker` на хосте (compose) + секреты провайдеров; в репозитории только шаблоны `.env.example` / `.env.production.example` — секреты вне Git ✓ |
+| Переменные окружения | `.env.docker` на хосте (compose; генерация `scripts/gen-docker-env.sh` — 9 обязательных секретов, chmod 600, контроль непустоты) + секреты провайдеров; в репозитории только шаблоны `.env.example` / `.env.production.example` / `.env.docker.example` — секреты вне Git ✓ (`.env.docker` в .gitignore) |
 
 ## Состояние к публикации (локальная ветка feat/mvp-order-flow)
 
@@ -31,13 +31,18 @@ unit, payment-guards, полный сценарий двух ролей, Playwri
 5. **Деплой на VPS** (только владелец, с его секретами):
    ```bash
    git fetch && git checkout main && git pull
-   docker compose --env-file .env.docker build app
-   docker compose --env-file .env.docker up -d --wait app
-   # миграции применяются контейнером app в контуре conditera_migrator
+   # Генерация/проверка окружения (если ещё нет): bash scripts/gen-docker-env.sh
+   # Вариант 1 — ручной:
+   docker compose --env-file .env.docker build app chat worker
+   docker compose --env-file .env.docker up -d --wait
    curl -s http://127.0.0.1:3000/api/health   # ожидаем ok (degraded без SMTP — норма)
+   # Вариант 2 — через workflow: .github/workflows/deploy.yml (workflow_dispatch, confirm=deploy,
+   # self-hosted runner): pre-deploy дамп → build → up --wait → health-ворота → автооткат.
    ```
-6. **Откат**: предыдущий образ остаётся локальным (`docker images`), `compose up -d app`
-   после `git checkout 1b9a660` возвращает рабочее состояние.
+6. **Откат**: `bash docker/rollback.sh` — перезапуск app/chat/worker с предыдущим образом
+   (без git-операций; миграции БД автоматически не откатываются; pre-deploy дамп — в backups/).
+   Дрилл чистого развёртывания (initdb-роли + миграции на пустой БД под conditera_migrator)
+   выполнен 2026-12-28: 73 таблицы public, 32 миграции, auth-схема — без seed.
 7. **Запрещено**: пуш секретов/`.env*`, перенос тестовых данных seed в production-БД,
    destructive-миграции, замена production-БД локальной.
 
