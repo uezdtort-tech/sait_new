@@ -179,6 +179,11 @@ async function main() {
   check(inviteUnknown.status === 400, `приглашение не зарегистрированного → 400 (${inviteUnknown.status})`);
   const inviteByNonOwner = await api(foreignDispute, 'PUT', '/api/organizations', { organization_id: orgId, email: 'feat-b@conditera.ru' });
   check(inviteByNonOwner.status === 403, `приглашение не владельцем → 403 (${inviteByNonOwner.status})`);
+  // §2: членство активирует приглашённый — до принятия участник в статусе invited
+  const invitedCount = (await pg.query(`select count(*)::int as n from public.organization_members where organization_id = $1 and status = 'invited'`, [orgId])).rows[0].n;
+  check(invitedCount === 1, `приглашённый в статусе invited (${invitedCount})`);
+  const acceptRes = await api(foreignDispute, 'POST', '/api/organizations/accept', { organization_id: orgId });
+  check(acceptRes.status === 200, `приглашение принято участником (${acceptRes.status})`);
   const memberCount = (await pg.query(`select count(*)::int as n from public.organization_members where organization_id = $1 and status = 'active'`, [orgId])).rows[0].n;
   check(memberCount === 2, `в организации ${memberCount} активных участников`);
 

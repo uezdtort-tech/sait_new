@@ -17,7 +17,7 @@ const TEXT = `Торт приехал целым, крем нежный. Про�
 // Полный цикл нового товарного заказа до completed (сид-кондитер Анна)
 await login(page, 'client2@conditera.ru', 'Demo1234!');
 await page.goto(`${BASE}/conditers`, { waitUntil: 'networkidle' });
-await page.locator('a', { hasText: 'Анна' }).first().click();
+await page.locator('a', { hasText: 'Студия «Сладкий уезд»' }).first().click();
 await page.waitForLoadState('networkidle');
 await page.getByRole('button', { name: /В корзину/i }).first().click();
 await page.goto(`${BASE}/checkout`, { waitUntil: 'networkidle' });
@@ -27,7 +27,7 @@ await page.getByRole('button', { name: /Оформить заказ/i }).click()
 await page.waitForURL(/\/cabinet/, { timeout: 20000 });
 
 const seller = await browser.newPage({ viewport: { width: 1360, height: 900 } });
-await login(seller, 'anna@conditera.ru', 'Demo1234!');
+await login(seller, 'studio@conditera.ru', 'Demo1234!');
 await seller.goto(`${BASE}/cabinet`, { waitUntil: 'networkidle' });
 const sCard = seller.locator('article', { hasText: 'Иван Смирнов' }).first();
 await sCard.waitFor({ state: 'visible', timeout: 20000 });
@@ -35,7 +35,7 @@ await sCard.getByRole('button', { name: /Принять заказ/ }).click();
 await sCard.locator('span', { hasText: 'Ожидает оплаты' }).first().waitFor({ state: 'visible', timeout: 15000 });
 
 await page.goto(`${BASE}/cabinet`, { waitUntil: 'networkidle' });
-const myCard = page.locator('article', { hasText: 'Анна' }).first();
+const myCard = page.locator('article', { hasText: 'Студия' }).first();
 await myCard.waitFor({ state: 'visible', timeout: 20000 });
 await myCard.getByRole('button', { name: /Я оплатил/ }).isVisible().then(async (vis) => {
   if (vis) { await myCard.getByLabel('Комментарий к переводу').fill('СБП 14:20, 2400 ₽'); await myCard.getByRole('button', { name: /Я оплатил/ }).click(); }

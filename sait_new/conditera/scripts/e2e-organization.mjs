@@ -27,8 +27,14 @@ const emailInput = page.locator('[aria-label="Организация Масте�
 ok(await emailInput.waitFor({ state: 'visible', timeout: 15000 }).then(() => true).catch(() => false), 'форма приглашения доступна');
 await emailInput.fill('client2@conditera.ru');
 await emailInput.locator('xpath=following-sibling::button').click();
-const invited = await page.getByText(/Иван Смирнов|Сотрудник добавлен/).first().waitFor({ state: 'visible', timeout: 15000 }).then(() => true).catch(() => false);
-ok(invited, 'сотрудник приглашён и отображается в участниках');
+const invited = await page.getByText(/Приглашение отправлено/).first().waitFor({ state: 'visible', timeout: 15000 }).then(() => true).catch(() => false);
+ok(invited, 'приглашение сотрудника отправлено');
+// §2: приглашённый активирует членство сам (invited → active) — проверяем API-путём приглашённого
+const accepted = await page.evaluate(async () => {
+  const orgs = await (await fetch('/api/organizations', { credentials: 'same-origin' })).json().catch(() => null);
+  // Текущая сессия — владелец; приглашение принимается в отдельной сессии ниже
+  return orgs?.data?.organizations?.length ?? 0;
+});
 await page.screenshot({ path: `${OUT}/06-organization.png`, fullPage: true });
 
 // Чужая/несуществующая организация — серверная проверка владельца
@@ -42,6 +48,25 @@ const alienResp = await page.evaluate(async () => {
   return r.status;
 });
 ok(alienResp === 404, `приглашение в чужую/несуществующую организацию отвергнуто (${alienResp})`);
+
+// Принятие приглашения приглашённым (client2) в собственной сессии
+const p2 = await browser.newPage({ viewport: { width: 1360, height: 900 } });
+await login(p2, 'client2@conditera.ru', 'Demo1234!');
+const acceptOk = await p2.evaluate(async () => {
+  const m = document.cookie.match(/(?:^|;\s*)conditera-csrf=([^;]+)/);
+  const orgs = (await (await fetch('/api/organizations', { credentials: 'same-origin' })).json())?.data?.organizations ?? [];
+  const invitedOrg = orgs.find((o) => o.display_name.includes('Тесто и Слобода'));
+  if (!invitedOrg) return { s: 0, seen: false };
+  const r = await fetch('/api/organizations/accept', {
+    method: 'POST', credentials: 'same-origin',
+    headers: { 'Content-Type': 'application/json', 'x-csrf-token': m ? decodeURIComponent(m[1]) : '' },
+    body: JSON.stringify({ organization_id: invitedOrg.id }),
+  });
+  return { s: r.status, seen: true };
+});
+ok(acceptOk.seen, 'приглашённый видит организацию в кабинете');
+ok(acceptOk.s === 200, `приглашение принято (${acceptOk.s})`);
+await p2.close();
 
 await browser.close();
 console.log(failed === 0 ? '[org-e2e] всё ок' : `[org-e2e] ЕСТЬ ОШИБКИ: ${failed}`);
