@@ -105,12 +105,17 @@ const checkMigrationsApplied: CheckFn = async () => {
 };
 
 const checkWorkerHeartbeat: CheckFn = async () => {
-  const { r, d } = await ms(() => queryOne<{ pending: string; dead: string; oldest_sec: string | null }>(
-    "select count(*) filter (where status <> 'dead')::text as pending, count(*) filter (where status = 'dead')::text as dead, coalesce(round(extract(epoch from (now() - min(created_at))))::text, null) as oldest_sec from public.outbox_events where delivered_at is null"
+  // Задержка = только события в статусе pending/processing (реальный бэклог);
+  // dead-события (получатели удалены) и уже доставленные в возраст не попадают,
+  // иначе кластер старых dead-событий рисовал «Outbox стоит N часов» при пустой очереди.
+  const { r, d } = await ms(() => queryOne<{ pending: string; in_flight: string; dead: string; oldest_sec: string | null }>(
+    "select count(*) filter (where status = 'pending')::text as pending, count(*) filter (where status = 'processing')::text as in_flight, count(*) filter (where status = 'dead')::text as dead, coalesce(round(extract(epoch from (now() - min(created_at))))::text, null) as oldest_sec from public.outbox_events where status in ('pending','processing')"
   ));
   const pending = Number(r?.pending ?? 0);
+  const inFlight = Number(r?.in_flight ?? 0);
   const dead = Number(r?.dead ?? 0);
-  if (pending === 0) return res({ check_id: 'worker_heartbeat', group: 'technical', status: dead ? 'pass' : 'pass', message: dead ? `Очередь пуста; ${dead} событий помечены dead (получатели удалены) — корректно` : 'Очередь событий пуста', evidence: { pending, dead } }, d);
+  if (pending === 0 && inFlight === 0) return res({ check_id: 'worker_heartbeat', group: 'technical', status: 'pass', message: dead ? `Очередь пуста; ${dead} событий помечены dead (получатели удалены) — корректно` : 'Очередь событий пуста', evidence: { pending, in_flight: inFlight, dead } }, d);
+  if (pending === 0 && inFlight > 0) return res({ check_id: 'worker_heartbeat', group: 'technical', status: 'pass', message: `Воркер обрабатывает события сейчас (в работе: ${inFlight})`, evidence: { pending, in_flight: inFlight, dead } }, d);
   const oldest = Number(r?.oldest_sec ?? 0);
   if (oldest < 600) return res({ check_id: 'worker_heartbeat', group: 'technical', status: 'pass', message: `Outbox-воркер забирает события (незабранных: ${pending}, старейшее ${oldest} с)`, evidence: { pending, oldest_sec: oldest } }, d);
   if (oldest < 3600) return res({ check_id: 'worker_heartbeat', group: 'technical', status: 'warn', severity: 'major', module: 'worker', message: `Outbox не обрабатывается ${Math.round(oldest / 60)} мин — уведомления задерживаются`, evidence: { pending, oldest_sec: oldest }, repro: 'npm run start:worker' }, d);

@@ -180,3 +180,11 @@ bash docker/rollback.sh   # перезапуск app/chat/worker с предыд
 ```
 Последняя мера при несовместимой миграции — восстановление БД из pre-deploy дампа
 (команда напечатается скриптом). Git-операции (push/merge/reset) откатом не являются и регламентом запрещены.
+
+### Staging (изоляция от production)
+Тот же compose-стек под отдельным проектом compose и доменом: скопировать `.env.docker`
+в `.env.staging` (другие POSTGRES_PASSWORD/пароли контуров, SITE_URL=https://staging.<домен>),
+поднять `docker compose --project-name conditera-staging --env-file .env.staging up -d --build`.
+Отдельные тома (`db-data`, `storage-data`) создаются per-project — данные production не пересекаются.
+Полный пользовательский цикл на staging — прогон `npm run test:e2e` (18 сценариев) против staging-адреса:
+`BASE=http://staging.<домен> npm run test:e2e`.
