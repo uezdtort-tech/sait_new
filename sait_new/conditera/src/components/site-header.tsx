@@ -173,7 +173,8 @@ export function SiteHeader({ items, user, categories }: {
   }
 
   const pill = (active: boolean) =>
-    `inline-flex h-[var(--control-h)] shrink-0 items-center whitespace-nowrap rounded-full px-3.5 text-sm font-semibold transition focus-visible:outline-berry ${
+    // px-2.5 на xl- (узкая шапка: без наложений на лого/город), px-3.5 на широких
+    `inline-flex h-[var(--control-h)] shrink-0 items-center whitespace-nowrap rounded-full px-2.5 text-sm font-semibold transition focus-visible:outline-berry xl:px-3.5 ${
       active ? 'bg-berry-tint text-berry' : 'text-graphite hover:bg-powder-soft'
     }`;
 
@@ -226,7 +227,7 @@ export function SiteHeader({ items, user, categories }: {
             <Suspense fallback={null}>
               <CityPicker />
             </Suspense>
-            <form role="search" onSubmit={submitSearch} className="hidden w-36 shrink-0 xl:block 2xl:w-52">
+            <form role="search" onSubmit={submitSearch} className="hidden w-36 min-w-0 xl:block 2xl:w-52">
               <label className="sr-only" htmlFor="site-search">Поиск изделий</label>
               <div className="relative w-full">
                 <input
@@ -287,7 +288,7 @@ export function SiteHeader({ items, user, categories }: {
             {wish && (
               <Link
                 href="/wish"
-                className={`hidden h-[var(--control-h)] items-center gap-2 whitespace-nowrap rounded-full px-4 text-sm font-semibold shadow-sm transition focus-visible:outline-berry md:inline-flex ${
+                className={`hidden h-[var(--control-h)] items-center gap-1.5 whitespace-nowrap rounded-full px-3 text-sm font-semibold shadow-sm transition focus-visible:outline-berry md:inline-flex xl:px-4 ${
                   isActivePath(wish.path, pathname) ? 'bg-berry text-white' : 'bg-berry-tint text-berry-deep hover:bg-berry hover:text-white'
                 }`}
               >

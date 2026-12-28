@@ -2,6 +2,7 @@
 // can('catalog.create') — единая точка проверки.
 import { withTransaction } from '@/lib/db';
 import { apiHandler, currentUser, HTTP, ok } from '@/lib/http';
+import { orgCan } from '@/lib/org-access';
 
 // Аллергены/сахарозаменители — опциональные списки (кондитер указывает по готовности).
 function cleanStringArray(v: unknown, maxItems = 15, maxLen = 60): string[] {
@@ -85,10 +86,17 @@ export async function POST(req: Request) {
     const serviceOptions = kind === 'service' ? cleanServiceOptions(body.service_options) : [];
     const serviceTerms = cleanText(body.service_terms, 1000);
     const availabilityNote = cleanText(body.availability_note, 300);
+    // §2: товар может создаваться от организации (org_id) — заказы на такой товар получают
+    // org_id автоматически. Проверка членства серверная: произвольный org_id отвергается.
+    const bodyOrgId = typeof body.org_id === 'string' && body.org_id.trim() ? body.org_id.trim() : null;
+    const productOrgId = bodyOrgId && (await orgCan(bodyOrgId, user.id, 'orders_act')) ? bodyOrgId : null;
+    if (bodyOrgId && !productOrgId) {
+      return HTTP.forbidden('Создавать товары организации могут её участники с операционными полномочиями', 'NO_ORG_CAPABILITY');
+    }
     const id = await withTransaction(async (c) => {
       const res = await c.query<{ id: string }>(
-        `insert into public.products(id, conditer_id, category_id, title, slug, description, price_minor, weight_g, photos, allergens, sugar_substitutes, is_active, moderation_state, min_lead_hours, kind, price_note, service_options, service_terms, availability_note)
-         values (gen_random_uuid(), $1, $2, $3, $4, $5, $6, $7, $8::jsonb, $9, $10, false, 'pending', $11, $12, $13, $14::jsonb, $15, $16) returning id`,
+        `insert into public.products(id, conditer_id, org_id, category_id, title, slug, description, price_minor, weight_g, photos, allergens, sugar_substitutes, is_active, moderation_state, min_lead_hours, kind, price_note, service_options, service_terms, availability_note)
+         values (gen_random_uuid(), $1, $17, $2, $3, $4, $5, $6, $7, $8::jsonb, $9, $10, false, 'pending', $11, $12, $13, $14::jsonb, $15, $16) returning id`,
         [
           user.id, categoryId, body.title.trim(), slug,
           typeof body.description === 'string' ? body.description.trim() : '',
@@ -96,6 +104,7 @@ export async function POST(req: Request) {
           JSON.stringify(photos), allergens, sugarSubstitutes,
           Number.isFinite(Number(body.min_lead_hours)) ? Math.max(1, Math.round(Number(body.min_lead_hours))) : 48,
           kind, priceNote, JSON.stringify(serviceOptions), serviceTerms, availabilityNote,
+          productOrgId,
         ]
       );
       const pid = res.rows[0]?.id;

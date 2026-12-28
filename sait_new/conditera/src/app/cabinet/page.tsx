@@ -20,6 +20,8 @@ type OrderRow = {
   service_request: ServiceRequestData | null; proposal: ProposalData | null;
   items: ReorderItem[] | null;
   has_review?: boolean;
+  org_id: string | null; org_name: string | null;
+  assigned_user_id: string | null; assigned_name: string | null;
 };
 
 export default async function CabinetPage() {
@@ -43,10 +45,18 @@ export default async function CabinetPage() {
              from public.order_items oi
              left join public.products p on p.id = oi.product_id
              where oi.order_id = o.id) as items,
-            exists (select 1 from public.reviews r where r.order_id = o.id) as has_review
+            exists (select 1 from public.reviews r where r.order_id = o.id) as has_review,
+            -- Организационная модель (§4/§5): участник организации видит заказы мастерской
+            -- по своим полномочиям; org-контекст — для фильтров и назначения ответственного
+            o.org_id,
+            (select org.display_name from public.organizations org where org.id = o.org_id) as org_name,
+            o.assigned_user_id,
+            (select ap.display_name from public.profiles ap where ap.id = o.assigned_user_id) as assigned_name
      from public.orders o
      join public.profiles pr on pr.id = case when o.client_id = $1 then o.conditer_id else o.client_id end
-     where (o.client_id = $1 or o.conditer_id = $1)
+     where o.client_id = $1
+        or o.conditer_id = $1
+        or (o.org_id is not null and public.org_member_can(o.org_id, $1::uuid, 'orders_view'))
      order by o.created_at desc limit 20`,
     [user.id]
   );

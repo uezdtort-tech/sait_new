@@ -3,6 +3,7 @@
 // payment_confirmed ставит ТОЛЬКО кондитер после фактической проверки поступления.
 import { withTransaction, queryOne } from '@/lib/db';
 import { apiHandler, currentUser, HTTP, ok } from '@/lib/http';
+import { conditerAccess } from '@/lib/org-access';
 
 const ALLOWED_ACTORS: Record<string, { party: 'client' | 'conditer' | 'both'; note?: string }> = {
   awaiting_payment: { party: 'conditer', note: 'Заказ принят, ожидаются деньги' },
@@ -36,16 +37,19 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
     const rule = ALLOWED_ACTORS[toStatus];
     if (!rule) return HTTP.badRequest(`Неизвестный целевой статус: ${toStatus}`);
 
-    const order = await queryOne<{ id: string; client_id: string; conditer_id: string; status: string; title: string }>(
-      `select o.id, o.client_id, o.conditer_id, o.status,
+    const order = await queryOne<{ id: string; client_id: string; conditer_id: string; org_id: string | null; status: string; title: string }>(
+      `select o.id, o.client_id, o.conditer_id, o.org_id, o.status,
               coalesce((select string_agg(oi.title_snapshot, ', ') from public.order_items oi where oi.order_id = o.id), 'Заказ') as title
        from public.orders o where o.id = $1`,
       [id]
     );
     if (!order) return HTTP.notFound('Заказ не найден');
-    if (order.client_id !== user.id && order.conditer_id !== user.id) return HTTP.forbidden('Нет доступа к заказу');
+    // Доступ: покупатель, владелец-кондитер или участник организации-продавца с orders_act (§3)
+    const isClient = order.client_id === user.id;
+    const sellerAccess = isClient ? null : await conditerAccess(order, user.id);
+    if (!isClient && !sellerAccess) return HTTP.forbidden('Нет доступа к заказу');
 
-    const myParty: 'client' | 'conditer' = user.id === order.client_id ? 'client' : 'conditer';
+    const myParty: 'client' | 'conditer' = isClient ? 'client' : 'conditer';
     if (rule.party !== 'both' && rule.party !== myParty) {
       return HTTP.forbidden(`Действие доступно только стороне «${rule.party === 'client' ? 'покупатель' : 'кондитер'}»`, 'WRONG_PARTY');
     }

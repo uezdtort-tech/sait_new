@@ -6,6 +6,7 @@ import { withTransaction, queryOne } from '@/lib/db';
 import { apiHandler, currentUser, HTTP, ok, rateLimit, clientIp } from '@/lib/http';
 import { logAudit } from '@/lib/rbac';
 import { parseAmountToMinorRub } from '@/lib/money';
+import { conditerAccess } from '@/lib/org-access';
 
 export async function POST(req: Request, { params }: { params: Promise<{ id: string }> }) {
   return apiHandler(
@@ -34,14 +35,14 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
         return HTTP.badRequest('Опишите условия: что входит в услугу, доставка/выезд, ограничения (минимум 10 символов)');
       }
 
-      const order = await queryOne<{ id: string; client_id: string; conditer_id: string; status: string; kind: string; title: string }>(
-        `select o.id, o.client_id, o.conditer_id, o.status, o.kind,
+      const order = await queryOne<{ id: string; client_id: string; conditer_id: string; org_id: string | null; status: string; kind: string; title: string }>(
+        `select o.id, o.client_id, o.conditer_id, o.org_id, o.status, o.kind,
                 coalesce((select string_agg(oi.title_snapshot, ', ') from public.order_items oi where oi.order_id = o.id), 'Заказ') as title
          from public.orders o where o.id = $1`,
         [id]
       );
       if (!order) return HTTP.notFound('Заказ не найден');
-      if (order.conditer_id !== user.id) return HTTP.forbidden('Условия предлагает исполнитель заказа', 'WRONG_PARTY');
+      if (order.conditer_id !== user.id && !(await conditerAccess(order, user.id))) return HTTP.forbidden('Условия предлагает исполнитель заказа или уполномоченный сотрудник организации', 'WRONG_PARTY');
       if (order.kind !== 'service') return HTTP.conflict('Согласование условий доступно только для заявок на услуги', 'NOT_SERVICE_ORDER');
       if (order.status !== 'requested' && order.status !== 'negotiating') {
         return HTTP.conflict('Заказ уже вышел из этапа согласования условий', 'BAD_STATE');
@@ -53,7 +54,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
           `select status, conditer_id from public.orders where id = $1 for update`, [id]
         )).rows[0];
         if (!locked) return { status: 'NOT_FOUND' };
-        if (locked.conditer_id !== user.id) return { status: 'FORBIDDEN' };
+        if (locked.conditer_id !== user.id && locked.conditer_id !== order.conditer_id) return { status: 'FORBIDDEN' };
         if (locked.status !== 'requested' && locked.status !== 'negotiating') return { status: locked.status, duplicated: true };
 
         // Открытые предложения этого же кондитера с той же ценой и теми же условиями → идемпотентный повтор

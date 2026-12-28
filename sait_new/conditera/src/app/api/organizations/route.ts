@@ -3,6 +3,7 @@
 import { query, queryOne, withTransaction } from '@/lib/db';
 import { apiHandler, currentUser, HTTP, ok } from '@/lib/http';
 import { logAudit } from '@/lib/rbac';
+import { orgRoleFor } from '@/lib/org-access';
 
 const ORG_TYPES = ['individual_business', 'company', 'studio', 'supplier', 'service_provider', 'venue', 'courier_company', 'franchise'];
 
@@ -14,10 +15,13 @@ export async function GET(req: Request) {
       `select o.id, o.org_type, o.legal_name, o.display_name, o.verification_status, o.owner_user_id,
               o.owner_user_id = $1::uuid as is_owner,
               (select count(*)::int from public.organization_members m where m.organization_id = o.id and m.status = 'active') as members_count,
-              (select count(*)::int from public.products p where p.org_id = o.id) as products_count
+              (select count(*)::int from public.products p where p.org_id = o.id) as products_count,
+              -- Моё членство: статус (invited/active) и роль — для UI кабинета
+              (select m.status from public.organization_members m where m.organization_id = o.id and m.user_id = $1::uuid order by m.created_at desc limit 1) as my_status,
+              public.org_member_role(o.id, $1::uuid) as my_role
        from public.organizations o
        where o.owner_user_id = $1::uuid
-          or exists (select 1 from public.organization_members m where m.organization_id = o.id and m.user_id = $1::uuid and m.status = 'active')
+          or exists (select 1 from public.organization_members m where m.organization_id = o.id and m.user_id = $1::uuid and m.status in ('active','invited'))
        order by o.created_at desc`,
       [user.id]
     );
@@ -43,8 +47,8 @@ export async function POST(req: Request) {
       );
       const orgId = res.rows[0]!.id;
       await c.query(
-        `insert into public.organization_members(organization_id, user_id, status, invited_by)
-         values ($1, $2, 'active', $2)`,
+        `insert into public.organization_members(organization_id, user_id, status, role, invited_by)
+         values ($1, $2, 'active', 'owner', $2)`,
         [orgId, user.id]
       );
       await c.query(
@@ -63,11 +67,12 @@ export async function PUT(req: Request) {
   return apiHandler(req, { mutate: true, rate: { key: 'org-invite', limit: 20, windowMs: 60_000 } }, async () => {
     const user = await currentUser();
     if (!user) return HTTP.unauthorized();
-    const body = (await req.json().catch(() => null)) as { organization_id?: string; email?: string } | null;
+    const body = (await req.json().catch(() => null)) as { organization_id?: string; email?: string; role?: string } | null;
     if (!body?.organization_id || !body?.email) return HTTP.badRequest('Требуются organization_id и email');
+    const role = ['admin', 'manager', 'executor', 'observer'].includes(body.role ?? '') ? body.role! : 'observer';
 
-    const org = await queryOne<{ id: string; owner_user_id: string }>(
-      `select id, owner_user_id from public.organizations where id = $1`,
+    const org = await queryOne<{ id: string; owner_user_id: string; display_name: string }>(
+      `select id, owner_user_id, display_name from public.organizations where id = $1`,
       [String(body.organization_id)]
     );
     if (!org) return HTTP.notFound('Организация не найдена');
@@ -80,16 +85,68 @@ export async function PUT(req: Request) {
     if (!invitee) return HTTP.badRequest('Пользователь с таким email не зарегистрирован на платформе', 'USER_NOT_FOUND');
     if (invitee.id === org.owner_user_id) return HTTP.badRequest('Владелец уже участник организации');
 
+    // §2: членство начинается в состоянии «приглашён» и активируется принятием приглашения
     const res = await withTransaction(async (c) =>
       c.query(
-        `insert into public.organization_members(organization_id, user_id, status, invited_by)
-         values ($1, $2, 'active', $3)
-         on conflict (organization_id, user_id) do update set status = 'active', invited_by = $3
+        `insert into public.organization_members(organization_id, user_id, status, role, invited_by)
+         values ($1, $2, 'invited', $3, $4)
+         on conflict (organization_id, user_id) do update
+           set status = 'invited', role = $3, invited_by = $4
          returning id`,
-        [org.id, invitee.id, user.id]
+        [org.id, invitee.id, role, user.id]
       )
     );
-    await logAudit(user.id, 'organization.invite_member', 'organization', org.id, { invitee: invitee.email });
-    return ok({ member_id: res.rows[0]!.id, message: 'Сотрудник добавлен к организации' }, { status: 201 });
+    await logAudit(user.id, 'organization.invite_member', 'organization', org.id, { invitee: invitee.email, role });
+    return ok({ member_id: res.rows[0]!.id, message: `Приглашение отправлено. Сотрудник увидит его в кабинете и примет.` }, { status: 201 });
+  });
+}
+
+// Смена роли участника (owner/admin); отзыв доступа — DELETE
+export async function PATCH(req: Request) {
+  return apiHandler(req, { mutate: true }, async () => {
+    const user = await currentUser();
+    if (!user) return HTTP.unauthorized();
+    const body = (await req.json().catch(() => null)) as { organization_id?: string; user_id?: string; role?: string } | null;
+    if (!body?.organization_id || !body?.user_id || !body?.role) return HTTP.badRequest('Требуются organization_id, user_id и role');
+    if (!['admin', 'manager', 'executor', 'observer'].includes(body.role)) return HTTP.badRequest('Недопустимая роль');
+
+    const myRole = await orgRoleFor(String(body.organization_id), user.id);
+    if (myRole !== 'owner' && myRole !== 'admin') return HTTP.forbidden('Роли назначают владелец или администратор организации', 'NO_CAPABILITY');
+
+    const updated = await withTransaction(async (c) =>
+      c.query(
+        `update public.organization_members set role = $3
+          where organization_id = $1 and user_id = $2::uuid and status in ('active','invited') returning id`,
+        [String(body.organization_id), String(body.user_id), body.role]
+      )
+    );
+    if (updated.rowCount === 0) return HTTP.notFound('Участник не найден');
+    await logAudit(user.id, 'organization.set_role', 'organization', String(body.organization_id), { user_id: body.user_id, role: body.role });
+    return ok({ message: 'Роль участника обновлена' });
+  });
+}
+
+// Отзыв доступа участника: статус removed, история действий сохраняется (§4)
+export async function DELETE(req: Request) {
+  return apiHandler(req, { mutate: true }, async () => {
+    const user = await currentUser();
+    if (!user) return HTTP.unauthorized();
+    const body = (await req.json().catch(() => null)) as { organization_id?: string; user_id?: string } | null;
+    if (!body?.organization_id || !body?.user_id) return HTTP.badRequest('Требуются organization_id и user_id');
+
+    const myRole = await orgRoleFor(String(body.organization_id), user.id);
+    if (myRole !== 'owner' && myRole !== 'admin') return HTTP.forbidden('Доступ отзывает владелец или администратор организации', 'NO_CAPABILITY');
+    if (body.user_id === user.id) return HTTP.badRequest('Нельзя отозвать собственный доступ');
+
+    const revoked = await withTransaction(async (c) =>
+      c.query(
+        `update public.organization_members set status = 'removed'
+          where organization_id = $1 and user_id = $2::uuid and status <> 'removed' returning id`,
+        [String(body.organization_id), String(body.user_id)]
+      )
+    );
+    if (revoked.rowCount === 0) return HTTP.notFound('Участник не найден');
+    await logAudit(user.id, 'organization.revoke_member', 'organization', String(body.organization_id), { user_id: body.user_id });
+    return ok({ message: 'Доступ участника отозван. История его действий сохранена.' });
   });
 }

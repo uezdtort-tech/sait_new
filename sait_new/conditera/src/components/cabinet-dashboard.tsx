@@ -12,6 +12,7 @@ import { ReorderButton, type ReorderItem } from '@/components/reorder-button';
 import { OrderServiceEco } from '@/components/order-service-eco';
 import { MomentsPanel } from '@/components/moments-panel';
 import { OrganizationPanel } from '@/components/organization-panel';
+import { WorkshopDashboard } from '@/components/workshop-dashboard';
 
 type CabinetUser = { name: string; roles: string[]; activeRole: string; permissions: string[] };
 type Order = {
@@ -22,6 +23,8 @@ type Order = {
   proposal?: { price_minor: number; lead_note: string | null; terms: string; message: string | null; status: string; created_at: string } | null;
   items?: ReorderItem[] | null;
   has_review?: boolean;
+  org_id?: string | null; org_name?: string | null;
+  assigned_user_id?: string | null; assigned_name?: string | null;
 };
 
 const STATUS_LABELS: Record<string, string> = {
@@ -257,6 +260,8 @@ export function CabinetDashboard({ user, orders, loyaltyPoints, myProductsCount,
       <MomentsPanel />
 
       <OrganizationPanel />
+
+      <WorkshopDashboard />
     </div>
   );
 }

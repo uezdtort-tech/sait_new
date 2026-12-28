@@ -48,8 +48,8 @@ export async function POST(req: Request) {
       // Повторная серверная проверка позиций: только реальные одобренные товары, цена — из БД
       const productIds = [...new Set(body.items.map((i) => String(i.productId)))];
       const dbProducts = await withTransaction(async (c) => {
-        const res = await c.query<{ id: string; title: string; price_minor: string; conditer_id: string; conditer_name: string; is_active: boolean; moderation_state: string }>(
-          `select p.id, p.title, p.price_minor, p.conditer_id, pr.display_name as conditer_name, p.is_active, p.moderation_state
+        const res = await c.query<{ id: string; title: string; price_minor: string; conditer_id: string; conditer_name: string; org_id: string | null; is_active: boolean; moderation_state: string }>(
+          `select p.id, p.title, p.price_minor, p.conditer_id, pr.display_name as conditer_name, p.org_id, p.is_active, p.moderation_state
            from public.products p join public.profiles pr on pr.id = p.conditer_id
            where p.id = any($1::uuid[])`,
           [productIds]
@@ -74,6 +74,13 @@ export async function POST(req: Request) {
       const conditerId = conditerIds.values().next().value;
       if (!conditerId) return HTTP.badRequest('Не определён исполнитель заказа', 'NO_CONDITER');
       if (conditerId === user.id) return HTTP.badRequest('Нельзя заказать у самого себя', 'SELF_ORDER');
+      // Организация-продавец: товары одного кондитера могут принадлежать только одной организации;
+      // заказ организации получает org_id — источник истины принадлежности (§4)
+      const orgIds = new Set([...byId.values()].map((p) => p.org_id).filter((v): v is string => Boolean(v)));
+      if (orgIds.size > 1) {
+        return HTTP.badRequest('В одном заказе — изделия одной организации. Оформите отдельно.', 'MULTIPLE_ORGS');
+      }
+      const orderOrgId = orgIds.values().next().value ?? null;
 
       // Денежная арифметика в целых копейках (Этап D): int4 цена × целое qty, граница точности 2^53
       const totalMinor = body.items.reduce((sum, item) => {
@@ -83,9 +90,9 @@ export async function POST(req: Request) {
 
       const created = await withTransaction(async (c): Promise<{ orderId: string; orderNumber?: string; duplicated?: boolean }> => {
         const orderRes = await c.query<{ id: string; order_number: string }>(
-          `insert into public.orders(id, client_id, conditer_id, status, total_minor, delivery_method, delivery_address,
+          `insert into public.orders(id, client_id, conditer_id, org_id, status, total_minor, delivery_method, delivery_address,
              delivery_at, contact_name, contact_phone, comment, payment_method_hint, idempotency_key, order_number)
-           values (gen_random_uuid(), $1, $2, 'new', $3, $4, $5::jsonb, $6, $7, $8, $9, $10, $11,
+           values (gen_random_uuid(), $1, $2, $12, 'new', $3, $4, $5::jsonb, $6, $7, $8, $9, $10, $11,
              'UK-' || to_char(now(), 'YYYY') || '-' || lpad(nextval('public.orders_number_seq')::text, 4, '0'))
            on conflict (idempotency_key) do nothing
            returning id, order_number`,
@@ -94,7 +101,7 @@ export async function POST(req: Request) {
             body.delivery_address ? JSON.stringify(body.delivery_address) : null,
             body.delivery_at || null,
             body.contact_name.trim(), body.contact_phone.trim(), body.comment?.trim() || null,
-            body.payment_method_hint, idempotencyKey,
+            body.payment_method_hint, idempotencyKey, orderOrgId,
           ]
         );
         let orderId = orderRes.rows[0]?.id;
@@ -195,10 +202,18 @@ export async function GET(req: Request) {
                where oi.order_id = o.id) as items,
               -- Отзыв уже оставлен покупателем: UI показывает «Отзыв оставлен» вместо формы,
               -- повторная отправка не создаёт дубль (уникальность проверяется и в API)
-              exists (select 1 from public.reviews r where r.order_id = o.id) as has_review
+              exists (select 1 from public.reviews r where r.order_id = o.id) as has_review,
+              -- Организационная модель (§4): заказы организации-продавца видны участникам
+              -- с orders_view; org-контекст нужен UI для фильтров и назначения ответственного
+              o.org_id,
+              (select org.display_name from public.organizations org where org.id = o.org_id) as org_name,
+              o.assigned_user_id,
+              (select ap.display_name from public.profiles ap where ap.id = o.assigned_user_id) as assigned_name
        from public.orders o
        join public.profiles pr on pr.id = case when o.client_id = $1 then o.conditer_id else o.client_id end
-       where o.client_id = $1 or o.conditer_id = $1
+       where o.client_id = $1
+          or o.conditer_id = $1
+          or (o.org_id is not null and public.org_member_can(o.org_id, $1::uuid, 'orders_view'))
        order by o.created_at desc limit 100`,
       [user.id]
     ));

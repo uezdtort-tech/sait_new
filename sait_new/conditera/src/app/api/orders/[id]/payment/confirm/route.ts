@@ -2,26 +2,31 @@
 // Это единственный переход к производству. Повторный вызов не создаёт второй заказ и не меняет статус.
 import { randomUUID } from 'node:crypto';
 import { withTransaction, queryOne } from '@/lib/db';
+import { orgRoleFor } from '@/lib/org-access';
 import { apiHandler, currentUser, HTTP, ok, ApiFailure } from '@/lib/http';
 
 export async function POST(req: Request, ctx: { params: Promise<{ id: string }> }) {
   return apiHandler(req, { mutate: true }, async () => {
     const user = await currentUser();
     if (!user) return HTTP.unauthorized();
-    if (!user.permissions.includes('orders.confirm_payment')) {
-      return HTTP.forbidden('Подтверждение оплаты доступно исполнителю с правом orders.confirm_payment');
-    }
     const { id } = await ctx.params;
     const body = await req.json().catch(() => null);
     const note = typeof body?.note === 'string' ? body.note.trim() : '';
 
-    const order = await queryOne<{ id: string; client_id: string; conditer_id: string; status: string; total_minor: string }>(
-      `select id, client_id, conditer_id, status, total_minor from public.orders where id = $1`,
+    const order = await queryOne<{ id: string; client_id: string; conditer_id: string; org_id: string | null; status: string; total_minor: string }>(
+      `select id, client_id, conditer_id, org_id, status, total_minor from public.orders where id = $1`,
       [id]
     );
     if (!order) return HTTP.notFound('Заказ не найден');
-    if (order.conditer_id !== user.id) {
-      return HTTP.forbidden('Подтвердить получение оплаты может только кондитер этого заказа', 'WRONG_PARTY');
+    // Деньги подтверждает уполномоченный: владелец-кондитер с платформенным правом
+    // orders.confirm_payment ИЛИ участник организации-продавца уровня manager+ (§3:
+    // менеджер обрабатывает заказы; исполнитель — только производственные операции)
+    const orgRole = order.org_id ? await orgRoleFor(order.org_id, user.id) : null;
+    const moneyAllowed =
+      (order.conditer_id === user.id && user.permissions.includes('orders.confirm_payment')) ||
+      (orgRole !== null && ['owner', 'admin', 'manager'].includes(orgRole));
+    if (!moneyAllowed) {
+      return HTTP.forbidden('Подтвердить получение оплаты может кондитер этого заказа или менеджер/администратор организации-продавца', 'WRONG_PARTY');
     }
     if (order.status !== 'payment_reported') {
       return HTTP.conflict('Заказ не в состоянии «заявлен перевод»', 'ORDER_STATE_CONFLICT', { current_state: order.status });

@@ -3,6 +3,7 @@
 import { withTransaction, queryOne, query } from '@/lib/db';
 import { apiHandler, currentUser, HTTP, ok } from '@/lib/http';
 import { can, logAudit } from '@/lib/rbac';
+import { conditerAccess, conditerViewAccess } from '@/lib/org-access';
 
 const OPENABLE_FROM = new Set(['payment_confirmed', 'in_progress', 'ready', 'delivering', 'completed']);
 
@@ -16,12 +17,15 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
     const reason = typeof body?.reason === 'string' ? body.reason.trim() : '';
     if (reason.length < 10) return HTTP.badRequest('Опишите проблему подробнее (минимум 10 символов)');
 
-    const order = await queryOne<{ id: string; client_id: string; conditer_id: string; status: string }>(
-      `select id, client_id, conditer_id, status from public.orders where id = $1`,
+    const order = await queryOne<{ id: string; client_id: string; conditer_id: string; org_id: string | null; status: string }>(
+      `select id, client_id, conditer_id, org_id, status from public.orders where id = $1`,
       [id]
     );
     if (!order) return HTTP.notFound('Заказ не найден');
-    if (order.client_id !== user.id && order.conditer_id !== user.id) {
+    // Стороны заказа или участник организации-продавца с orders_act (§3, §6)
+    const isClient = order.client_id === user.id;
+    const sellerAccess = isClient ? null : await conditerAccess(order, user.id);
+    if (!isClient && !sellerAccess) {
       return HTTP.forbidden('Спор может открыть только участник заказа', 'WRONG_PARTY');
     }
     if (!OPENABLE_FROM.has(order.status)) {
@@ -76,12 +80,14 @@ export async function GET(req: Request, ctx: { params: Promise<{ id: string }> }
     const user = await currentUser();
     if (!user) return HTTP.unauthorized();
     const { id } = await ctx.params;
-    const order = await queryOne<{ client_id: string; conditer_id: string }>(
-      `select client_id, conditer_id from public.orders where id = $1`,
+    const order = await queryOne<{ client_id: string; conditer_id: string; org_id: string | null }>(
+      `select client_id, conditer_id, org_id from public.orders where id = $1`,
       [id]
     );
     if (!order) return HTTP.notFound('Заказ не найден');
-    if (order.client_id !== user.id && order.conditer_id !== user.id && !can(user, 'admin.panel')) {
+    // Участник организации-продавца видит спор по своим полномочиям (наблюдатель — тоже, §3)
+    const orgViewer = order.org_id ? await conditerViewAccess(order, user.id) : null;
+    if (order.client_id !== user.id && order.conditer_id !== user.id && !orgViewer && !can(user, 'admin.panel')) {
       return HTTP.forbidden('Доступ только для участников заказа', 'WRONG_PARTY');
     }
     const disputes = await query(
