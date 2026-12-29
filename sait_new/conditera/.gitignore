@@ -40,3 +40,12 @@ runtime/pgdata-staging/
 # локальные pg_dump-копии, создаваемые deploy/windows/backup.ps1 на целевой машине
 deploy/backups/
 backups/*.dump
+
+# Резервные копии рабочей БД (могут содержать ПДн и криптометериалы сессий) —
+# в Git не попадают: живой дамп остаётся только на диске (runtime/backups/ и
+# backups/conditera-latest.sql.gz). Единственный git-отслеживаемый дамп —
+# ОБЕЗЛИЧЕННОЕ семя preview (backups/preview-seed.sql.gz, создаётся
+# scripts/dev/anonymize-preview-dump.mjs) для восстановления после пересоздания
+# песочницы. Политика: scripts/dev/anonymize-preview-dump.mjs --help-comment.
+backups/*.sql.gz
+!backups/preview-seed.sql.gz

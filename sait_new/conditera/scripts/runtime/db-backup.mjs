@@ -1,7 +1,10 @@
 #!/usr/bin/env node
 // Логический дамп БД conditera: pg_dump → gzip → runtime/backups/<ts>.sql.gz.
-// Вторая копия — git-отслеживаемая /home/z/my-project/backups/conditera-latest.sql.gz:
-// единственный носитель, который переживает пересоздание песочницы (runtime/ — вне git).
+// Вторая копия — backups/conditera-latest.sql.gz (ЛОКАЛЬНАЯ, вне Git с 2026-12-29:
+// дампы рабочей БД содержат ПДн и криптометериалы сессий и в Git не попадают —
+// см. .gitignore и scripts/dev/anonymize-preview-dump.mjs).
+// Носитель данных для восстановления после пересоздания песочницы — ОБЕЗЛИЧЕННОЕ
+// семя backups/preview-seed.sql.gz (git-отслеживаемое), fallback в db-restore.mjs.
 // Ротация: в runtime/backups остаются последние KEEP дампов.
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, readdirSync, copyFileSync, unlinkSync, statSync, existsSync } from 'node:fs';

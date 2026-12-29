@@ -25,6 +25,11 @@ function pickSource() {
   }
   const repoCopy = resolve(PROJECT_ROOT, 'backups', 'conditera-latest.sql.gz');
   if (existsSync(repoCopy)) return repoCopy;
+  // Финальный fallback — ОБЕЗЛИЧЕННОЕ семя preview (единственный дамп в Git;
+  // создаётся scripts/dev/anonymize-preview-dump.mjs). Живёт в репозитории и
+  // переживает пересоздание песочницы: рабочие дампы с ПДн в Git не хранятся.
+  const previewSeed = resolve(PROJECT_ROOT, 'backups', 'preview-seed.sql.gz');
+  if (existsSync(previewSeed)) return previewSeed;
   return null;
 }
 
