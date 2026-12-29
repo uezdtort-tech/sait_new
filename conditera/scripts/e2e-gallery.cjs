@@ -3,15 +3,16 @@
 const { chromium } = require('playwright');
 const { execFileSync } = require('node:child_process');
 const { Client } = require('pg');
+const { adminConnString } = require('./runtime/db-conn.cjs');
 
-const BASE = 'http://127.0.0.1:3000';
+const BASE = process.env.BASE || 'http://127.0.0.1:3000';
 const OUT = '/home/z/my-project/download/preview';
 const TITLE = 'Морковный торт с финиками';
 
 const fail = (m) => { console.error(`[FAIL] ${m}`); process.exitCode = 1; };
 
 async function pg() {
-  const c = new Client({ connectionString: 'postgresql://postgres:postgres@127.0.0.1:5432/conditera' });
+  const c = new Client({ connectionString: adminConnString() });
   await c.connect();
   return c;
 }
@@ -53,7 +54,8 @@ async function pg() {
   await page.click('text=+ Новая карточка');
   const form = page.locator('form:has(fieldset)');
   await form.locator('input').nth(0).fill(TITLE);
-  await form.locator('select').selectOption({ index: 1 });
+  // в форме два select: #cc-kind (тип карточки) и #cc-cat (категория) — выбираем категорию явно
+  await form.locator('select#cc-cat').selectOption({ index: 1 });
   await form.locator('input[type="number"]').nth(0).fill('1900');
   await form.locator('input[type="number"]').nth(1).fill('1200');
   await form.locator('textarea').fill('Морковные коржи, крем на финиковом сиропе, без рафинированного сахара.');

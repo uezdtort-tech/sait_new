@@ -3,13 +3,14 @@
 // восстановление пароля через вкладку. Скриншоты → download/preview/.
 const { chromium } = require('playwright');
 const { Client } = require('pg');
+const { adminConnString } = require('./runtime/db-conn.cjs');
 
-const BASE = 'http://127.0.0.1:3000';
+const BASE = process.env.BASE || 'http://127.0.0.1:3000';
 const OUT = '/home/z/my-project/download/preview';
 const fail = (m) => { console.error(`[FAIL] ${m}`); process.exitCode = 1; };
 
 async function pgCleanup() {
-  const c = new Client({ connectionString: 'postgresql://postgres:postgres@127.0.0.1:5432/conditera' });
+  const c = new Client({ connectionString: adminConnString() });
   await c.connect();
   await c.query(`delete from public.audit_log where actor_user_id in (select id from auth.users where email like '%auth-e2e%')`);
   await c.query(`delete from public.notification_deliveries where recipient_user_id in (select id from auth.users where email like '%auth-e2e%')`);

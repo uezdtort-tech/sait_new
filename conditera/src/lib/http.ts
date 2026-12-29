@@ -85,9 +85,15 @@ export async function apiHandler(
       return HTTP.forbidden('CSRF-токен отсутствует или неверен', 'CSRF_INVALID');
     }
     if (opts.rate) {
-      const { allowed, retryAfterSec } = rateLimit(opts.rate.key, opts.rate.limit, opts.rate.windowMs);
-      if (!allowed) {
-        return fail('RATE_LIMITED', `Слишком много запросов, повторите через ${retryAfterSec} с`, 429, { retry_after: retryAfterSec });
+      // CONDITERA_E2E=1 — только для E2E/тестового контура (в production .env.docker НЕ задаётся):
+      // последовательные сценарии делают десятки входов с одного IP и упираются в лимиты.
+      if (process.env.CONDITERA_E2E === '1') {
+        // rate limiting отключён явно и только в тестовом контуре
+      } else {
+        const { allowed, retryAfterSec } = rateLimit(opts.rate.key, opts.rate.limit, opts.rate.windowMs);
+        if (!allowed) {
+          return fail('RATE_LIMITED', `Слишком много запросов, повторите через ${retryAfterSec} с`, 429, { retry_after: retryAfterSec });
+        }
       }
     }
     return await handler();

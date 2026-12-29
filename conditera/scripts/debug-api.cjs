@@ -1,5 +1,6 @@
+const { adminConnString } = require('./runtime/db-conn.cjs');
 // Отладка API: вход кондитером → upload → создание карточки. Печать полных ответов.
-const BASE = 'http://127.0.0.1:3000';
+const BASE = process.env.BASE || 'http://127.0.0.1:3000';
 
 (async () => {
   const csrfRes = await fetch(`${BASE}/api/csrf`);
@@ -35,7 +36,7 @@ const BASE = 'http://127.0.0.1:3000';
 
   // создание карточки: 3 фото, аллергены, сахарозаменители; категория — из БД (отдельного API нет)
   const { Client } = require('pg');
-  const pc = new Client({ connectionString: 'postgresql://postgres:postgres@127.0.0.1:5432/conditera' });
+  const pc = new Client({ connectionString: adminConnString() });
   await pc.connect();
   const cat = await pc.query(`select id from public.categories where is_active = true and parent_id is not null order by title limit 1`);
   const categoryId = cat.rows[0]?.id;

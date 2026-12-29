@@ -1,8 +1,9 @@
 // E2E новых функций: выбор города, споры, Personal Moments, организации.
 // Проверка честных серверных ответов и границ доступа (ТЗ §22 приёмка).
 const { Client } = require('pg');
+const { adminConnString } = require('./runtime/db-conn.cjs');
 
-const BASE = 'http://127.0.0.1:3000';
+const BASE = process.env.BASE || 'http://127.0.0.1:3000';
 let failures = 0;
 const ok = (m) => console.log(`  ✓ ${m}`);
 const fail = (m) => { console.error(`  ✗ ${m}`); failures += 1; };
@@ -55,7 +56,7 @@ async function adminT() {
 }
 
 async function cleanup() {
-  const pg = new Client({ connectionString: 'postgresql://postgres:postgres@127.0.0.1:5432/conditera' });
+  const pg = new Client({ connectionString: adminConnString() });
   await pg.connect();
   for (const email of ['feat-a@conditera.ru', 'feat-b@conditera.ru']) {
     const uid = (await pg.query(`select id from auth.users where email = $1`, [email])).rows[0]?.id;
@@ -89,7 +90,7 @@ async function cleanup() {
 
 async function main() {
   await cleanup();
-  const pg = new Client({ connectionString: 'postgresql://postgres:postgres@127.0.0.1:5432/conditera' });
+  const pg = new Client({ connectionString: adminConnString() });
   await pg.connect();
 
   console.log('--- 1. Выбор города ---');

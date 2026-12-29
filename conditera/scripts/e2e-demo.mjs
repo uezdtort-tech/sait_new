@@ -6,7 +6,7 @@
 import { execFileSync } from 'node:child_process';
 import { writeFileSync, readFileSync } from 'node:fs';
 
-const BASE = 'http://127.0.0.1:3000';
+const BASE = process.env.BASE || 'http://127.0.0.1:3000';
 let failures = 0;
 
 function http(method, path, { body, cookieFile, headers = {} } = {}) {
@@ -136,11 +136,59 @@ const userAi = http('POST', '/api/assistant', { body: { message: 'где мой 
 assert('ассистент показывает статус заказа владельцу', userAi.ok === true && userAi.data?.reply?.includes('завершён'), JSON.stringify(userAi).slice(0, 300));
 
 console.log('— Этап 10: события и уведомления');
-const ev = execFileSync('/home/z/my-project/conditera/runtime/pg/bin/psql', ['-h', '127.0.0.1', '-U', 'postgres', '-d', 'conditera', '-tAc',
+const cfg = (await import('./runtime/env.mjs')).dbConfig();
+const ev = execFileSync(`${cfg.pgBin}/psql`, ['-h', cfg.host, '-p', String(cfg.port), '-U', cfg.user, '-d', cfg.database, '-tAc',
   `select count(*) from public.outbox_events where payload->>'order_id' = '${orderId}'`], { encoding: 'utf8' }).trim();
 assert('outbox-события заказа записаны', Number(ev) >= 5, `count=${ev}`);
-const notif = http('GET', '/api/notifications', { cookieFile: conditerCookie });
-assert('уведомления кондитеру сгенерированы worker-ом', notif.ok === true && notif.data?.notifications?.length > 0, `len=${notif.data?.notifications?.length}`);
+// worker обрабатывает очередь с интервалом 5с — допускаем ожидание до 10с (детерминизм прогона)
+let notifOk = false, notifLen = 0;
+for (let i = 0; i < 5; i++) {
+  const notif = http('GET', '/api/notifications', { cookieFile: conditerCookie });
+  notifLen = notif.data?.notifications?.length ?? 0;
+  if (notif.ok === true && notifLen > 0) { notifOk = true; break; }
+  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 2000);
+}
+assert('уведомления кондитеру сгенерированы worker-ом', notifOk, `len=${notifLen}`);
+
+// --- Очистка за тестом: клиент сценария и его данные не остаются в контуре ---
+const cfg2 = cfg;
+const uidQ = `(select id from auth.users where email = '${clientEmail}')`;
+const oidQ = `(select id from public.orders where client_id = ${uidQ})`;
+const cleanupQueries = [
+  // AI-контур (ассистент использовался на этапе 9)
+  `delete from public.ai_tool_calls where user_id = ${uidQ}`,
+  `delete from public.ai_messages where conversation_id in (select id from public.ai_conversations where owner_user_id = ${uidQ})`,
+  `delete from public.ai_feedback where user_id = ${uidQ}`,
+  `delete from public.ai_conversations where owner_user_id = ${uidQ}`,
+  // Бизнес-данные клиента
+  `delete from public.audit_log where actor_user_id = ${uidQ}`,
+  `delete from public.order_status_history where order_id in ${oidQ}`,
+  `delete from public.financial_ledger_entries where order_id in ${oidQ}`,
+  `delete from public.reviews where order_id in ${oidQ}`,
+  `delete from public.direct_settlements where order_id in ${oidQ}`,
+  `delete from public.order_items where order_id in ${oidQ}`,
+  `delete from public.orders where client_id = ${uidQ}`,
+  `delete from public.favorites where user_id = ${uidQ}`,
+  `delete from public.loyalty_transactions where account_id in (select id from public.loyalty_accounts where user_id = ${uidQ})`,
+  `delete from public.loyalty_accounts where user_id = ${uidQ}`,
+  `delete from public.notification_deliveries where recipient_user_id = ${uidQ}`,
+  `delete from public.in_app_notifications where user_id = ${uidQ}`,
+  `delete from public.notification_preferences where user_id = ${uidQ}`,
+  `delete from public.outbox_events where payload->>'client_id' = ${uidQ}::text or payload->>'user_id' = ${uidQ}::text`,
+  `delete from public.profiles where id = ${uidQ}`,
+  `delete from public.user_roles where user_id = ${uidQ}`,
+  `delete from auth.refresh_tokens where user_id = ${uidQ}`,
+  `delete from auth.sessions where user_id = ${uidQ}`,
+  `delete from auth.identities where user_id = ${uidQ}`,
+  `delete from auth.users where id = ${uidQ}`,
+];
+let cleanupLeft = 0;
+for (const sql of cleanupQueries) {
+  try { execFileSync(`${cfg2.pgBin}/psql`, ['-h', cfg2.host, '-p', String(cfg2.port), '-U', cfg2.user, '-d', cfg2.database, '-tAc', sql], { encoding: 'utf8' }); } catch { cleanupLeft++; }
+}
+const leftover = execFileSync(`${cfg2.pgBin}/psql`, ['-h', cfg2.host, '-p', String(cfg2.port), '-U', cfg2.user, '-d', cfg2.database, '-tAc',
+  `select count(*) from auth.users where email = '${clientEmail}'`], { encoding: 'utf8' }).trim();
+assert('очистка за тестом: клиент сценария удалён из БД', leftover === '0' && cleanupLeft === 0, `leftover=${leftover}, err=${cleanupLeft}`);
 
 console.log(failures === 0 ? '\nE2E СЦЕНАРИЙ ПРОЙДЕН ПОЛНОСТЬЮ' : `\nПРОВАЛОВ: ${failures}`);
 process.exit(failures === 0 ? 0 : 1);

@@ -10,9 +10,10 @@
 // В конце возвращает сервер без тестовых секретов.
 const { chromium } = require('playwright');
 const { Client } = require('pg');
+const { adminConnString } = require('./runtime/db-conn.cjs');
 const { spawn, execSync } = require('node:child_process');
 
-const BASE = 'http://127.0.0.1:3000';
+const BASE = process.env.BASE || 'http://127.0.0.1:3000';
 const MOCK_PORT = 3099;
 const OUT = '/home/z/my-project/download/preview';
 const ROOT = '/home/z/my-project/conditera';
@@ -20,7 +21,7 @@ const fail = (m) => { console.error(`[FAIL] ${m}`); process.exitCode = 1; };
 
 // ---------- БД ----------
 async function pg() {
-  const c = new Client({ connectionString: 'postgresql://postgres:postgres@127.0.0.1:5432/conditera' });
+  const c = new Client({ connectionString: adminConnString() });
   await c.connect();
   return c;
 }
@@ -69,7 +70,7 @@ async function configMock(profile, nonceMode = 'good') {
 
 // Очистка vk-пользователя за тестом (vk-test@mail.ru) — не оставляем запись после прогона
 async function cleanupOauth() {
-  const c = new Client({ connectionString: 'postgresql://postgres:postgres@127.0.0.1:5432/conditera' });
+  const c = new Client({ connectionString: adminConnString() });
   await c.connect();
   // все тестовые oauth-пользователи: Яндекс (olya-test), VK (vk-test), Google (google-test)
   const uids = (await c.query(`select id from auth.users where email in ('olya-test@yandex.ru','vk-test@mail.ru','google-test@gmail.com')`)).rows.map((r) => r.id);

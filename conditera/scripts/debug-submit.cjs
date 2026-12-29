@@ -1,6 +1,6 @@
 // Минимальная отладка сабмита формы карточки: слушаем консоль, pageerror, все запросы.
 const { chromium } = require('playwright');
-const BASE = 'http://127.0.0.1:3000';
+const BASE = process.env.BASE || 'http://127.0.0.1:3000';
 
 (async () => {
   const browser = await chromium.launch();

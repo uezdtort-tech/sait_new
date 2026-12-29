@@ -3,7 +3,8 @@
 // история доступна после re-login (данные из БД).
 const { chromium } = require('playwright');
 
-const BASE = 'http://127.0.0.1:3000';
+const { adminConnString } = require('./runtime/db-conn.cjs');
+const BASE = process.env.BASE || 'http://127.0.0.1:3000';
 const SUBJ = `Тест чата e2e ${Date.now()}`;
 let failures = 0;
 const ok = (m) => console.log(`  ✓ ${m}`);
@@ -43,7 +44,13 @@ async function main() {
   await client.getByLabel('Описание обращения').fill('Здравствуйте! Заказ №123 — уточните дату доставки.');
   await client.getByRole('button', { name: 'Создать' }).click();
   check(await client.waitForSelector('text=Обращение создано', { timeout: 8000 }).then(() => true).catch(() => false), 'обращение создано (toast)');
-  const listHasThread = await client.locator('aside', { hasText: 'Мои обращения' }).getByText(SUBJ, { exact: false }).count();
+  // список обращений обновляется асинхронно после создания — ждём появление треда, а не мгновенный count
+  let listHasThread = 0;
+  for (let i = 0; i < 10; i++) {
+    listHasThread = await client.locator('aside', { hasText: 'Мои обращения' }).getByText(SUBJ, { exact: false }).count();
+    if (listHasThread >= 1) break;
+    await client.waitForTimeout(1000);
+  }
   check(listHasThread >= 1, 'тред появился в списке обращений');
   check(await client.waitForSelector('text=уточните дату доставки', { timeout: 8000 }).then(() => true).catch(() => false), 'первое сообщение видно (история из БД)');
   const connected = await client.waitForSelector('text=подключено', { timeout: 20000 }).then(() => true).catch(() => false);
@@ -83,7 +90,7 @@ async function main() {
 
   console.log('--- 5. Сообщения реально в БД ---');
   const { Client } = require('pg');
-  const c = new Client({ connectionString: 'postgresql://postgres:postgres@127.0.0.1:5432/conditera' });
+  const c = new Client({ connectionString: adminConnString() });
   await c.connect();
   const rows = await c.query(`select count(*)::int as n from public.chat_messages m join public.chat_threads t on t.id = m.thread_id where t.subject = $1`, [SUBJ]);
   check(rows.rows[0].n >= 3, `в БД сохранено сообщений: ${rows.rows[0].n} (≥3)`);

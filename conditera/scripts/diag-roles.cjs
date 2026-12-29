@@ -1,7 +1,8 @@
 // Разовая диагностика ролей/расширений (без вывода секретов)
 const { Client } = require('pg');
+const { adminConnString } = require('./runtime/db-conn.cjs');
 (async () => {
-  const c = new Client({ connectionString: 'postgresql://postgres:postgres@127.0.0.1:5432/conditera' });
+  const c = new Client({ connectionString: adminConnString() });
   await c.connect();
   const r = await c.query("select rolname, rolsuper, rolbypassrls, rolcanlogin from pg_roles where rolname in ('authenticated','anon','service_role','postgres','conditera_app') order by 1");
   console.table(r.rows);

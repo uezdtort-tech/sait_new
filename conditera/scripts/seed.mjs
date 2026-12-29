@@ -7,24 +7,22 @@ import { resolve } from 'node:path';
 import { createHash } from 'node:crypto';
 import { Client } from 'pg';
 import bcrypt from 'bcryptjs';
+import { loadEnv } from './runtime/env.mjs';
 
 const ROOT = resolve(import.meta.dirname, '..');
 
-// ---- env ----
-const env = {};
-const envPath = resolve(ROOT, '.env.local');
-if (existsSync(envPath)) {
-  for (const line of readFileSync(envPath, 'utf8').split('\n')) {
-    const m = line.match(/^([A-Z0-9_]+)=(.*)$/);
-    if (m) env[m[1]] = m[2];
-  }
-}
+// ---- env: единый загрузчик (process env приоритетнее .env.local, пароль из окружения) ----
+const env = loadEnv();
 
 const DEMO_PASSWORD = 'Demo1234!';
 
 // Контур сида = контур миграций: conditera_migrator, если роль уже существует
 async function connectSeed() {
-  const base = `postgresql://${env.PGSUPERUSER || 'postgres'}@${env.PGHOST || '127.0.0.1'}:${env.PGPORT || 5432}/${env.PGDATABASE || 'conditera'}`;
+  const password = env.PGPASSWORD || env.POSTGRES_PASSWORD || '';
+  const auth = password
+    ? `${encodeURIComponent(env.PGSUPERUSER || 'postgres')}:${encodeURIComponent(password)}@`
+    : `${encodeURIComponent(env.PGSUPERUSER || 'postgres')}@`;
+  const base = `postgresql://${auth}${env.PGHOST || '127.0.0.1'}:${env.PGPORT || 5432}/${env.PGDATABASE || 'conditera'}`;
   const admin = new Client({ connectionString: base });
   await admin.connect();
   const hasRole = (await admin.query(`select to_regrole('conditera_migrator') is not null as ok`)).rows[0].ok;

@@ -3,7 +3,8 @@
 // админ: пользователи/роли, словарь, аудит; цветовые схемы и тёмная тема.
 const { chromium } = require('playwright');
 
-const BASE = 'http://127.0.0.1:3000';
+const { adminConnString } = require('./runtime/db-conn.cjs');
+const BASE = process.env.BASE || 'http://127.0.0.1:3000';
 const OUT = '/tmp/e2e-builder';
 require('fs').mkdirSync(OUT, { recursive: true });
 let failures = 0;
@@ -11,7 +12,7 @@ let failures = 0;
 // Чистим тестовую учётку Евы (повторный прогон: 409 при регистрации)
 async function pgCleanup() {
   const { Client } = require('pg');
-  const c = new Client({ connectionString: 'postgresql://postgres:postgres@127.0.0.1:5432/conditera' });
+  const c = new Client({ connectionString: adminConnString() });
   await c.connect();
   const uids = (await c.query(`select id from auth.users where email like 'eva-%'`)).rows.map(r => r.id);
   for (const uid of uids) {
@@ -34,7 +35,7 @@ const check = (c, m) => (c ? ok(m) : fail(m));
 // Разовый pg-запрос для проверок фактического состояния данных
 async function pgOne(sql, params = []) {
   const { Client } = require('pg');
-  const c = new Client({ connectionString: 'postgresql://postgres:postgres@127.0.0.1:5432/conditera' });
+  const c = new Client({ connectionString: adminConnString() });
   await c.connect();
   const r = await c.query(sql, params);
   await c.end();
@@ -160,7 +161,8 @@ async function main() {
   await login(cond, 'anna@conditera.ru', 'Demo1234!');
   await cond.goto(`${BASE}/workshop`, { waitUntil: 'domcontentloaded' });
   await cond.waitForSelector('text=Заявки', { timeout: 15000 });
-  check(await cond.locator('text=День рождения мамы').first().isVisible().catch(() => false), 'заявка Евы видна в инбоксе мастерской');
+  // список заявок подгружается асинхронно — ждём именно элемент заявки, а не мгновенный isVisible
+  check(await cond.waitForSelector('text=День рождения мамы', { timeout: 10000 }).then(() => true).catch(() => false), 'заявка Евы видна в инбоксе мастерской');
   await cond.screenshot({ path: `${OUT}/02-workshop.png`, fullPage: true });
   await cond.locator('article', { hasText: 'День рождения мамы' }).getByRole('button').first().click();
   await cond.waitForSelector('text=Декор:', { timeout: 8000 });
@@ -314,7 +316,7 @@ async function main() {
 
   console.log('--- 6. БД: неизменность предложения и снимок заказа ---');
   const { Client } = require('pg');
-  const c = new Client({ connectionString: 'postgresql://postgres:postgres@127.0.0.1:5432/conditera' });
+  const c = new Client({ connectionString: adminConnString() });
   await c.connect();
   const proj = await c.query(`select id, status, estimate_minor, order_id from public.cake_projects where user_id = (select id from profiles where display_name = 'Ева Конструктор') order by created_at asc limit 1`);
   check(proj.rows[0]?.status === 'accepted', 'БД: проект accepted');

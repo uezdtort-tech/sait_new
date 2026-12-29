@@ -1,7 +1,8 @@
 // Диагностика RLS-видимости для conditera_app
 const { Client } = require('pg');
+const { adminConnString } = require('./runtime/db-conn.cjs');
 (async () => {
-  const c = new Client({ connectionString: 'postgresql://postgres:postgres@127.0.0.1:5432/conditera' });
+  const c = new Client({ connectionString: adminConnString() });
   await c.connect();
   const r = await c.query("select rolname, rolinherit, rolsuper, rolbypassrls from pg_roles where rolname in ('conditera_app','service_role')");
   console.table(r.rows);

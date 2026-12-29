@@ -4,9 +4,12 @@
 // Журнал каждой попытки — notification_deliveries с маскированным адресом и причиной отказа.
 // Идемпотентность: idempotency_key на delivery; повтор события не дублирует отправку.
 import { readFileSync, existsSync, appendFileSync, mkdirSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { Pool } from 'pg';
 
-const ROOT = '/home/z/my-project/conditera';
+// Корень проекта — от расположения файла (переносимость dev/Docker: в контейнере /app)
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 function envOf(name) {
   if (process.env[name]) return process.env[name];
   const p = `${ROOT}/.env.local`;
@@ -126,6 +129,13 @@ async function processEvent(ev) {
 
 async function notifyUser(userId, templateSlug, vars, category) {
   if (!userId) return 0;
+  // Пользователь может быть удалён после постановки события в очередь (удаление аккаунта,
+  // очистка E2E-контуром): без проверки запись in-app падает по FK и событие уходит в dead.
+  const userExists = await pool.query(`select 1 from auth.users where id = $1`, [userId]);
+  if (userExists.rowCount === 0) {
+    log(`получатель ${String(userId).slice(0, 8)}*** не найден (аккаунт удалён) — уведомление ${templateSlug} пропущено`);
+    return 0;
+  }
   let count = 0;
   const tpl = await pool.query(
     `select * from public.notification_templates where slug = $1 and locale = 'ru' and is_active = true order by version desc limit 1`,

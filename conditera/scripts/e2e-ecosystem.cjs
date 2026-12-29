@@ -1,7 +1,8 @@
 // E2E экосистемных блоков: сопутствующие товары, обслуживание по заказу (service-треды), эко-события.
 const { Client } = require('pg');
+const { adminConnString } = require('./runtime/db-conn.cjs');
 
-const BASE = 'http://127.0.0.1:3000';
+const BASE = process.env.BASE || 'http://127.0.0.1:3000';
 let failures = 0;
 const ok = (m) => console.log(`  ✓ ${m}`);
 const fail = (m) => { console.error(`  ✗ ${m}`); failures += 1; };
@@ -45,7 +46,7 @@ function api(t, method, path, body) {
 }
 
 async function cleanup() {
-  const pg = new Client({ connectionString: 'postgresql://postgres:postgres@127.0.0.1:5432/conditera' });
+  const pg = new Client({ connectionString: adminConnString() });
   await pg.connect();
   for (const email of ['eco-a@conditera.ru', 'eco-b@conditera.ru']) {
     const uid = (await pg.query(`select id from auth.users where email = $1`, [email])).rows[0]?.id;
@@ -76,7 +77,7 @@ async function cleanup() {
 
 async function main() {
   await cleanup();
-  const pg = new Client({ connectionString: 'postgresql://postgres:postgres@127.0.0.1:5432/conditera' });
+  const pg = new Client({ connectionString: adminConnString() });
   await pg.connect();
 
   console.log('--- 1. Сопутствующие товары на карточке ---');

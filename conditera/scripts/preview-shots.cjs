@@ -5,7 +5,7 @@ const { mkdirSync } = require('node:fs');
 const OUT = '/home/z/my-project/download/preview';
 mkdirSync(OUT, { recursive: true });
 
-const BASE = 'http://127.0.0.1:3000';
+const BASE = process.env.BASE || 'http://127.0.0.1:3000';
 
 (async () => {
   const browser = await chromium.launch();

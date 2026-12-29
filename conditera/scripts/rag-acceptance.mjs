@@ -6,15 +6,9 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync, existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 
-const ROOT = '/home/z/my-project/conditera';
-const env = {};
-const envPath = resolve(ROOT, '.env.local');
-if (existsSync(envPath)) {
-  for (const line of readFileSync(envPath, 'utf8').split('\n')) {
-    const m = line.match(/^([A-Z0-9_]+)=(.*)$/);
-    if (m) env[m[1]] = m[2];
-  }
-}
+const ROOT = resolve(import.meta.dirname, '..');
+import { dbConfig } from './runtime/env.mjs';
+const env = dbConfig();
 let failures = 0;
 function assert(name, cond, extra = '') {
   if (cond) console.log(`  ✔ ${name}`);
@@ -30,7 +24,8 @@ function http(method, path, { body, cookieFile, headers = {} } = {}) {
   return JSON.parse(execFileSync('curl', args, { encoding: 'utf8' }));
 }
 function psql(sql) {
-  return execFileSync(`${ROOT}/runtime/pg/bin/psql`, ['-h', '127.0.0.1', '-U', 'postgres', '-d', 'conditera', '-tAc', sql], { encoding: 'utf8' }).trim();
+  const cfg = dbConfig();
+  return execFileSync(`${ROOT}/runtime/pg/bin/psql`, ['-h', cfg.host, '-p', String(cfg.port), '-U', cfg.user, '-d', cfg.database, '-tAc', sql], { encoding: 'utf8' }).trim();
 }
 
 function csrf(file) {

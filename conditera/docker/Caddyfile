@@ -1,0 +1,30 @@
+# Conditera — Caddyfile целевого Docker-стека (docker/compose.yml).
+# Единая точка входа: 80/443 (TLS автоматически для домена; для localhost — HTTP).
+# Внутренние сервисы недоступны снаружи: только маршруты ниже.
+# SITE_ADDRESS задаётся в .env.docker: localhost (по умолчанию) или домен (conditera.ru).
+{
+	admin localhost:2019
+}
+
+{$SITE_ADDRESS} {
+	# Supabase runtime (GoTrue / PostgREST / Storage) через Kong
+	handle /auth/* {
+		reverse_proxy kong:8000
+	}
+	handle /rest/* {
+		reverse_proxy kong:8000
+	}
+	handle /storage/* {
+		reverse_proxy kong:8000
+	}
+
+	# Чат поддержки: socket.io только через Caddy (прямой :3030 закрыт)
+	handle /socket.io* {
+		reverse_proxy chat:3030
+	}
+
+	# Next.js приложение (страницы + /api)
+	handle {
+		reverse_proxy app:3000
+	}
+}

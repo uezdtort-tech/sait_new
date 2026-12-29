@@ -7,10 +7,11 @@
 //  - fail-closed: инстанс без CONDITERA_DEV_TOOLS — 503 без секрета, 401 с неверным;
 //  - Mini App: битая подпись initData → гость; корректная подпись (фейковый токен) → идентификация.
 const { chromium } = require('playwright');
+const { adminConnString } = require('./runtime/db-conn.cjs');
 const { createHmac } = require('node:crypto');
 const { spawn, execSync } = require('node:child_process');
 
-const BASE = 'http://127.0.0.1:3000';
+const BASE = process.env.BASE || 'http://127.0.0.1:3000';
 const DEV_SECRET = require('node:fs').readFileSync('/home/z/my-project/conditera/.env.local', 'utf8')
   .match(/^TELEGRAM_WEBHOOK_SECRET=(.+)$/m)?.[1]?.trim();
 if (!DEV_SECRET) { console.error('[FAIL] TELEGRAM_WEBHOOK_SECRET не найден в .env.local'); process.exit(1); }
@@ -73,7 +74,7 @@ async function main() {
   check(!!csrf && !!access, 'сессия client получена (куки есть)');
   // Товар из сида — прямым запросом к БД (публичный каталог — server-side SQL, API-список кабинетный)
   const { Client } = require('pg');
-  const pgc = new Client({ connectionString: 'postgresql://postgres:postgres@127.0.0.1:5432/conditera' });
+  const pgc = new Client({ connectionString: adminConnString() });
   await pgc.connect();
   const prodRow = await pgc.query(`select id from public.products where is_active = true and moderation_state = 'approved' order by created_at limit 1`);
   await pgc.end();

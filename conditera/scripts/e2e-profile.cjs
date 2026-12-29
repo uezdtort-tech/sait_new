@@ -2,8 +2,9 @@
 // личные данные, контакты/адрес, уведомления, аватар (загрузка/выдача/удаление), смена пароля.
 const { chromium } = require('playwright');
 const { Client } = require('pg');
+const { adminConnString } = require('./runtime/db-conn.cjs');
 
-const BASE = 'http://127.0.0.1:3000';
+const BASE = process.env.BASE || 'http://127.0.0.1:3000';
 let failures = 0;
 const ok = (m) => console.log(`  ✓ ${m}`);
 const fail = (m) => { console.error(`  ✗ ${m}`); failures += 1; };
@@ -31,7 +32,7 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
 // (причина наблюдаемых повторяющихся профилей). Удаляются только тестовые записи
 // prof-*@conditera.ru и имена Петра Профилева — реальные пользователи не затрагиваются.
 async function cleanupTestUsers(emailExact) {
-  const pg = new Client({ connectionString: 'postgresql://postgres:postgres@127.0.0.1:5432/conditera' });
+  const pg = new Client({ connectionString: adminConnString() });
   await pg.connect();
   const sel = emailExact
     ? `select id from auth.users where email = $1 or email like 'prof-%@conditera.ru'`

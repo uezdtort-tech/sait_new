@@ -10,14 +10,9 @@ const ROOT = resolve(import.meta.dirname, '..');
 // Локальная модель — та же функция, что и в src/lib/rag/embedding.ts (единый источник)
 const require2 = createRequire(resolve(ROOT, 'package.json'));
 // компиляция ts не нужна: воспроизводим алгоритм через tsx? Нет — повторяем его в JS (версия зафиксирована v1)
-const env = {};
-const envPath = resolve(ROOT, '.env.local');
-if (existsSync(envPath)) {
-  for (const line of readFileSync(envPath, 'utf8').split('\n')) {
-    const m = line.match(/^([A-Z0-9_]+)=(.*)$/);
-    if (m) env[m[1]] = m[2];
-  }
-}
+// Единый загрузчик env: process env приоритетнее .env.local (изоляция контуров)
+import { loadEnv } from './runtime/env.mjs';
+const env = loadEnv();
 
 const DIMS = 384;
 function normalize(text) {
@@ -60,7 +55,8 @@ function embed(text) {
 const MODEL = 'local-hash-ru';
 const VERSION = 'v1';
 
-const client = new Client({ connectionString: `postgresql://${env.PGSUPERUSER || 'postgres'}@${env.PGHOST || '127.0.0.1'}:${env.PGPORT || 5432}/${env.PGDATABASE || 'conditera'}` });
+import { dbConfig } from './runtime/env.mjs';
+const client = new Client({ connectionString: dbConfig().connectionString });
 await client.connect();
 
 const chunks = await client.query(

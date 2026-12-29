@@ -9,7 +9,8 @@
 // (другой кондитер не видит чужой заказ), идемпотентность заявки.
 const { chromium } = require('playwright');
 
-const BASE = 'http://127.0.0.1:3000';
+const { adminConnString } = require('./runtime/db-conn.cjs');
+const BASE = process.env.BASE || 'http://127.0.0.1:3000';
 const OUT = '/tmp/e2e-service';
 require('fs').mkdirSync(OUT, { recursive: true });
 let failures = 0;

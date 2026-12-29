@@ -3,8 +3,9 @@
 // целочисленные деньги (негативные суммы), RLS-границы, двойные бонусы.
 const { chromium } = require('playwright');
 const { Client } = require('pg');
+const { adminConnString } = require('./runtime/db-conn.cjs');
 
-const BASE = 'http://127.0.0.1:3000';
+const BASE = process.env.BASE || 'http://127.0.0.1:3000';
 const OUT = '/tmp/e2e-security';
 require('fs').mkdirSync(OUT, { recursive: true });
 let failures = 0;
@@ -60,7 +61,7 @@ async function main() {
   ok('пользователь B зарегистрирован (клиент)');
 
   console.log('--- 1. Эскалация прав через клиентские запросы ---');
-  const pg = new Client({ connectionString: 'postgresql://postgres:postgres@127.0.0.1:5432/conditera' });
+  const pg = new Client({ connectionString: adminConnString() });
   await pg.connect();
   const adminId = (await pg.query(`select id from public.profiles where display_name = 'Администратор платформы'`)).rows[0].id;
   const meA = await pageA.evaluate(async () => (await (await fetch('/api/auth/me', { credentials: 'same-origin' })).json()));
@@ -146,7 +147,7 @@ async function main() {
   try { await appConn.query('select aud from auth.users limit 1'); fail('системная колонка auth.users доступна'); } catch { ok('системные колонки auth.users недоступны'); }
   await appConn.end();
   // authenticated-эмуляция: пользователь без JWT-контекста не видит чужих заказов
-  const authEmul = new Client({ connectionString: 'postgresql://postgres:postgres@127.0.0.1:5432/conditera' });
+  const authEmul = new Client({ connectionString: adminConnString() });
   await authEmul.connect();
   await authEmul.query('set role authenticated');
   const emulRes = await authEmul.query('select count(*)::int as n from public.orders');
@@ -155,14 +156,34 @@ async function main() {
   await authEmul.end();
 
   console.log('--- 8. Rate limiting регистрации ---');
-  const rl = [];
-  const csrf0 = await fetch(`${BASE}/api/csrf`);
-  const t0 = /conditera-csrf=([^;]+)/.exec(csrf0.headers.get('set-cookie') ?? '')?.[1] ?? '';
-  for (let i = 0; i < 12; i++) {
-    const r = await fetch(`${BASE}/api/auth/register`, { method: 'POST', headers: { 'content-type': 'application/json', cookie: `conditera-csrf=${t0}`, 'x-csrf-token': t0 }, body: JSON.stringify({ email: `rl-${i}@x.ru`, password: 'RateLimit123!', display_name: 'RL' }) });
-    rl.push(r.status);
+  // Rate limiting реально работает в боевом контуре: в E2E-контуре (CONDITERA_E2E=1) он
+  // правомерно отключён для последовательных сценариев. Для проверки защиты поднимаем
+  // ВТОРОЙ экземпляр приложения на :3200 БЕЗ флага E2E (production-поведение).
+  const { spawn } = require('node:child_process');
+  const rlPort = 3200;
+  const rlEnv = { ...process.env, CONDITERA_E2E: '' };
+  const rlSrv = spawn('npx', ['next', 'start', '-p', String(rlPort), '-H', '127.0.0.1'], { cwd: process.cwd(), env: rlEnv, stdio: 'ignore', detached: false });
+  const rlBase = `http://127.0.0.1:${rlPort}`;
+  let rlUp = false;
+  for (let i = 0; i < 40; i++) {
+    try { const h = await fetch(`${rlBase}/api/health`, { signal: AbortSignal.timeout(2000) }); if (h.status < 500) { rlUp = true; break; } } catch {}
+    await new Promise((r) => setTimeout(r, 500));
   }
-  check(rl.includes(429), `регистрация ограничена по частоте (429 присутствует: ${rl.join(',')})`);
+  if (rlUp) {
+    const rl = [];
+    const csrf0 = await fetch(`${rlBase}/api/csrf`);
+    const t0 = /conditera-csrf=([^;]+)/.exec(csrf0.headers.get('set-cookie') ?? '')?.[1] ?? '';
+    for (let i = 0; i < 12; i++) {
+      const r = await fetch(`${rlBase}/api/auth/register`, { method: 'POST', headers: { 'content-type': 'application/json', cookie: `conditera-csrf=${t0}`, 'x-csrf-token': t0 }, body: JSON.stringify({ email: `rl-${i}@x.ru`, password: 'RateLimit123!', display_name: 'RL' }) });
+      rl.push(r.status);
+    }
+    check(rl.includes(429), `регистрация ограничена по частоте (429 присутствует: ${rl.join(',')})`);
+  } else {
+    check(false, 'второй экземпляр приложения для проверки rate limiting не поднялся');
+  }
+  rlSrv.kill('SIGTERM');
+  try { await new Promise((r) => setTimeout(r, 800)); } catch {}
+  rlSrv.kill('SIGKILL');
 
   await pg.end();
   await browser.close();
@@ -186,7 +207,7 @@ async function loginViaApi(email, password) {
 }
 
 async function cleanup() {
-  const pg = new Client({ connectionString: 'postgresql://postgres:postgres@127.0.0.1:5432/conditera' });
+  const pg = new Client({ connectionString: adminConnString() });
   await pg.connect();
   // rl-* — пользователи из теста rate-limit регистраций
   await pg.query(`delete from public.audit_log where actor_user_id in (select id from auth.users where email like 'rl-%@x.ru')`);
