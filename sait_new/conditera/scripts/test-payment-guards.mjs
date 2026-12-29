@@ -81,10 +81,15 @@ const CLIENT = { name: 'Тест Guards', phone: '+7 000 000-00-00' };
 
 async function main() {
   const client = await login('client@conditera.ru');
-  // Кондитер определяется владельцем продукта (каталог расширяется — жёсткая привязка к Anna не гарантирована)
+  // Кондитер определяется владельцем продукта. ВАЖНО: пароль логина — сид-константа
+  // (Demo1234!), поэтому продукт берём только у сид-кондитеров — иначе на контуре с
+  // самозарегистрированными продавцами (E2E-прогоны, staging) первый попавшийся товар
+  // может принадлежать пользователю с другим паролем → 401 вместо проверок guards.
   const products = await pg(`select p.id, p.conditer_id, u.email as conditer_email from public.products p
     join public.profiles pr on pr.id = p.conditer_id join auth.users u on u.id = pr.id
-    where p.kind='good' and p.is_active and p.moderation_state='approved' limit 1`);
+    where p.kind='good' and p.is_active and p.moderation_state='approved'
+      and u.email in ('anna@conditera.ru','studio@conditera.ru')
+    order by p.created_at limit 1`);
   const conditerId = products[0].conditer_id;
   const conditer = await login(products[0].conditer_email);
   const otherConditer = await pg(
