@@ -83,12 +83,22 @@ try {
   psql(`GRANT anon, authenticated, service_role TO authenticator;`);
 } catch { /* уже выдано */ }
 
-if (!existsSync(resolve(pgData, '.conditera-db-created'))) {
+// База создаётся по факту существования, а не по маркеру: маркер мог остаться от
+// первого прогона против другого кластера (перенос среды) — тогда свежий кластер
+// оставался без БД и падал на первой же проверке.
+function dbExists() {
+  try {
+    psql('SELECT 1', 'conditera');
+    return true;
+  } catch { return false; }
+}
+
+if (!dbExists()) {
   console.log('[bootstrap] создание базы conditera...');
   try { psql(`CREATE DATABASE conditera OWNER ${cfg.user}`); } catch (e) { console.error('[bootstrap] БД:', e.message); }
-  appendFileSync(resolve(pgData, '.conditera-db-created'), new Date().toISOString());
-  var freshDb = true;
 }
+try { appendFileSync(resolve(pgData, '.conditera-db-created'), new Date().toISOString()); } catch { /* read-only pgdata — не критично */ }
+var freshDb = true;
 
 // Права контуров внутри conditera — строго после существования базы
 // (миграционный контур создаёт схему журнала и прикладные схемы)
@@ -103,7 +113,13 @@ for (const ext of ['pgcrypto', 'pg_trgm', 'unaccent', 'btree_gin', 'vector']) {
   try { psql(`CREATE EXTENSION IF NOT EXISTS ${ext}`, 'conditera'); } catch (e) { console.error(`[bootstrap] ${ext}:`, e.message); }
 }
 
-const ver = run(resolve(pgBin, 'psql'), ['-h', cfg.host, '-p', String(cfg.port), '-U', cfg.user, '-d', 'conditera', '-tAc', "SELECT version()"]).trim();
+let ver = '';
+try {
+  ver = run(resolve(pgBin, 'psql'), ['-h', cfg.host, '-p', String(cfg.port), '-U', cfg.user, '-d', 'conditera', '-tAc', "SELECT version()"]).trim();
+} catch (e) {
+  console.error('[bootstrap] критично: база conditera недоступна после bootstrap:', e.message);
+  process.exit(1);
+}
 console.log('[bootstrap] OK:', ver.slice(0, 60), '...');
 const vec = run(resolve(pgBin, 'psql'), ['-h', cfg.host, '-p', String(cfg.port), '-U', cfg.user, '-d', 'conditera', '-tAc', "SELECT extversion FROM pg_extension WHERE extname='vector'"]).trim();
 console.log('[bootstrap] pgvector:', vec || 'НЕ УСТАНОВЛЕН');

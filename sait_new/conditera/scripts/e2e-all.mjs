@@ -19,6 +19,7 @@ const scenarios = [
   'e2e-org-security.mjs',
   'e2e-order-client.mjs',
   'e2e-order-fullcycle.mjs',
+  'e2e-settlements.cjs',
   'e2e-order-negative.mjs',
   'e2e-security.cjs',
   'e2e-builder.cjs',
@@ -52,7 +53,9 @@ for (const s of scenarios) {
   }
   // Пауза между сценариями: rate limit регистраций/входов считается по IP (10/60с, скользящее окно) —
   // сценарии регистрируют демо-пользователей и не должны ловить лимит друг друга.
-  await new Promise((res) => setTimeout(res, 70_000));
+  // E2E_PAUSE_MS переопределяет паузу для локальных быстрых прогонов (по умолчанию — боевое значение 70с).
+  const pauseMs = Number(process.env.E2E_PAUSE_MS ?? 70_000);
+  await new Promise((res) => setTimeout(res, pauseMs));
 }
 console.log(failed === 0 ? '\n[e2e-all] все сценарии прошли' : `\n[e2e-all] ПАВШИХ СЦЕНАРИЕВ: ${failed}`);
 if (retried.length) console.log(`[e2e-all] ретраи: ${retried.join(', ')}`);

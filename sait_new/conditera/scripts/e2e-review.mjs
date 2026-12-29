@@ -45,10 +45,15 @@ await sCard.locator('span', { hasText: 'Ожидает оплаты' }).first().
 await page.goto(`${BASE}/cabinet`, { waitUntil: 'networkidle' });
 const myCard = page.locator('article', { hasText: orderId.slice(0, 8) }).first();
 await myCard.waitFor({ state: 'visible', timeout: 20000 });
-await myCard.getByRole('button', { name: /Я оплатил/ }).isVisible().then(async (vis) => {
-  if (vis) { await myCard.getByLabel('Комментарий к переводу').fill('СБП 14:20, 2400 ₽'); await myCard.getByRole('button', { name: /Я оплатил/ }).click(); }
-  else { const t = await myCard.getByRole('button', { name: 'Передумал — отменить' }).isVisible().catch(() => false); if (t) { /* порядок блоков иной: оплата через поля */ await myCard.getByLabel('Комментарий к переводу').fill('СБП 14:20, 2400 ₽'); await myCard.getByRole('button', { name: /Я оплатил/ }).click(); } }
-});
+// Заявление оплаты покупателем: детерминированно — ждём кнопку, заполняем, нажимаем
+// и ждём смену статуса карточки на «Заявлен перевод». Прежний fire-and-forget
+// isVisible().then(...) гонялся с reload() страницы продавца: продавец мог увидеть
+// старый статус (кнопки подтверждения ещё нет) → непонятный таймаут вместо причины.
+const payBtn = myCard.getByRole('button', { name: /Я оплатил/ });
+await payBtn.waitFor({ state: 'visible', timeout: 15000 });
+await myCard.getByLabel('Комментарий к переводу').fill('СБП 14:20, 2400 ₽');
+await payBtn.click();
+await myCard.locator('span', { hasText: 'Заявлен перевод' }).first().waitFor({ state: 'visible', timeout: 15000 });
 await seller.reload({ waitUntil: 'networkidle' });
 await seller.waitForTimeout(1500);
 const confirmBtn = sCard.getByRole('button', { name: 'Подтверждаю получение оплаты' }).first();

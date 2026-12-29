@@ -7,6 +7,7 @@ import { useState } from 'react';
 import { toast } from 'sonner';
 import { apiGet, apiPost } from '@/lib/api-client';
 import { OrderActions } from '@/components/order-actions';
+import { SettlementHistory } from '@/components/settlement-history';
 import { OrderProgress } from '@/components/order-progress';
 import { ReorderButton, type ReorderItem } from '@/components/reorder-button';
 import { OrderServiceEco } from '@/components/order-service-eco';
@@ -248,6 +249,9 @@ export function CabinetDashboard({ user, orders, loyaltyPoints, myProductsCount,
                   />
                   {o.status === 'completed' && (
                     <OrderServiceEco orderId={o.id} myRole={o.my_role as 'client' | 'conditer'} />
+                  )}
+                  {['payment_reported', 'payment_confirmed', 'in_progress', 'ready', 'delivering', 'completed', 'disputed'].includes(o.status) && (
+                    <SettlementHistory orderId={o.id} />
                   )}
                 </div>
               </article>
