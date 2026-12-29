@@ -3,7 +3,7 @@
 // Объёмы по мастер-промпту §6: матрица ролей ~60, категории ~28 (2 уровня), начинки ~45,
 // товары ~12 витринных, menu_items ~26, плюс демо-пользователи и шаблоны уведомлений.
 import { readFileSync, existsSync, writeFileSync } from 'node:fs';
-import { loadEnv } from './runtime/env.mjs';
+import { loadEnv, dbConfig } from './runtime/env.mjs';
 import { resolve } from 'node:path';
 import { createHash } from 'node:crypto';
 import { Client } from 'pg';
@@ -15,13 +15,30 @@ const ROOT = resolve(import.meta.dirname, '..');
 // Общий загрузчик (scripts/runtime/env.mjs): process env СТАРШЕ .env.local (12-factor) —
 // позволяет направить сид в staging/scratch-БД (PGPORT=... npm run db:seed), как migrate/backup.
 const env = loadEnv();
+const cfg = dbConfig();
 
 const DEMO_PASSWORD = 'Demo1234!';
 
 // Контур сида = контур миграций: conditera_migrator, если роль уже существует
 async function connectSeed() {
-  const base = `postgresql://${env.PGSUPERUSER || 'postgres'}@${env.PGHOST || '127.0.0.1'}:${env.PGPORT || 5432}/${env.PGDATABASE || 'conditera'}`;
-  const admin = new Client({ connectionString: base });
+  // Docker-контур: CONDITERA_MIGRATE_DB_PASSWORD задан, роль создаёт initdb —
+  // подключаемся сразу под мигратором (пароль postgres в контейнер не передаётся).
+  if (process.env.CONDITERA_MIGRATE_DB_PASSWORD) {
+    try {
+      const migrator = new Client({
+        host: env.PGHOST || '127.0.0.1', port: Number(env.PGPORT || 5432), user: 'conditera_migrator',
+        password: process.env.CONDITERA_MIGRATE_DB_PASSWORD, database: env.PGDATABASE || 'conditera',
+      });
+      await migrator.connect();
+      console.log('[seed] контур: conditera_migrator (по CONDITERA_MIGRATE_DB_PASSWORD)');
+      return migrator;
+    } catch (e) {
+      console.log(`[seed] conditera_migrator недоступен (${e.message.split('\n')[0]}) — fallback на админ-контур`);
+    }
+  }
+  // Админ-fallback — через единый dbConfig(): пароль подхватывается из PGPASSWORD/
+  // POSTGRES_PASSWORD (staging/scratch с паролем); в dev — trust-аутентификация.
+  const admin = new Client({ connectionString: cfg.connectionString });
   await admin.connect();
   const hasRole = (await admin.query(`select to_regrole('conditera_migrator') is not null as ok`)).rows[0].ok;
   if (!hasRole) return admin;
@@ -30,7 +47,13 @@ async function connectSeed() {
     host: env.PGHOST || '127.0.0.1', port: Number(env.PGPORT || 5432), user: 'conditera_migrator',
     password: process.env.CONDITERA_MIGRATE_DB_PASSWORD || undefined, database: env.PGDATABASE || 'conditera',
   });
-  await migrator.connect();
+  try {
+    await migrator.connect();
+  } catch (e) {
+    console.error('[seed] роль conditera_migrator есть, но подключиться не удалось (пароль не задан или неверен).');
+    console.error('[seed] Задайте CONDITERA_MIGRATE_DB_PASSWORD (Docker/staging-контур) или снимите пароль с роли (dev/trust).');
+    process.exit(1);
+  }
   return migrator;
 }
 const client = await connectSeed();

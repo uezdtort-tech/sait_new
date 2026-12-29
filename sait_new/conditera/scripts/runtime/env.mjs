@@ -24,15 +24,28 @@ export function loadEnv() {
   return env;
 }
 
+function escapeConnValue(v) {
+  // URL-кодирование значения для connectionString (пароли с спецсимволами)
+  return encodeURIComponent(v);
+}
+
 export function dbConfig() {
   const env = loadEnv();
+  const host = env.PGHOST || '127.0.0.1';
+  const port = Number(env.PGPORT || 5432);
+  const user = env.PGSUPERUSER || 'postgres';
+  const database = env.PGDATABASE || 'conditera';
+  const password = env.PGPASSWORD || env.POSTGRES_PASSWORD || '';
+  const auth = password ? `${escapeConnValue(user)}:${escapeConnValue(password)}@` : `${escapeConnValue(user)}@`;
   return {
-    host: env.PGHOST || '127.0.0.1',
-    port: Number(env.PGPORT || 5432),
-    user: env.PGSUPERUSER || 'postgres',
-    database: env.PGDATABASE || 'conditera',
-    // Локальная dev-среда с trust-аутентификацией на 127.0.0.1
-    connectionString: `postgresql://${env.PGSUPERUSER || 'postgres'}@${env.PGHOST || '127.0.0.1'}:${env.PGPORT || 5432}/${env.PGDATABASE || 'conditera'}`,
+    host,
+    port,
+    user,
+    password,
+    database,
+    // Локальная dev-среда — trust-аутентификация на 127.0.0.1 (пароль не задаётся);
+    // Docker/CI/staging — пароль из окружения (PGPASSWORD или POSTGRES_PASSWORD из .env.docker).
+    connectionString: `postgresql://${auth}${host}:${port}/${database}`,
     pgBin: resolve(ROOT, 'runtime/pg/bin'),
     pgData: resolve(ROOT, 'runtime/pgdata'),
     logDir: resolve(ROOT, 'runtime/logs'),

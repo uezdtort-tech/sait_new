@@ -14,6 +14,24 @@ const DIR = resolve(import.meta.dirname, '..', '..', 'supabase', 'migrations');
 // Контур миграций: conditera_migrator (не суперпользователь), если роль уже создана миграцией 20261222.
 // На самом первом прогоне (роль ещё нет) — fallback на административного пользователя bootstrap.
 async function connectMigrator() {
+  // Docker/staging-контур: CONDITERA_MIGRATE_DB_PASSWORD задан (compose передаёт его в app),
+  // роль conditera_migrator создаёт initdb (docker/initdb/01-runtime-roles.sh). Подключаемся
+  // сразу под мигратором: пароль суперпользователя postgres в app-контейнер не передаётся
+  // (security-минимум), поэтому прежний безусловный admin-пробив в Docker падал бы на auth.
+  if (process.env.CONDITERA_MIGRATE_DB_PASSWORD) {
+    try {
+      const migrator = new Client({
+        host: cfg.host, port: cfg.port, user: 'conditera_migrator',
+        password: process.env.CONDITERA_MIGRATE_DB_PASSWORD, database: cfg.database,
+      });
+      await migrator.connect();
+      console.log('[migrate] контур: conditera_migrator (по CONDITERA_MIGRATE_DB_PASSWORD)');
+      return migrator;
+    } catch (e) {
+      // Роль ещё не создана (host-контур с паролем, но без initdb) — fallback на админа ниже.
+      console.log(`[migrate] conditera_migrator недоступен (${e.message.split('\n')[0]}) — fallback на админ-контур`);
+    }
+  }
   const admin = new Client({ connectionString: cfg.connectionString });
   await admin.connect();
   const hasRole = (await admin.query(`select to_regrole('conditera_migrator') is not null as ok`)).rows[0].ok;
@@ -23,7 +41,15 @@ async function connectMigrator() {
     host: cfg.host, port: cfg.port, user: 'conditera_migrator',
     password: process.env.CONDITERA_MIGRATE_DB_PASSWORD || undefined, database: cfg.database,
   });
-  await migrator.connect();
+  try {
+    await migrator.connect();
+  } catch (e) {
+    // Роль есть, но пароль не задан/неверен — даём понятную диагностику вместо сырого auth-fail
+    console.error('[migrate] роль conditera_migrator есть, но подключиться не удалось (пароль не задан или неверен).');
+    console.error('[migrate] Задайте CONDITERA_MIGRATE_DB_PASSWORD (Docker/staging-контур) или снимите пароль с роли (dev/trust).');
+    console.error(`[migrate] причина: ${e.message.split('\n')[0]}`);
+    process.exit(1);
+  }
   console.log('[migrate] контур: conditera_migrator (не суперпользователь)');
   return migrator;
 }
