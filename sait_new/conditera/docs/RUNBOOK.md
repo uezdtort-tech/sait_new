@@ -30,6 +30,41 @@ PostgreSQL, gateway, chat и worker наружу не выходят.
 Резервные копии и восстановление: `npm run db:backup` (дамп + ротация + git-копия),
 `npm run db:restore [--force]`. Мониторинг: `node scripts/monitor.mjs` (см. §«Эксплуатация»).
 
+### Windows 11 Pro: исполняемые PowerShell-сценарии (deploy\windows\)
+
+Базовый bash-путь выше работает на любой ОС; для целевой Windows-машины подготовлены
+готовые сценарии (UTF-8 BOM, Windows PowerShell 5.1+):
+
+| Сценарий | Назначение |
+|---|---|
+| `deploy.ps1` | Первый запуск: проверка Docker Desktop, генерация `.env.docker` со всеми 9 обязательными секретами (+ STORAGE_*_KEY), сборка, `up -d --wait`, health-гейты; `-Seed` — идемпотентный сид; `-InitEnv` — пересоздать секреты |
+| `restart.ps1` | Обычный перезапуск без пересборки (`-Recreate` — пересоздание контейнеров) |
+| `stop.ps1` | Остановка стека (`docker compose stop` — контейнеры и тома сохраняются, без down) |
+| `status.ps1` | Контейнеры, health (app/kong/chat/worker-outbox), версия PG, число миграций, тома |
+| `update.ps1` | Pre-deploy бэкап → метки `:previous` → сборка → up (миграции в CMD app) → health-гейт → автооткат образа при провале; `-GitPull` — fast-forward исходников |
+| `backup.ps1` | pg_dump -Fc внутри контейнера db, проверка `pg_restore --list`, копирование `docker compose cp` на хост, ротация `-Keep 14` |
+| `restore.ps1` | Безопасное восстановление: в отдельную БД `conditera_restore` → контрольные проверки → возврат ownership прикладных схем `conditera_migrator` → подмена; прежняя база сохраняется как `conditera_pre_restore_*` |
+| `rollback.ps1` | Откат к образам `:previous` (миграции forward-only; данные — только через restore.ps1) |
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\deploy\windows\deploy.ps1 -Seed
+powershell -File .\deploy\windows\status.ps1
+```
+
+Контур миграций в Docker: `db-migrate.mjs`/`seed.mjs` подключаются под `conditera_migrator`
+напрямую (пароль `CONDITERA_MIGRATE_DB_PASSWORD` из compose); пароль суперпользователя
+postgres в app-контейнер не передаётся. На dev-хосте (trust-аутентификация) работает прежний
+admin-пробив с переключением на мигратора.
+
+Telegram-канал на localhost-развёртывании (публичного webhook-URL нет) включается опциональным
+профилем compose: `docker compose --env-file .env.docker --profile telegram up -d telegram-poller`
+— без `TELEGRAM_BOT_TOKEN` процесс честно завершается, канал считается неподключённым.
+
+Healthcheck'и compose адаптированы под реальное содержимое образов: GoTrue/Storage —
+код ответа wget (alpine, busybox), kong — штатный `kong health`, app — fetch Node 22
+(в bookworm-slim нет wget), postgrest — без внутреннего healthcheck (нет HTTP-клиента),
+маршрутизация Kong проверяется хост-пробой в status.ps1.
+
 ## Вариант B — среда без Docker (проверено в песочнице разработки)
 
 PostgreSQL 17 ставится в каталог проекта как переносимый runtime (полная сборка theseus-rs 17.6 + pgvector 0.8.1, скомпилированный под неё).

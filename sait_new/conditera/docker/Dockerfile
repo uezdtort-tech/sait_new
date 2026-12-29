@@ -21,6 +21,8 @@ COPY --from=builder /build/scripts/seed.mjs ./scripts/seed.mjs
 COPY --from=builder /build/scripts/rag-index.mjs ./scripts/rag-index.mjs
 # chat-сервис
 COPY --from=builder /build/services ./services
+# telegram-poller (опциональный compose-профиль "telegram", localhost-развёртывание без webhook)
+COPY --from=builder /build/mini-services ./mini-services
 # pg-клиент для миграций уже в node_modules standalone
 EXPOSE 3000
 # Приложение стартует ТОЛЬКО после healthcheck db (compose depends_on).

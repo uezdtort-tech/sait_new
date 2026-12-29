@@ -70,7 +70,9 @@ services:
       GOTRUE_EXTERNAL_GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
       GOTRUE_EXTERNAL_GOOGLE_SECRET: ${GOOGLE_CLIENT_SECRET:-}
     healthcheck:
-      test: ["CMD-SHELL", "wget -q -O- http://localhost:9999/health | grep -q live"]
+      # GoTrue /health отвечает {"name":"GoTrue","version":...} — токена "live" в теле нет;
+# проверяем КОД ОТВЕТА (2xx), busybox wget есть в alpine-базе образа
+      test: ["CMD-SHELL", "wget -q -O- http://localhost:9999/health || exit 1"]
       interval: 5s
       timeout: 5s
       retries: 20
@@ -88,11 +90,8 @@ services:
       PGRST_DB_ANON_ROLE: anon
       PGRST_JWT_SECRET: ${JWT_SECRET}
       PGRST_DB_USE_LEGACY_GUCS: "false"
-    healthcheck:
-      test: ["CMD-SHELL", "wget -q -O- http://localhost:3000/ | head -c 1 | grep -q '/' || exit 0"]
-      interval: 10s
-      timeout: 5s
-      retries: 10
+    # Внутриконтейнерного healthcheck НЕТ: образ postgrest не содержит wget/curl.
+    # Маршрутизацию REST проверяет хост-пробой Kong /rest/v1/ в deploy/windows/status.ps1.
 
   # Настоящий Supabase Storage: файлы карточек, референсов конструктора
   storage-api:
@@ -113,7 +112,8 @@ services:
     volumes:
       - storage-data:/var/lib/storage
     healthcheck:
-      test: ["CMD-SHELL", "wget -q -O- http://localhost:5000/status | grep -q ok"]
+      # node:20-alpine содержит busybox wget — проверяем КОД ОТВЕТА /status (2xx)
+      test: ["CMD-SHELL", "wget -q -O- http://localhost:5000/status || exit 1"]
       interval: 10s
       timeout: 5s
       retries: 10
@@ -135,7 +135,9 @@ services:
     ports:
       - "127.0.0.1:8000:8000"
     healthcheck:
-      test: ["CMD-SHELL", "wget -q -O- http://localhost:8000/auth/v1/health | grep -q live"]
+      # kong health — штатная команда Kong (wget в Ubuntu-базе не гарантирован).
+      # Маршрутизация Kong -> gotrue проверяется хост-пробой 127.0.0.1:8000/auth/v1/health в status.ps1
+      test: ["CMD-SHELL", "kong health || exit 1"]
       interval: 5s
       timeout: 5s
       retries: 20
@@ -176,7 +178,8 @@ services:
     ports:
       - "127.0.0.1:3000:3000"
     healthcheck:
-      test: ["CMD-SHELL", "wget -q -O- http://localhost:3000/api/health | grep -q ok"]
+      # node:22-bookworm-slim НЕ содержит wget/curl — healthcheck через встроенный fetch Node 22
+      test: ["CMD-SHELL", "node -e \"fetch('http://127.0.0.1:3000/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))\""]
       interval: 10s
       timeout: 5s
       retries: 10
@@ -207,6 +210,26 @@ services:
       SMS_PROVIDER_KEY: ${SMS_PROVIDER_KEY:-}
     command: ["node", "services/worker/index.mjs"]
 
+  # Telegram-поллер: ТОЛЬКО для развёртывания без публичного webhook-URL (localhost/self-host,
+  # когда Telegram не может дозвониться до Next по https). Запуск: профиль telegram,
+  # например: docker compose --env-file .env.docker --profile telegram up -d telegram-poller
+  # Без TELEGRAM_BOT_TOKEN процесс честно завершается — канал считается неподключённым.
+  telegram-poller:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+    restart: "no"
+    depends_on:
+      app:
+        condition: service_healthy
+    profiles: ["telegram"]
+    environment:
+      APP_URL: http://app:3000
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
+      TELEGRAM_WEBHOOK_SECRET: ${TELEGRAM_WEBHOOK_SECRET:-}
+      TG_POLLER_HEALTH_PORT: "3032"
+    command: ["node", "mini-services/telegram-poller/index.cjs"]
+
   # Chat (socket.io) :3030 — наружу только через Caddy (/socket.io), порт не публикуется
   chat:
     build:
@@ -227,7 +250,8 @@ services:
       PORT: "3030"
     command: ["node", "services/chat/index.mjs"]
     healthcheck:
-      test: ["CMD-SHELL", "wget -q -O- http://localhost:3030/health | grep -q ok"]
+      # node:22-alpine содержит busybox wget — проверяем КОД ОТВЕТА /health (2xx)
+      test: ["CMD-SHELL", "wget -q -O- http://localhost:3030/health || exit 1"]
       interval: 15s
       timeout: 5s
       retries: 10
