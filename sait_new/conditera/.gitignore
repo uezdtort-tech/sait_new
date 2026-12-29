@@ -9,11 +9,19 @@ build/
 .env.production
 .env.staging
 runtime/pgdata/
+runtime/pgdata-staging/
 runtime/logs/
 runtime/socks/
 runtime/src/
 runtime/pgvector-src/
 runtime/pg/build-root/
+# Локальные бинарии PostgreSQL 17 + pgvector (создаёт scripts/runtime/provision.mjs,
+# скачивая сборку theseus): ~1700 бинарных файлов не место в git — свежее окружение
+# восстанавливает их provision-ом, целевая Windows-машина использует Docker-контур.
+runtime/pg/
+# Вторичный кластер scratch-дриллов (scripts/dev/scratch-drill.sh) живёт в /tmp, но
+# на всякий случай держим шаблон вне git
+runtime/pgdata-scratch/
 *.log
 .DS_Store
 next-env.d.ts
@@ -28,3 +36,7 @@ tsconfig.tsbuildinfo
 .zcode-site/
 runtime/backups/
 runtime/pgdata-staging/
+
+# локальные pg_dump-копии, создаваемые deploy/windows/backup.ps1 на целевой машине
+deploy/backups/
+backups/*.dump
