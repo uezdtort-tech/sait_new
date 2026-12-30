@@ -11,7 +11,15 @@ import { toast } from 'sonner';
 import { Loader2 } from 'lucide-react';
 
 type Project = { id: string; status: string; product_type: string; occasion: string | null; event_date: string | null; guests: number | null; weight_hint: string | null; estimate_minor: number | null; budget_min_minor: number | null; budget_max_minor: number | null; created_at: string; offers_waiting: number };
-type Offer = { id: string; price_minor: number; composition: string | null; lead_days: number | null; delivery_terms: string | null; notes: string | null; status: string; created_at: string; conditer_name: string; conditer_city: string | null };
+type TechSummary = {
+  final_weight_g?: number | null;
+  recipes?: { recipe_id: string; title: string; output_g: number; target_g: number; factor: number }[] | null;
+  ingredients?: { name: string; amount: string }[] | null;
+  stages_count?: number | null;
+  allergens?: string[] | null;
+  warnings?: string[] | null;
+};
+type Offer = { id: string; price_minor: number; composition: string | null; lead_days: number | null; delivery_terms: string | null; notes: string | null; status: string; created_at: string; conditer_name: string; conditer_city: string | null; tech?: TechSummary | null };
 type Detail = {
   project: Project & { decorations: { component_id?: string; name?: string; position?: string; scale?: string; rotation?: number; description?: string }[]; inscription: string | null; palette: string | null; delivery_method: string; city: string | null; address: string | null; dietary: string | null; comment: string | null; order_id: string | null };
   offers: Offer[];
@@ -117,6 +125,30 @@ export function MyProjects() {
                             <p className="font-display text-xl font-semibold text-berry">{money(o.price_minor)}</p>
                           </div>
                           <p className="mt-1 text-sm text-graphite-soft">{o.composition}</p>
+                          {o.tech && o.tech.recipes && o.tech.recipes.length > 0 && (
+                            <div className="mt-2 rounded-xl bg-milk p-3 text-sm" aria-label="Что именно вам изготовят">
+                              <p className="text-xs font-semibold uppercase tracking-wide text-warmgray">Технологическая карта предложения</p>
+                              <ul className="mt-1.5 space-y-0.5">
+                                {o.tech.recipes.map((r) => (
+                                  <li key={r.recipe_id} className="text-graphite">{r.title} <span className="text-xs text-warmgray">· в изделии {r.target_g} г</span></li>
+                                ))}
+                              </ul>
+                              {o.tech.ingredients && o.tech.ingredients.length > 0 && (
+                                <p className="mt-1 text-xs text-warmgray">Ингредиентов в расчёте: {o.tech.ingredients.length}{o.tech.stages_count ? ` · этапов технологии: ${o.tech.stages_count}` : ''}</p>
+                              )}
+                              {o.tech.final_weight_g ? <p className="text-xs text-warmgray">Вес изделия: {o.tech.final_weight_g} г</p> : null}
+                              {o.tech.allergens && o.tech.allergens.length > 0 && (
+                                <p className="mt-1 text-xs"><span className="text-warmgray">Аллергены: </span>{o.tech.allergens.map((a) => (
+                                  <span key={a} className="mr-1 inline-block rounded-full bg-red-50 px-2 py-0.5 text-red-800">{a}</span>
+                                ))}</p>
+                              )}
+                              {o.tech.warnings && o.tech.warnings.length > 0 && (
+                                <div className="mt-1.5 rounded-lg bg-amber-50 p-2 text-xs text-graphite-soft" role="note">
+                                  {o.tech.warnings.map((w, i) => <p key={i}>{w}</p>)}
+                                </div>
+                              )}
+                            </div>
+                          )}
                           <p className="mt-1 text-xs text-warmgray">
                             {o.lead_days ? `изготовление: ${o.lead_days} дн. · ` : ''}{o.delivery_terms ?? 'условия доставки по договорённости'}
                             {o.notes ? ` · ${o.notes}` : ''}

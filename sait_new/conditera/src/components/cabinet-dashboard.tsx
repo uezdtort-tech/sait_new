@@ -5,8 +5,10 @@ import { useRouter } from 'next/navigation';
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { toast } from 'sonner';
+import { ClipboardList } from 'lucide-react';
 import { apiGet, apiPost } from '@/lib/api-client';
 import { OrderActions } from '@/components/order-actions';
+import { ProductionSpecPanel } from '@/components/production-spec';
 import { SettlementHistory } from '@/components/settlement-history';
 import { OrderProgress } from '@/components/order-progress';
 import { ReorderButton, type ReorderItem } from '@/components/reorder-button';
@@ -19,6 +21,7 @@ type CabinetUser = { name: string; roles: string[]; activeRole: string; permissi
 type Order = {
   id: string; status: string; total_minor: number; counterparty: string; my_role: string; created_at: string;
   payment_method_hint: string | null; kind: 'cart' | 'service';
+  has_production_spec?: boolean;
   fulfilment_photos?: { url: string; alt: string }[] | null;
   service_request?: { base_price_minor?: number; event_date?: string | null; participants?: number | null; wish?: string; ref_urls?: string[]; selected_options?: { name: string; price_minor: number; note?: string }[]; agreed_terms?: string; agreed_lead?: string; agreed_message?: string } | null;
   proposal?: { price_minor: number; lead_note: string | null; terms: string; message: string | null; status: string; created_at: string } | null;
@@ -47,6 +50,7 @@ export function CabinetDashboard({ user, orders, loyaltyPoints, myProductsCount,
   earnings?: { earned: number; done: number };
 }) {
   const qc = useQueryClient();
+  const [openSpecId, setOpenSpecId] = useState<string | null>(null);
   const router = useRouter();
   const [busyId, setBusyId] = useState<string | null>(null);
 
@@ -208,6 +212,20 @@ export function CabinetDashboard({ user, orders, loyaltyPoints, myProductsCount,
                   </ul>
                 )}
                 <OrderProgress status={o.status} kind={o.kind} />
+                {/* Производственная спецификация (конструктор): снимок, этапы, изменения */}
+                {o.has_production_spec && (
+                  <div className="mt-3">
+                    <button
+                      onClick={() => setOpenSpecId(openSpecId === o.id ? null : o.id)}
+                      className="inline-flex items-center gap-1.5 rounded-full bg-berry-tint px-3 py-1.5 text-xs font-semibold text-berry hover:bg-berry hover:text-white touch-target"
+                      aria-expanded={openSpecId === o.id}
+                    >
+                      <ClipboardList className="h-3.5 w-3.5" aria-hidden />
+                      {openSpecId === o.id ? 'Скрыть производственную спецификацию' : 'Производственная спецификация заказа'}
+                    </button>
+                    {openSpecId === o.id && <ProductionSpecPanel orderId={o.id} />}
+                  </div>
+                )}
                 {sr && (
                   <div className="mt-3 rounded-xl bg-milk-deep p-3 text-sm text-graphite-soft">
                     {sr.wish && <p className="whitespace-pre-line"><strong className="text-graphite">Пожелания:</strong> {sr.wish}</p>}

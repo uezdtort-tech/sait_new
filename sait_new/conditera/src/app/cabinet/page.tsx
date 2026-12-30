@@ -17,6 +17,7 @@ type ReorderItem = { productId: string; slug: string; title: string; priceMinor:
 type OrderRow = {
   id: string; status: string; total_minor: string; counterparty: string; my_role: string; created_at: string;
   payment_method_hint: string | null; kind: 'cart' | 'service';
+  has_production_spec?: boolean;
   service_request: ServiceRequestData | null; proposal: ProposalData | null;
   items: ReorderItem[] | null;
   has_review?: boolean;
@@ -30,6 +31,7 @@ export default async function CabinetPage() {
 
   const orders = await query<OrderRow>(
     `select o.id, o.status, o.total_minor, o.created_at, o.payment_method_hint, o.kind, o.fulfilment_photos, o.service_request,
+            (o.production_spec <> '{}'::jsonb) as has_production_spec,
             case when o.client_id = $1 then 'client' else 'conditer' end as my_role,
             pr.display_name as counterparty,
             (select to_jsonb(x) from (

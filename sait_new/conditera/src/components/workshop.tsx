@@ -2,13 +2,17 @@
 
 // Мастерская кондитера (ТЗ §3.6): входящие заявки конструктора → собственное предложение,
 // список отправленных предложений со статусами решений покупателя.
+// Производственная привязка (сквозной процесс ТЗ): к предложению можно привязать рецептуры
+// из библиотеки (46+ производственных карт) с параметрами пересчёта (выход партии → масса
+// в изделии); сервер считает ингредиенты, этапы и аллергены — до отправки доступен
+// предварительный расчёт, предупреждения о нехватке данных показываются кондитеру.
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import Link from 'next/link';
 import { apiGet, apiPost } from '@/lib/api-client';
 import { money } from '@/lib/money';
 import { toast } from 'sonner';
-import { ChefHat, Inbox, Loader2, Send } from 'lucide-react';
+import { AlertTriangle, ChefHat, Inbox, Loader2, Plus, Send, Trash2 } from 'lucide-react';
 
 type InboxItem = {
   id: string; product_type: string; occasion: string | null; event_date: string | null; guests: number | null;
@@ -19,39 +23,193 @@ type InboxItem = {
 };
 
 const fmtDate = (d: string | null) => (d ? new Date(d).toLocaleDateString('ru-RU') : null);
-type MyOffer = { id: string; project_id: string; price_minor: number; composition: string | null; lead_days: number | null; status: string; created_at: string; product_type: string; occasion: string | null; project_status: string; client_name: string };
+type TechSummary = {
+  final_weight_g?: number | null;
+  recipes?: { recipe_id: string; title: string; output_g: number; target_g: number; factor: number }[] | null;
+  warnings?: string[] | null;
+  ingredients_count?: number | null;
+  stages_count?: number | null;
+  allergens?: string[] | null;
+};
+type MyOffer = {
+  id: string; project_id: string; price_minor: number; composition: string | null; lead_days: number | null;
+  status: string; created_at: string; product_type: string; occasion: string | null; project_status: string;
+  client_name: string; final_weight_g?: number | null; spec_recipes?: unknown; tech?: TechSummary | null;
+};
+type RecipeItem = {
+  id: string; title: string; description: string | null; allergens: string[]; price_minor: number;
+  author: string; own: boolean; is_public: boolean; ingredients_count: number; minutes_total: number;
+};
 
 const DELIVERY_RU: Record<string, string> = { courier: 'доставка курьером', pickup: 'самовывоз', pickup_point: 'пункт выдачи' };
 const OFFER_STATUS_RU: Record<string, string> = { sent: 'ждёт решения', accepted: 'принято', declined: 'отклонено', withdrawn: 'отозвано' };
 
-export function Workshop() {
-  const qc = useQueryClient();
-  const [tab, setTab] = useState<'inbox' | 'offers'>('inbox');
-  const [openId, setOpenId] = useState<string | null>(null);
-  const [offer, setOffer] = useState({ price: '', lead_days: '', composition: '', delivery_terms: '', notes: '' });
+type Binding = { recipe_id: string; output_g: string; target_g: string };
+type TechPreview = {
+  recipes: { recipe_id: string; title: string; output_g: number; target_g: number; factor: number }[];
+  ingredients: { name: string; amount: string }[];
+  stages: { n: number; text: string; minutes: number | null; recipe_title: string }[];
+  allergens: string[];
+  warnings: string[];
+  total_target_g: number;
+};
 
-  const inbox = useQuery({ queryKey: ['builder-inbox'], queryFn: () => apiGet<{ inbox: InboxItem[] }>('/api/builder/inbox') });
-  const offers = useQuery({ queryKey: ['builder-my-offers'], queryFn: () => apiGet<{ offers: MyOffer[] }>('/api/builder/offers'), enabled: tab === 'offers' });
+function TechPreviewView({ tech }: { tech: TechPreview }) {
+  return (
+    <div className="mt-2 rounded-xl border border-line bg-milk p-3 text-sm" aria-label="Предварительный расчёт технологии">
+      <p className="text-xs font-semibold uppercase tracking-wide text-warmgray">Расчёт ингредиентов (сервер, по производственным картам)</p>
+      <ul className="mt-1.5 grid gap-x-4 gap-y-0.5 sm:grid-cols-2 grid-cols-1">
+        {tech.ingredients.map((ing, i) => (
+          <li key={i} className="flex items-baseline justify-between gap-2">
+            <span className="min-w-0 text-graphite">{ing.name}</span>
+            <span className="shrink-0 font-medium text-graphite">{ing.amount}</span>
+          </li>
+        ))}
+      </ul>
+      <p className="mt-2 text-xs text-warmgray">
+        Этапов: {tech.stages.length} · масса заготовок: {tech.total_target_g.toLocaleString('ru-RU')} г
+        {tech.allergens.length > 0 && ` · аллергены: ${tech.allergens.join(', ')}`}
+      </p>
+      {tech.warnings.length > 0 && (
+        <div className="mt-2 rounded-lg bg-amber-50 p-2 text-xs text-graphite-soft" role="note">
+          {tech.warnings.map((w, i) => (
+            <p key={i} className="flex items-start gap-1.5"><AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-600" aria-hidden /> {w}</p>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+// Форма предложения: цена/срок/состав + привязка рецептур с параметрами пересчёта
+function OfferForm({ projectId, onDone }: { projectId: string; onDone: () => void }) {
+  const qc = useQueryClient();
+  const [offer, setOffer] = useState({ price: '', lead_days: '', composition: '', delivery_terms: '', notes: '' });
+  const [finalWeight, setFinalWeight] = useState('');
+  const [bindings, setBindings] = useState<Binding[]>([]);
+  const [pickId, setPickId] = useState('');
+  const [preview, setPreview] = useState<TechPreview | null>(null);
+
+  const recipesQ = useQuery({
+    queryKey: ['recipes-for-offer'],
+    queryFn: async () => {
+      const r = await apiGet<{ recipes: RecipeItem[] }>('/api/recipes');
+      if (!r.ok) throw new Error(r.error.message);
+      return r.data.recipes;
+    },
+  });
 
   const send = useMutation({
-    mutationFn: (projectId: string) => apiPost<{ message: string }>('/api/builder/offers', {
+    mutationFn: () => apiPost<{ message: string }>('/api/builder/offers', {
       project_id: projectId,
       price_rub: offer.price,
       composition: offer.composition,
       lead_days: offer.lead_days ? Number(offer.lead_days) : undefined,
       delivery_terms: offer.delivery_terms || undefined,
       notes: offer.notes || undefined,
+      final_weight_g: finalWeight ? Number(finalWeight) : undefined,
+      recipes: bindings.length > 0
+        ? bindings.map((b) => ({ recipe_id: b.recipe_id, output_g: Number(b.output_g), target_g: Number(b.target_g) }))
+        : undefined,
     }),
     onSuccess: (res) => {
       if (res.ok) {
         toast.success(res.data.message);
-        setOpenId(null);
-        setOffer({ price: '', lead_days: '', composition: '', delivery_terms: '', notes: '' });
         qc.invalidateQueries({ queryKey: ['builder-inbox'] });
         qc.invalidateQueries({ queryKey: ['builder-my-offers'] });
+        onDone();
       } else toast.error(res.error?.message ?? 'Ошибка');
     },
   });
+
+  const calcPreview = useMutation({
+    mutationFn: () => apiPost<{ tech: TechPreview }>('/api/builder/offers/preview', {
+      project_id: projectId,
+      final_weight_g: finalWeight ? Number(finalWeight) : undefined,
+      recipes: bindings.map((b) => ({ recipe_id: b.recipe_id, output_g: Number(b.output_g), target_g: Number(b.target_g) })),
+    }),
+    onSuccess: (res) => { if (res.ok) setPreview(res.data.tech); else toast.error(res.error.message); },
+  });
+
+  const recipes = recipesQ.data ?? [];
+  const addBinding = () => {
+    if (!pickId || bindings.some((b) => b.recipe_id === pickId)) return;
+    setBindings((v) => [...v, { recipe_id: pickId, output_g: '1000', target_g: '' }]);
+    setPickId('');
+  };
+
+  return (
+    <div className="mt-3 grid gap-2 sm:grid-cols-2 grid-cols-1" aria-label="Форма предложения">
+      <input aria-label="Цена предложения, ₽" type="number" min="1" placeholder="Цена, ₽" className="input-base" value={offer.price} onChange={(e) => setOffer((f) => ({ ...f, price: e.target.value }))} />
+      <input aria-label="Срок изготовления, дней" type="number" min="0" placeholder="Срок изготовления, дней" className="input-base" value={offer.lead_days} onChange={(e) => setOffer((f) => ({ ...f, lead_days: e.target.value }))} />
+      <textarea aria-label="Состав и объём" placeholder="Состав, вес, что входит в цену" className="input-base sm:col-span-2" rows={2} value={offer.composition} onChange={(e) => setOffer((f) => ({ ...f, composition: e.target.value }))} />
+      <input aria-label="Условия доставки" placeholder="Условия доставки" className="input-base" value={offer.delivery_terms} onChange={(e) => setOffer((f) => ({ ...f, delivery_terms: e.target.value }))} />
+      <input aria-label="Уточнения" placeholder="Уточнения (необязательно)" className="input-base" value={offer.notes} onChange={(e) => setOffer((f) => ({ ...f, notes: e.target.value }))} />
+
+      {/* Производственная привязка: рецептуры библиотеки → расчёт ингредиентов сервером */}
+      <div className="sm:col-span-2 rounded-xl border border-line bg-milk p-3">
+        <p className="text-sm font-semibold text-graphite">Рецептуры и расчёт ингредиентов</p>
+        <p className="text-xs text-warmgray">Выход партии — сколько даёт ваша заготовка по карте; масса в изделии — сколько её нужно. Ингредиенты пересчитает сервер.</p>
+        {bindings.length > 0 && (
+          <ul className="mt-2 space-y-2">
+            {bindings.map((b, idx) => {
+              const r = recipes.find((x) => x.id === b.recipe_id);
+              return (
+                <li key={b.recipe_id} className="grid gap-2 rounded-lg bg-white p-2 sm:grid-cols-[1fr_auto_auto_auto] grid-cols-1 items-center" aria-label={`Рецептура ${r?.title ?? ''}`}>
+                  <span className="min-w-0 truncate text-sm text-graphite">{r?.title ?? b.recipe_id.slice(0, 8)}</span>
+                  <label className="text-xs text-stone-600">выход партии, г
+                    <input type="number" min="50" max="20000" aria-label="Выход партии, граммы" className="mt-0.5 block w-28 rounded-lg border border-line p-1.5 text-sm" value={b.output_g} onChange={(e) => setBindings((v) => v.map((x, i) => (i === idx ? { ...x, output_g: e.target.value } : x)))} />
+                  </label>
+                  <label className="text-xs text-stone-600">в изделии, г
+                    <input type="number" min="10" max="20000" aria-label="Масса в изделии, граммы" className="mt-0.5 block w-28 rounded-lg border border-line p-1.5 text-sm" value={b.target_g} onChange={(e) => setBindings((v) => v.map((x, i) => (i === idx ? { ...x, target_g: e.target.value } : x)))} />
+                  </label>
+                  <button onClick={() => setBindings((v) => v.filter((_, i) => i !== idx))} aria-label="Убрать рецептуру" className="justify-self-end rounded-lg border border-line p-2 text-stone-500 hover:text-red-600 touch-target">
+                    <Trash2 className="h-4 w-4" aria-hidden />
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+        <div className="mt-2 flex flex-wrap items-end gap-2">
+          <label className="text-xs text-stone-600">Рецептура из библиотеки
+            <select aria-label="Выбор рецептуры" value={pickId} onChange={(e) => setPickId(e.target.value)} className="mt-0.5 block w-72 max-w-full rounded-lg border border-line bg-white p-2 text-sm">
+              <option value="">— выберите —</option>
+              {recipes.filter((r) => !bindings.some((b) => b.recipe_id === r.id)).map((r) => (
+                <option key={r.id} value={r.id}>{r.title}{r.own ? ' · ваша' : ` · ${r.author}`}</option>
+              ))}
+            </select>
+          </label>
+          <button onClick={addBinding} disabled={!pickId} className="rounded-lg border border-berry px-3 py-2 text-sm font-medium text-berry hover:bg-berry-tint disabled:opacity-40 touch-target" aria-label="Добавить рецептуру">
+            <Plus className="mr-1 inline h-4 w-4" aria-hidden /> Добавить
+          </button>
+          <label className="text-xs text-stone-600">Вес изделия, г
+            <input type="number" min="100" max="50000" aria-label="Вес готового изделия, граммы" className="mt-0.5 block w-32 rounded-lg border border-line p-2 text-sm" value={finalWeight} onChange={(e) => setFinalWeight(e.target.value)} />
+          </label>
+          <button onClick={() => calcPreview.mutate()} disabled={calcPreview.isPending || bindings.length === 0} className="rounded-lg border border-line bg-white px-3 py-2 text-sm text-graphite hover:bg-milk-deep disabled:opacity-40 touch-target">
+            {calcPreview.isPending ? 'Считаем…' : 'Рассчитать ингредиенты'}
+          </button>
+        </div>
+        {preview && <TechPreviewView tech={preview} />}
+        {recipesQ.isError && <p className="mt-1 text-xs text-red-600">Список рецептур недоступен</p>}
+      </div>
+
+      <button onClick={() => send.mutate()} disabled={send.isPending || !offer.price || !offer.composition.trim()}
+        className="btn-primary sm:col-span-2" title="После отправки предложение нельзя менять задним числом">
+        {send.isPending ? 'Отправляем…' : 'Отправить предложение'}
+      </button>
+      <p className="text-xs text-warmgray sm:col-span-2">Предложение фиксируется как snapshot: цена, состав, срок и привязанные рецептуры не меняются задним числом (ТЗ §3.6). Правки — только новое предложение.</p>
+    </div>
+  );
+}
+
+export function Workshop() {
+  const qc = useQueryClient();
+  const [tab, setTab] = useState<'inbox' | 'offers'>('inbox');
+  const [openId, setOpenId] = useState<string | null>(null);
+
+  const inbox = useQuery({ queryKey: ['builder-inbox'], queryFn: () => apiGet<{ inbox: InboxItem[] }>('/api/builder/inbox') });
+  const offers = useQuery({ queryKey: ['builder-my-offers'], queryFn: () => apiGet<{ offers: MyOffer[] }>('/api/builder/offers'), enabled: tab === 'offers' });
 
   if (inbox.isLoading) return <p className="flex items-center gap-2 text-sm text-warmgray"><Loader2 className="h-4 w-4 animate-spin" /> Загрузка заявок…</p>;
   if (!inbox.data?.ok) return <p className="text-sm text-red-600">Не удалось загрузить заявки конструктора</p>;
@@ -106,20 +264,7 @@ export function Workshop() {
                   {p.decorations.length > 0 && (
                     <p className="mt-1 text-sm text-graphite-soft">Декор: {p.decorations.map((d) => `${d.name ?? ''} (${d.position ?? ''}, ${d.scale ?? ''})`).join('; ')}</p>
                   )}
-                  {p.my_offers === 0 && (
-                    <div className="mt-3 grid gap-2 sm:grid-cols-2 grid-cols-1" aria-label="Форма предложения">
-                      <input aria-label="Цена предложения, ₽" type="number" min="1" placeholder="Цена, ₽" className="input-base" value={offer.price} onChange={(e) => setOffer((f) => ({ ...f, price: e.target.value }))} />
-                      <input aria-label="Срок изготовления, дней" type="number" min="0" placeholder="Срок изготовления, дней" className="input-base" value={offer.lead_days} onChange={(e) => setOffer((f) => ({ ...f, lead_days: e.target.value }))} />
-                      <textarea aria-label="Состав и объём" placeholder="Состав, вес, что входит в цену" className="input-base sm:col-span-2" rows={2} value={offer.composition} onChange={(e) => setOffer((f) => ({ ...f, composition: e.target.value }))} />
-                      <input aria-label="Условия доставки" placeholder="Условия доставки" className="input-base" value={offer.delivery_terms} onChange={(e) => setOffer((f) => ({ ...f, delivery_terms: e.target.value }))} />
-                      <input aria-label="Уточнения" placeholder="Уточнения (необязательно)" className="input-base" value={offer.notes} onChange={(e) => setOffer((f) => ({ ...f, notes: e.target.value }))} />
-                      <button onClick={() => send.mutate(p.id)} disabled={send.isPending || !offer.price || !offer.composition.trim()}
-                        className="btn-primary sm:col-span-2" title="После отправки предложение нельзя менять задним числом">
-                        {send.isPending ? 'Отправляем…' : 'Отправить предложение'}
-                      </button>
-                      <p className="text-xs text-warmgray sm:col-span-2">Предложение фиксируется как snapshot: цена, состав и срок не меняются задним числом (ТЗ §3.6). Правки — только новое предложение.</p>
-                    </div>
-                  )}
+                  {p.my_offers === 0 && <OfferForm projectId={p.id} onDone={() => setOpenId(null)} />}
                 </div>
               )}
             </article>
@@ -138,9 +283,29 @@ export function Workshop() {
                 <p className="font-display text-xl font-semibold text-berry">{money(o.price_minor)}</p>
               </div>
               <p className="mt-1 text-sm text-graphite-soft">{o.composition}</p>
+              {o.tech && o.tech.recipes && o.tech.recipes.length > 0 && (
+                <div className="mt-2 rounded-xl bg-milk p-3 text-sm" aria-label="Технологическая карта предложения">
+                  <p className="text-xs font-semibold uppercase tracking-wide text-warmgray">Технологическая карта</p>
+                  <ul className="mt-1.5 space-y-0.5">
+                    {o.tech.recipes.map((r) => (
+                      <li key={r.recipe_id} className="text-graphite">{r.title} <span className="text-xs text-warmgray">· партия {r.output_g} г → {r.target_g} г</span></li>
+                    ))}
+                  </ul>
+                  <p className="mt-1 text-xs text-warmgray">
+                    ингредиентов: {o.tech.ingredients_count ?? 0} · этапов: {o.tech.stages_count ?? 0}
+                    {o.tech.final_weight_g ? ` · вес изделия: ${o.tech.final_weight_g} г` : ''}
+                    {o.tech.allergens && o.tech.allergens.length > 0 ? ` · аллергены: ${o.tech.allergens.join(', ')}` : ''}
+                  </p>
+                  {o.tech.warnings && o.tech.warnings.length > 0 && (
+                    <div className="mt-1.5 rounded-lg bg-amber-50 p-2 text-xs text-graphite-soft" role="note">
+                      {o.tech.warnings.map((w, i) => <p key={i}>{w}</p>)}
+                    </div>
+                  )}
+                </div>
+              )}
               <p className="mt-1 text-xs text-warmgray">
                 покупатель: {o.client_name} · {OFFER_STATUS_RU[o.status] ?? o.status}
-                {o.status === 'accepted' ? ' — заказ создан, он появится в разделе заказов' : ''}
+                {o.status === 'accepted' ? ' — заказ создан, спецификация и этапы в разделе заказов' : ''}
                 {' · '}{new Date(o.created_at).toLocaleDateString('ru-RU')}
               </p>
             </div>

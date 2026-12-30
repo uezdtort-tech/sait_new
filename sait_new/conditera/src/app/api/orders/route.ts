@@ -180,6 +180,8 @@ export async function GET(req: Request) {
     const { rows } = await withTransaction(async (c) => c.query(
       `select o.id, o.status, o.total_minor, o.created_at, o.payment_method_hint, o.delivery_method,
               o.fulfilment_photos,
+              -- Производственная спецификация (конструктор): есть ли неизменяемый снимок
+              (o.production_spec <> '{}'::jsonb) as has_production_spec,
               pr.display_name as counterparty,
               case when o.client_id = $1 then 'client' else 'conditer' end as my_role,
               -- Последнее предложение кондитера: без него покупатель в negotiating не видит

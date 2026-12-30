@@ -7,6 +7,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { apiGet, apiPost, apiPatch } from '@/lib/api-client';
+import { ProductionSpecPanel } from '@/components/production-spec';
 import { toast } from 'sonner';
 import { Building2, Loader2, UserPlus, Users, ClipboardList } from 'lucide-react';
 
@@ -21,6 +22,7 @@ type Member = {
 type OrgOrder = {
   id: string; order_number?: string; status: string; total_minor: number; counterparty: string;
   created_at: string; org_id: string | null; org_name?: string | null;
+  has_production_spec?: boolean;
   assigned_user_id?: string | null; assigned_name?: string | null;
 };
 type HistoryRow = { from_status: string | null; to_status: string; note: string | null; created_at: string; actor_id: string | null; actor_name: string };
@@ -46,6 +48,7 @@ export function WorkshopDashboard() {
   const [inviteEmail, setInviteEmail] = useState('');
   const [inviteRole, setInviteRole] = useState('observer');
   const [openHistory, setOpenHistory] = useState<string | null>(null);
+  const [openSpecId, setOpenSpecId] = useState<string | null>(null);
 
   // queryFn разворачивает ApiResult: data уже распакована, ошибки — через исключение
   // Отдельный ключ: OrganizationPanel кладёт в ['orgs'] сырой ApiResult — не смешивать
@@ -229,6 +232,17 @@ export function WorkshopDashboard() {
                         >
                           {openHistory === o.id ? 'Скрыть историю' : 'История действий'}
                         </button>
+                        {o.has_production_spec && (
+                          <button
+                            onClick={() => setOpenSpecId(openSpecId === o.id ? null : o.id)}
+                            className="ml-3 inline-flex items-center gap-1 rounded-full bg-berry-tint px-2.5 py-1 text-xs font-semibold text-berry hover:bg-berry hover:text-white touch-target"
+                            aria-expanded={openSpecId === o.id}
+                          >
+                            <ClipboardList size={12} className="inline" aria-hidden />
+                            {openSpecId === o.id ? 'Скрыть спецификацию' : 'Спецификация и этапы'}
+                          </button>
+                        )}
+                        {openSpecId === o.id && <ProductionSpecPanel orderId={o.id} />}
                         {openHistory === o.id && (
                           <div className="mt-2 rounded-lg border border-line bg-white p-2" aria-label="История действий заказа">
                             {history.isLoading ? <p className="text-xs text-stone-600">Загрузка…</p> : (

@@ -15,7 +15,16 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
     const offers = await withTransaction(async (c) =>
       c.query(
         `select o.id, o.price_minor, o.composition, o.lead_days, o.delivery_terms, o.notes, o.status, o.created_at,
-                pr.display_name as conditer_name, pr.city as conditer_city
+                pr.display_name as conditer_name, pr.city as conditer_city,
+                -- Технологическая карта предложения: покупатель видит, что именно ему изготовят
+                (select json_build_object(
+                          'final_weight_g', s.final_weight_g,
+                          'recipes', s.tech->'recipes',
+                          'ingredients', s.tech->'ingredients',
+                          'stages_count', jsonb_array_length(s.tech->'stages'),
+                          'allergens', s.tech->'allergens',
+                          'warnings', s.tech->'warnings')
+                 from public.cake_offer_specs s where s.offer_id = o.id) as tech
          from public.cake_offers o join public.profiles pr on pr.id = o.conditer_id
          where o.project_id = $1 order by o.created_at desc`,
         [id]
