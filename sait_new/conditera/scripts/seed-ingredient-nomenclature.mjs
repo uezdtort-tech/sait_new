@@ -140,9 +140,34 @@ for (const r of recipes) {
   refreshed++;
 }
 
+// ---------- 4. Аллергены номенклатуры: из подтверждённых производственных карт ----------
+// Аллерген позиции = объединение аллергенов всех карт, где позиция встречается
+// (источник — recipes.allergens производственных карт; ничего не придумывается).
+let allergensUpdated = 0;
+const recipeAllergens = (await c.query(`select id, allergens from public.recipes where allergens is not null`)).rows;
+const recipeNameToAllergens = new Map();
+for (const r of recipes) {
+  const ra = recipeAllergens.find((x) => x.id === r.id);
+  const list = Array.isArray(r.ingredients) ? r.ingredients : [];
+  for (const item of list) {
+    const key = String(item?.name ?? '').trim().toLowerCase().replace(/\s+/g, ' ');
+    if (!key) continue;
+    const prev = recipeNameToAllergens.get(key) ?? new Set();
+    for (const a of ra?.allergens ?? []) prev.add(String(a).toLowerCase());
+    recipeNameToAllergens.set(key, prev);
+  }
+}
+for (const ing of ingRows) {
+  const set = recipeNameToAllergens.get(ing.name.toLowerCase().replace(/\s+/g, ' '));
+  const allergens = set ? [...set].sort() : [];
+  await c.query(`update public.ingredients set allergens = $2, updated_at = now() where id = $1`, [ing.id, allergens]);
+  if (allergens.length > 0) allergensUpdated++;
+}
+
 const cnt = (await c.query(`select
   (select count(*) from public.ingredients where scope='global') as ingredients,
   (select count(*) from public.recipe_ingredient_map) as map_rows,
-  (select count(*) from public.recipe_ingredient_map where is_mappable) as mappable`)).rows[0];
-console.log(`[seed-nomenclature] OK: карт=${recipes.length}, строк карт=${lineCount}; глобальных позиций создано=${created}, обновлено=${updated}; строк карты mappable=${mapped}, не сведено=${unmapped} (ложки/по вкусу/нет позиции); итого ингредиентов=${cnt.ingredients}, строк карты=${cnt.map_rows}, mappable=${cnt.mappable}`);
+  (select count(*) from public.recipe_ingredient_map where is_mappable) as mappable,
+  (select count(*) from public.ingredients where scope='global' and array_length(allergens,1) > 0) as with_allergens`)).rows[0];
+console.log(`[seed-nomenclature] OK: карт=${recipes.length}, строк карт=${lineCount}; глобальных позиций создано=${created}, обновлено=${updated}; строк карты mappable=${mapped}, не сведено=${unmapped} (ложки/по вкусу/нет позиции); итого ингредиентов=${cnt.ingredients}, строк карты=${cnt.map_rows}, mappable=${cnt.mappable}, позиций с аллергенами из карт=${cnt.with_allergens}`);
 await c.end();

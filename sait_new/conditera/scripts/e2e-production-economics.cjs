@@ -366,21 +366,14 @@ async function login(page, email, password) {
     const stockBefore = await pgOne(`select physical_base, reserved_base from public.ingredient_stock where ingredient_id = $1 ${stockScopeSql}`, [concLine.ingredient_id, scope[0], scope[1]]);
     const physBefore = Number(stockBefore?.physical_base ?? 0);
     const resvBefore = Number(stockBefore?.reserved_base ?? 0);
-    if (physBefore !== 1000 || resvBefore !== 0) {
+    // Приводим ДОСТУПНЫЙ остаток (физический − резервы) к ровно 1000, не трогая
+    // резервы заказов (они активны): available = phys - resv = 1000.
+    const availBefore = physBefore - resvBefore;
+    if (availBefore !== 1000) {
       await pgQuery(`
         insert into public.warehouse_ops(owner_scope, ${scope[0] === 'org' ? 'org_id' : 'owner_user_id'}, ingredient_id, op, qty_base, reason, idempotency_key, actor_id)
-        values ($1, $2, $3, 'adjustment', $4, 'e2e concurrency: приведение к 1000/0', $5, $6)`,
-        [scope[0], scope[1], concLine.ingredient_id, 1000 - physBefore, `e2e-conc-reset:${Date.now()}`, '22222222-2222-4222-8222-222222222222']);
-      if (resvBefore !== 0) {
-        // резервы этого ингредиента освобождаем честно (unreserve) — только если нет активных резервов заказов
-        const activeResv = await pgOne(`select count(*)::int as n from public.order_reservations where ingredient_id = $1 and status = 'active'`, [concLine.ingredient_id]);
-        if (activeResv.n === 0) {
-          await pgQuery(`
-            insert into public.warehouse_ops(owner_scope, ${scope[0] === 'org' ? 'org_id' : 'owner_user_id'}, ingredient_id, op, qty_base, reason, idempotency_key, actor_id)
-            values ($1, $2, $3, 'unreserve', $4, 'e2e concurrency', $5, $6)`,
-            [scope[0], scope[1], concLine.ingredient_id, resvBefore, `e2e-conc-unres:${Date.now()}`, '22222222-2222-4222-8222-222222222222']);
-        }
-      }
+        values ($1, $2, $3, 'adjustment', $4, 'e2e concurrency: доступный остаток = 1000', $5, $6)`,
+        [scope[0], scope[1], concLine.ingredient_id, resvBefore + 1000 - physBefore, `e2e-conc-reset:${Date.now()}`, '22222222-2222-4222-8222-222222222222']);
     }
     const afterReset = await pgOne(`select physical_base, reserved_base from public.ingredient_stock where ingredient_id = $1 ${stockScopeSql}`, [concLine.ingredient_id, scope[0], scope[1]]);
     ok(`конкурентный тест: остаток приведён к физическому ${afterReset?.physical_base}, резерв ${afterReset?.reserved_base}`);
