@@ -8,6 +8,7 @@ import { apiGet, apiPost } from '@/lib/api-client';
 import { money } from '@/lib/money';
 import { toast } from 'sonner';
 import { ArrowDownToLine, Loader2, ShoppingCart, Truck } from 'lucide-react';
+import { ProcurementHub } from '@/components/production/procurement-hub';
 
 type StockRow = {
   ingredient_id: string; name: string; category: string; base_unit: string; purchase_unit: string;
@@ -22,8 +23,11 @@ type OpRow = {
 type NeedRow = {
   ingredient_id: string; name: string; base_unit: string; purchase_unit: string;
   total_required: number; total_reserved: number; available: number; to_buy: number;
+  on_order: number; incoming: number;
   price_minor: number | null; supplier_name: string | null; est_cost_minor: number;
+  earliest_production_date: string | null; risk_late: boolean | null;
   orders: { order_id: string; order_number: string }[];
+  supplier_options: { supplier_id: string; supplier_name: string; price_minor: number | null; lead_days: number | null; min_lot_qty: number | null; purchase_unit: string; risk_late: boolean | null }[];
 };
 
 const OP_RU: Record<string, string> = {
@@ -34,7 +38,7 @@ const OP_RU: Record<string, string> = {
 
 export function WarehouseManager() {
   const qc = useQueryClient();
-  const [tab, setTab] = useState<'stock' | 'ops' | 'needs'>('stock');
+  const [tab, setTab] = useState<'stock' | 'ops' | 'needs' | 'procurement'>('stock');
   const [q, setQ] = useState('');
   const [form, setForm] = useState({ ingredient_id: '', op: 'receipt', qty: '', reason: '', batch_no: '', expires_at: '', unit_price_rub: '' });
 
@@ -64,7 +68,7 @@ export function WarehouseManager() {
   return (
     <div>
       <div className="mb-4 flex flex-wrap gap-2">
-        {([['stock', 'Остатки'], ['ops', 'Журнал операций'], ['needs', 'Потребность в закупке']] as const).map(([k, label]) => (
+        {([['stock', 'Остатки'], ['ops', 'Журнал операций'], ['needs', 'Потребность в закупке'], ['procurement', 'Снабжение']] as const).map(([k, label]) => (
           <button key={k} onClick={() => setTab(k)}
             className={`rounded-full border px-4 py-1.5 text-sm transition ${tab === k ? 'border-caramel bg-caramel/10 text-caramel' : 'border-line text-graphite-soft hover:border-caramel'}`}>
             {label}
@@ -187,9 +191,10 @@ export function WarehouseManager() {
                   <th className="px-3 py-2">Требуется</th>
                   <th className="px-3 py-2">Зарезервировано</th>
                   <th className="px-3 py-2">Доступно</th>
+                  <th className="px-3 py-2">Заказано у поставщиков</th>
                   <th className="px-3 py-2">Докупить</th>
-                  <th className="px-3 py-2">Поставщик</th>
-                  <th className="px-3 py-2">Заказы</th>
+                  <th className="px-3 py-2">Поставщики</th>
+                  <th className="px-3 py-2">Заказы / риск</th>
                 </tr>
               </thead>
               <tbody>
@@ -199,18 +204,32 @@ export function WarehouseManager() {
                     <td className="px-3 py-2">{Math.round(n.total_required).toLocaleString('ru-RU')} {n.base_unit}</td>
                     <td className="px-3 py-2 text-amber-700">{Math.round(n.total_reserved).toLocaleString('ru-RU')} {n.base_unit}</td>
                     <td className="px-3 py-2 text-green-700">{Math.round(n.available).toLocaleString('ru-RU')} {n.base_unit}</td>
+                    <td className="px-3 py-2 text-blue-700">{Math.round(n.on_order ?? 0).toLocaleString('ru-RU')} {n.base_unit}</td>
                     <td className="px-3 py-2 font-semibold text-caramel">{Math.round(n.to_buy).toLocaleString('ru-RU')} {n.base_unit}</td>
-                    <td className="px-3 py-2 text-xs text-graphite-soft">{n.supplier_name ?? 'не назначен'}{n.price_minor != null ? ` · ${money(n.price_minor)}/${n.purchase_unit}` : ''}</td>
-                    <td className="px-3 py-2 text-xs text-warmgray">{n.orders.map((o) => o.order_number).join(', ')}</td>
+                    <td className="px-3 py-2 text-xs text-graphite-soft">
+                      {n.supplier_name ?? 'не назначен'}{n.price_minor != null ? ` · ${money(n.price_minor)}/${n.purchase_unit}` : ''}
+                      {Array.isArray(n.supplier_options) && n.supplier_options.length > 0 && (
+                        <span className="mt-0.5 block text-[11px] text-warmgray">
+                          варианты: {n.supplier_options.slice(0, 3).map((o) => `${o.supplier_name}${o.lead_days != null ? ` (${o.lead_days} дн.)` : ''}${o.price_minor != null ? ` ${money(o.price_minor)}` : ''}${o.risk_late === true ? ' — риск опоздания' : ''}`).join('; ')}
+                        </span>
+                      )}
+                    </td>
+                    <td className="px-3 py-2 text-xs text-warmgray">
+                      {n.orders.map((o) => o.order_number).join(', ')}
+                      {n.risk_late === true && <span className="ml-1 font-semibold text-red-600">риск несвоевременного поступления</span>}
+                      {n.earliest_production_date && <span className="block text-[11px]">производство к {String(n.earliest_production_date).slice(0, 10)}</span>}
+                    </td>
                   </tr>
                 ))}
-                {needRows.length === 0 && <tr><td colSpan={7} className="px-3 py-6 text-center text-warmgray">Дефицита нет — всех материалов достаточно</td></tr>}
+                {needRows.length === 0 && <tr><td colSpan={8} className="px-3 py-6 text-center text-warmgray">Дефицита нет — всех материалов достаточно</td></tr>}
               </tbody>
             </table>
           </div>
           <p className="mt-2 flex items-center gap-1 text-xs text-warmgray"><Truck className="h-3 w-3" aria-hidden /> Платформа не размещает заказы поставщикам автоматически: список — основание для ручной закупки; поступление фиксируется в журнале.</p>
         </div>
       )}
+
+      {tab === 'procurement' && <ProcurementHub />}
     </div>
   );
 }

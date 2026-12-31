@@ -62,6 +62,39 @@ try {
   // Каталог не пуст (приложение не на «пустой» БД после seed)
   const prods = await one(`select count(*)::text as n from public.products where is_active and moderation_state='approved'`);
   Number(prods) >= 10 ? ok(`витрина: ${prods} одобренных карточек`) : fail(`витрина почти пуста: ${prods}`);
+
+  // --- Закупочный контур (20270106000000_procurement): объекты, от которых зависит бизнес-логика ---
+  for (const table of ['supplier_contacts', 'supplier_items', 'supplier_item_prices',
+                       'purchase_orders', 'purchase_order_items', 'purchase_order_events',
+                       'ingredient_batches', 'batch_events', 'purchase_receipts', 'purchase_receipt_lines',
+                       'inventory_sessions', 'inventory_lines', 'purchase_payments']) {
+    const t = await one(`select count(*)::text as n from pg_tables where schemaname='public' and tablename='${table}'`);
+    t === '1' ? ok(`таблица закупок: ${table}`) : fail(`таблица закупок отсутствует: ${table}`);
+    const rls2 = await one(`select relrowsecurity::text from pg_class where relname='${table}' and relnamespace='public'::regnamespace`);
+    rls2 === 'true' ? ok(`RLS включён: ${table}`) : fail(`RLS не включён: ${table}`);
+  }
+
+  const trFn = await one(`select count(*)::text as n from pg_proc where proname='purchase_order_transition_allowed'`);
+  trFn !== '0' ? ok('purchase_order_transition_allowed (машина статусов в БД)') : fail('purchase_order_transition_allowed отсутствует');
+  const goodT = await one(`select public.purchase_order_transition_allowed('sent','received')::text as t`);
+  const badT = await one(`select public.purchase_order_transition_allowed('draft','received')::text as t`);
+  goodT === 'true' && badT === 'false'
+    ? ok('машина статусов: sent→received разрешён, draft→received запрещён')
+    : fail(`машина статусов некорректна (${goodT}/${badT})`);
+
+  for (const trg of ['purchase_orders_guard_trg', 'purchase_order_items_guard_trg', 'warehouse_ops_batch_apply_trg']) {
+    const t = await one(`select count(*)::text as n from pg_trigger where tgname='${trg}' and tgisinternal = false`);
+    t !== '0' ? ok(`триггер: ${trg}`) : fail(`триггер отсутствует: ${trg}`);
+  }
+
+  const batchCol = await one(`select count(*)::text as n from information_schema.columns where table_name='warehouse_ops' and column_name='batch_id'`);
+  batchCol === '1' ? ok('warehouse_ops.batch_id (прослеживаемость списаний)') : fail('warehouse_ops.batch_id отсутствует');
+
+  const supCols = await one(`select count(*)::text as n from information_schema.columns where table_name='suppliers' and column_name in ('supplier_type','lead_days_min','lead_days_max','min_order_minor','payment_terms')`);
+  supCols === '5' ? ok('suppliers: расширенный реестр (тип, сроки, мин. заказ, оплата)') : fail(`suppliers: колонки реестра неполные (${supCols}/5)`);
+
+  const invCheck = await one(`select count(*)::text as n from pg_constraint where conname='inventory_confirmed_fields_check'`);
+  invCheck === '1' ? ok('inventory: подтверждение фиксирует confirmed_by/confirmed_at') : fail('inventory_confirmed_fields_check отсутствует');
 } catch (e) {
   fail(`инфраструктура: ${e.message}`);
 } finally {

@@ -55,6 +55,7 @@ export type WarehouseOpInput = {
   op: 'receipt' | 'purchase' | 'writeoff' | 'writeoff_reserved' | 'reserve' | 'unreserve' | 'transfer_in' | 'transfer_out' | 'adjustment';
   qty_base: number;                       // положительное, для adjustment — со знаком
   batch_no?: string | null;
+  batch_id?: string | null;               // партия (§6 прослеживаемость: списание по партии)
   expires_at?: string | null;             // YYYY-MM-DD
   reason?: string | null;
   order_id?: string | null;
@@ -83,14 +84,14 @@ export async function insertWarehouseOp(c: PoolClient, op: WarehouseOpInput): Pr
   const ins = await c.query<{ id: string }>(
     `insert into public.warehouse_ops(owner_scope, owner_user_id, org_id, ingredient_id, op, qty_base,
        batch_no, expires_at, reason, order_id, reservation_id, stage_id, unit_price_minor, supplier_id, doc_no,
-       idempotency_key, actor_id, note)
-     values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18)
+       batch_id, idempotency_key, actor_id, note)
+     values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19)
      returning id`,
     [
       op.scope.owner_scope, op.scope.owner_user_id, op.scope.org_id, op.ingredient_id, op.op, op.qty_base,
       op.batch_no ?? null, op.expires_at ?? null, op.reason ?? null, op.order_id ?? null,
       op.reservation_id ?? null, op.stage_id ?? null, op.unit_price_minor ?? null, op.supplier_id ?? null,
-      op.doc_no ?? null, key, op.actor_id, op.note ?? null,
+      op.doc_no ?? null, op.batch_id ?? null, key, op.actor_id, op.note ?? null,
     ]
   );
   const id = ins.rows[0]?.id;

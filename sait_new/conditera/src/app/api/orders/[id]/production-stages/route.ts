@@ -10,7 +10,8 @@ import { apiHandler, currentUser, HTTP, ok, ApiFailure } from '@/lib/http';
 import { logAudit } from '@/lib/rbac';
 import { conditerAccess } from '@/lib/org-access';
 import { loadOrder, orderRequirementsWithStock } from '@/lib/production-orders';
-import { insertWarehouseOp, ownerScopeForOrder } from '@/lib/warehouse';
+import { ownerScopeForOrder } from '@/lib/warehouse';
+import { writeoffWithBatches } from '@/lib/procurement';
 import { computeDeviations } from '@/lib/cost';
 
 type ActualInput = { ingredient_id?: string; qty?: string; qty_base?: number };
@@ -118,7 +119,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
 
     const result = await withTransaction(async (c) => {
       // Фактический расход: списание со склада заказа.
-      const consumptionLog: { ingredient_id: string; qty_base: number; unit: string; from_reservation: boolean }[] = [];
+      const consumptionLog: { ingredient_id: string; qty_base: number; unit: string; from_reservation: boolean; batch_id?: string | null }[] = [];
       if (actualLines.length > 0) {
         const reqs = await orderRequirementsWithStock(order);
         const planMap = new Map(reqs.lines.map((l) => [l.ingredient_id, l]));
@@ -139,12 +140,17 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
             const reservedLeft = Math.round((Number(reservation.qty_base) - Number(reservation.consumed_base)) * 1000) / 1000;
             const fromReserve = Math.min(reservedLeft, remaining);
             if (fromReserve > 0) {
-              await insertWarehouseOp(c, {
+              // Списание из резерва с привязкой к партиям (FEFO, §6 прослеживаемость);
+              // партии без срока/остатков до внедрения — операция без batch_id (совместимость).
+              const resvWriteoff = await writeoffWithBatches(c, {
                 scope, ingredient_id: line.ingredient_id, op: 'writeoff_reserved', qty_base: fromReserve,
                 order_id: id, reservation_id: reservation.id, stage_id: stage.id,
                 reason: 'фактический расход этапа', actor_id: user.id,
-                idempotency_key: `${idemBase}:${line.ingredient_id}:resv`,
+                idem_prefix: `${idemBase}:${line.ingredient_id}:resv`,
               });
+              for (const w of resvWriteoff.written) {
+                consumptionLog.push({ ingredient_id: line.ingredient_id, qty_base: w.qty_base, unit, from_reservation: true, batch_id: w.batch_id });
+              }
               const consumed = Math.round((Number(reservation.consumed_base) + fromReserve) * 1000) / 1000;
               const fully = consumed >= Number(reservation.qty_base);
               await c.query(
@@ -153,18 +159,19 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
                 [reservation.id, consumed, fully ? new Date().toISOString() : null, fully ? 'consumed' : 'active']
               );
               remaining = Math.round((remaining - fromReserve) * 1000) / 1000;
-              consumptionLog.push({ ingredient_id: line.ingredient_id, qty_base: fromReserve, unit, from_reservation: true });
             }
           }
           // 2) излишек — из свободного остатка (триггер отклонит при нехватке)
           if (remaining > 0) {
             try {
-              await insertWarehouseOp(c, {
+              const stockWriteoff = await writeoffWithBatches(c, {
                 scope, ingredient_id: line.ingredient_id, op: 'writeoff', qty_base: remaining,
                 order_id: id, stage_id: stage.id, reason: 'фактический расход сверх резерва',
-                actor_id: user.id, idempotency_key: `${idemBase}:${line.ingredient_id}:stock`,
+                actor_id: user.id, idem_prefix: `${idemBase}:${line.ingredient_id}:stock`,
               });
-              consumptionLog.push({ ingredient_id: line.ingredient_id, qty_base: remaining, unit, from_reservation: false });
+              for (const w of stockWriteoff.written) {
+                consumptionLog.push({ ingredient_id: line.ingredient_id, qty_base: w.qty_base, unit, from_reservation: false, batch_id: w.batch_id });
+              }
             } catch (e) {
               const msg = (e as { message?: string }).message ?? '';
               if (msg.includes('Недостаточно')) {
