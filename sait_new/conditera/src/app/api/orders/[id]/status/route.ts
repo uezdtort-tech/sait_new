@@ -75,6 +75,30 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
       if (fulfilmentPhotos.length === 0) return HTTP.badRequest('Ссылки на фото недопустимы: используйте загруженные снимки');
     }
 
+    // Контроль готовности (ТЗ §11): заказ с производственной спецификацией переводится в
+    // «Готов» только при выполнении обязательных производственных условий: все этапы
+    // актуальной редакции отмечены выполненными; фотографии готового изделия приложены.
+    const hasSpec = (await queryOne<{ has: boolean }>(
+      `select (production_spec <> '{}'::jsonb) as has from public.orders where id = $1`, [id]
+    ))?.has;
+    if (toStatus === 'ready' && myParty === 'conditer' && hasSpec) {
+      if (!fulfilmentPhotos || fulfilmentPhotos.length === 0) {
+        return HTTP.badRequest('Перевод в «Готов» требует фотографий готового изделия (fulfilment_photos)', 'PHOTOS_REQUIRED');
+      }
+      const stages = await queryOne<{ total: number; done: number }>(
+        `select count(*)::int as total,
+                count(done_at)::int as done
+         from public.order_production_stages where order_id = $1 and rev = (select max(rev) from public.order_production_stages where order_id = $1)`,
+        [id]
+      );
+      if (!stages || stages.total === 0) {
+        return HTTP.conflict('Производственная инструкция не сформирована — этапы не заведены', 'NO_STAGES');
+      }
+      if (stages.done < stages.total) {
+        return HTTP.conflict(`Не все обязательные этапы выполнены (${stages.done} из ${stages.total}) — перевод в «Готов» невозможен`, 'STAGES_INCOMPLETE');
+      }
+    }
+
     try {
       const result = await withTransaction(async (c) => {
         // Атомарный переход с проверкой машины состояний в SQL
@@ -98,6 +122,18 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
            values ($1, $2, $3, $4, $5)`,
           [id, order.status, toStatus, user.id, body.note?.trim() || rule.note || null]
         );
+        // Отмена заказа освобождает активные резервы склада (ТЗ §6, сценарий §15)
+        if (toStatus === 'cancelled') {
+          const { releaseOrderReservations, ownerScopeForOrder } = await import('@/lib/warehouse');
+          const released = await releaseOrderReservations(
+            c, ownerScopeForOrder(order), id, user.id, 'отмена заказа'
+          );
+          if (released > 0) {
+            await c.query(`insert into public.audit_log(actor_user_id, action, target_type, target_id, meta)
+              values ($1,'warehouse.reserve_auto_release','order',$2,$3::jsonb)`,
+              [user.id, id, JSON.stringify({ released, reason: 'order_cancelled' })]);
+          }
+        }
         await c.query(
           `insert into public.outbox_events(event_type, payload)
            values ('order.status_changed', $1::jsonb)`,

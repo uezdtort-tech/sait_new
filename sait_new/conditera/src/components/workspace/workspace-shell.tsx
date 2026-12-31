@@ -6,7 +6,7 @@ import { useEffect, useState } from 'react';
 import {
   Home, ClipboardList, Gift, Heart, Bell, UserRound, ShoppingCart, Wand2, Cake,
   ChefHat, FolderOpen, Store, LifeBuoy, ShieldCheck, Activity, PanelLeftClose,
-  PanelLeftOpen, type LucideIcon,
+  PanelLeftOpen, CalendarDays, Package, Boxes, type LucideIcon,
 } from 'lucide-react';
 
 /*
@@ -18,12 +18,13 @@ import {
 */
 
 export type WorkspaceSpace = 'buyer' | 'conditer' | 'studio' | 'admin';
-type IconKey = 'home' | 'orders' | 'wishes' | 'favorites' | 'bell' | 'profile' | 'cart' | 'wish' | 'cake' | 'workshop' | 'projects' | 'catalog' | 'storefront' | 'support' | 'admin' | 'health';
+type IconKey = 'home' | 'orders' | 'wishes' | 'favorites' | 'bell' | 'profile' | 'cart' | 'wish' | 'cake' | 'workshop' | 'projects' | 'catalog' | 'storefront' | 'support' | 'admin' | 'health' | 'production' | 'ingredients' | 'warehouse';
 
 const ICONS: Record<IconKey, LucideIcon> = {
   home: Home, orders: ClipboardList, wishes: Gift, favorites: Heart, bell: Bell, profile: UserRound,
   cart: ShoppingCart, wish: Wand2, cake: Cake, workshop: ChefHat, projects: FolderOpen,
   catalog: Store, storefront: Store, support: LifeBuoy, admin: ShieldCheck, health: Activity,
+  production: CalendarDays, ingredients: Package, warehouse: Boxes,
 };
 
 type Item = { href: string; label: string; icon: IconKey; exact?: boolean };
@@ -52,6 +53,9 @@ const SPACES: Record<WorkspaceSpace, SpaceDef> = {
     short: 'Кондитер',
     items: [
       { href: '/workshop', label: 'Обзор и входящие', icon: 'workshop', exact: true },
+      { href: '/workshop/production', label: 'Производство', icon: 'production' },
+      { href: '/workshop/ingredients', label: 'Ингредиенты', icon: 'ingredients' },
+      { href: '/workshop/warehouse', label: 'Склад и закупки', icon: 'warehouse' },
       { href: '/my-projects', label: 'Мои проекты', icon: 'projects' },
       { href: '/cabinet/catalog', label: 'Товары и услуги', icon: 'catalog' },
       { href: '/cabinet', label: 'Финансы и заказы', icon: 'orders' },
@@ -64,6 +68,9 @@ const SPACES: Record<WorkspaceSpace, SpaceDef> = {
     short: 'Мастерская',
     items: [
       { href: '/workshop', label: 'Обзор и заказы', icon: 'workshop', exact: true },
+      { href: '/workshop/production', label: 'Производственный план', icon: 'production' },
+      { href: '/workshop/ingredients', label: 'Номенклатура', icon: 'ingredients' },
+      { href: '/workshop/warehouse', label: 'Склад и закупки', icon: 'warehouse' },
       { href: '/my-projects', label: 'Мои проекты', icon: 'projects' },
       { href: '/cabinet/catalog', label: 'Каталог и витрина', icon: 'storefront' },
       { href: '/cabinet', label: 'Финансы и заказы', icon: 'orders' },

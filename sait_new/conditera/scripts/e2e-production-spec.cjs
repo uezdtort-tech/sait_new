@@ -77,7 +77,7 @@ async function cleanup() {
       await pgQuery(`delete from public.orders where id = $1`, [oid]);
     }
     await pgQuery(`delete from public.cake_offer_specs where offer_id in (select id from public.cake_offers where project_id in (select id from public.cake_projects where user_id = $1))`, [uid]);
-    await pgQuery(`delete from public.audit_log where target_id::uuid in (select id from public.cake_offers where project_id in (select id from public.cake_projects where user_id = $1))`, [uid]);
+    await pgQuery(`delete from public.audit_log where target_id ~ '^[0-9a-fA-F-]{36}$' and target_id::uuid in (select id from public.cake_offers where project_id in (select id from public.cake_projects where user_id = $1))`, [uid]);
     await pgQuery(`delete from public.cake_offers where project_id in (select id from public.cake_projects where user_id = $1)`, [uid]);
     await pgQuery(`delete from public.cake_projects where user_id = $1`, [uid]);
     await pgQuery(`delete from public.in_app_notifications where user_id = $1`, [uid]);

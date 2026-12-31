@@ -177,11 +177,19 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
         { contact_name: body.contact_name!.trim(), contact_phone: body.contact_phone!.trim() }
       );
 
-      // 4. Заказ: on conflict по детерминированному ключу — дубль невозможен и на уровне БД
+      // 4. Заказ: on conflict по детерминированному ключу — дубль невозможен и на уровне БД.
+      //    org_id — организация-продавец (первая активная принадлежность кондитера, как у
+      //    товаров): заказ организации ведёт склад организации, частного кондитера — личный склад.
+      const conditerOrg = (await c.query<{ organization_id: string }>(
+        `select organization_id from public.organization_members
+         where user_id = $1 and status = 'active' order by created_at desc limit 1`,
+        [offer.conditer_id]
+      )).rows[0];
+      const orderOrgId = conditerOrg?.organization_id ?? null;
       const orderRes = await c.query<{ id: string; order_number: string }>(
-        `insert into public.orders(id, client_id, conditer_id, status, total_minor, delivery_method, delivery_address,
+        `insert into public.orders(id, client_id, conditer_id, org_id, status, total_minor, delivery_method, delivery_address,
            delivery_at, contact_name, contact_phone, comment, payment_method_hint, idempotency_key, order_number, production_spec)
-         values (gen_random_uuid(), $1, $2, 'new', $3, $4, $5::jsonb, $6, $7, $8, $9, 'other', $10,
+         values (gen_random_uuid(), $1, $2, $12, 'new', $3, $4, $5::jsonb, $6, $7, $8, $9, 'other', $10,
            'UK-' || to_char(now(), 'YYYY') || '-' || lpad(nextval('public.orders_number_seq')::text, 4, '0'), $11::jsonb)
          on conflict (idempotency_key) do nothing
          returning id, order_number`,
@@ -191,7 +199,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
           proj.event_date || null,
           body.contact_name!.trim(), body.contact_phone!.trim(),
           `Индивидуальный проект ${proj.id} (из конструктора)`, idempotencyKey,
-          JSON.stringify(productionSpec),
+          JSON.stringify(productionSpec), orderOrgId,
         ]
       );
       let oid = orderRes.rows[0]?.id;
