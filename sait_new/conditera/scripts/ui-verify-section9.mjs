@@ -3,10 +3,11 @@
 // Реальные записи в PostgreSQL после каждого мутационного шага проверяются повторным чтением.
 import { chromium } from 'playwright';
 import { Client } from 'pg';
+import { mkdirSync } from 'node:fs';
 
 const BASE = process.env.BASE || 'http://127.0.0.1:3000';
 const OUT = 'runtime/logs/ui-section9';
-require('fs').mkdirSync(OUT, { recursive: true });
+mkdirSync(OUT, { recursive: true });
 let failures = 0;
 const ok = (m) => console.log(`  ✓ ${m}`);
 const fail = (m) => { console.error(`  ✗ ${m}`); failures += 1; };
@@ -80,20 +81,28 @@ await studio.getByText('Выход партии — фактическая ма�
 await studio.screenshot({ path: `${OUT}/05-workshop-cards.png`, fullPage: false });
 ok('«Мои производственные карты» отрисованы');
 
-const card = (await q(`select r.id, r.output_g from public.cake_component_recipes m join public.recipes r on r.id = m.recipe_id
-  join auth.users u on u.id = r.conditer_id where u.email = 'studio@conditera.ru' limit 1`)).rows[0];
-// фактическое действие: подтверждение выхода партии через UI-инпут (граница 1500 внутри 50..20000)
-const outInput = studio.locator(`input[aria-label*="Выход партии"]`).first();
+// карта выбирается синхронно с UI: та же строка, которую редактируем (aria-label «Карта <title>»)
+const card = (await q(`select r.id, r.title, r.output_g from public.recipes r
+  join auth.users u on u.id = r.conditer_id where u.email = 'studio@conditera.ru'
+    and r.moderation_state = 'approved' order by r.created_at desc limit 1`)).rows[0];
+const cardRow = studio.locator(`div[aria-label="Карта ${card.title}"]`);
+check(await cardRow.waitFor({ state: 'visible', timeout: 8000 }).then(() => true).catch(() => false), `строка карты «${card.title}» найдена в UI`);
+const outInput = cardRow.locator(`label[aria-label^="Выход партии для карты"] input`).first();
 if (await outInput.isVisible().catch(() => false)) {
   await outInput.fill('1500');
-  await studio.getByRole('button', { name: /Сохранить|Подтвердить/ }).first().click().catch(() => {});
-  await studio.waitForTimeout(1200);
-  const db1 = (await q(`select output_g from public.recipes where id = $1`, [card.id])).rows[0].output_g;
+  await cardRow.getByRole('button', { name: 'Сохранить' }).click();
+  // запись идёт через POST после клика — опрашиваем PostgreSQL до факта записи (до 6 с)
+  let db1 = null;
+  for (let i = 0; i < 15; i++) {
+    await studio.waitForTimeout(400);
+    db1 = (await q(`select output_g from public.recipes where id = $1`, [card.id])).rows[0].output_g;
+    if (Number(db1) === 1500) break;
+  }
   check(Number(db1) === 1500, `выход партии 1500 г записан через UI → PostgreSQL (${db1})`);
   await studio.reload({ waitUntil: 'networkidle' });
   await studio.getByRole('tab', { name: 'Мои производственные карты' }).click();
   await studio.waitForTimeout(900);
-  const shown = await studio.locator(`input[aria-label*="Выход партии"]`).first().inputValue();
+  const shown = await cardRow.locator(`label[aria-label^="Выход партии для карты"] input`).first().inputValue();
   check(String(shown) === '1500', `повторное чтение UI показывает подтверждённый выход (${shown})`);
   await studio.screenshot({ path: `${OUT}/06-workshop-output-confirmed.png`, fullPage: false });
   // сброс в исходное состояние (net-zero)
@@ -152,7 +161,7 @@ await login(client, 'client2@conditera.ru');
 await client.goto(`${BASE}/cabinet`, { waitUntil: 'networkidle' });
 await client.waitForTimeout(900);
 await client.screenshot({ path: `${OUT}/09-cabinet-client.png`, fullPage: false });
-check(client.locator('article').count() >= 0, 'кабинет покупателя открыт');
+check(client.url().includes('/cabinet'), 'кабинет покупателя открыт');
 await cCtx.close();
 
 const eCtx = await browser.newContext({ viewport: { width: 1360, height: 900 } });
