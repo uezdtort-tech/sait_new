@@ -125,8 +125,10 @@ export function CakeBuilder({ authorized }: { authorized: boolean }) {
     soaking_id: form.soaking_id || null,
     coating_id: form.coating_id || null,
     style_id: form.style_id || null,
+    tiers: Number(form.tiers) || 1,
+    diameter_cm: form.diameter.trim() === '' ? null : Number(form.diameter),
     decorations: decorations.map((d) => ({ component_id: d.component_id || null })),
-  }), [form.guests, form.weight_hint, form.shape_id, form.base_id, form.filling_id, form.soaking_id, form.coating_id, form.style_id, decorations]);
+  }), [form.guests, form.weight_hint, form.shape_id, form.base_id, form.filling_id, form.soaking_id, form.coating_id, form.style_id, form.tiers, form.diameter, decorations]);
   const [debouncedQuoteBody, setDebouncedQuoteBody] = useState(quoteBody);
   useEffect(() => {
     const t = setTimeout(() => setDebouncedQuoteBody(quoteBody), 700);

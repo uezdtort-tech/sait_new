@@ -20,6 +20,8 @@ type QuoteInput = {
   coating_id?: string | null;
   shape_id?: string | null;
   style_id?: string | null;
+  tiers?: number | null;
+  diameter_cm?: number | null;
   decorations?: { component_id?: string }[];
 };
 
@@ -45,6 +47,21 @@ export async function POST(req: Request) {
     }
     if (body.guests != null && (!Number.isFinite(body.guests) || body.guests < 1 || body.guests > 500)) {
       return HTTP.badRequest('Количество гостей: от 1 до 500');
+    }
+    // Тот же контракт, что и при заказе: некорректные значения не оцениваются
+    let diameterCm: number | null = null;
+    if (body.diameter_cm != null) {
+      diameterCm = Math.trunc(Number(body.diameter_cm));
+      if (!Number.isFinite(diameterCm) || diameterCm < 4 || diameterCm > 200) {
+        return HTTP.badRequest('Диаметр: ожидается значение от 4 до 200 см', 'BAD_DIAMETER');
+      }
+    }
+    let tiers: number | null = null;
+    if (body.tiers != null) {
+      tiers = Math.trunc(Number(body.tiers));
+      if (!Number.isFinite(tiers) || tiers < 1 || tiers > 5) {
+        return HTTP.badRequest('Число ярусов: от 1 до 5', 'BAD_TIERS');
+      }
     }
 
     const kg = parseWeightKg(body.weight_hint, body.guests ?? null);
@@ -82,6 +99,8 @@ export async function POST(req: Request) {
         fillingId: fillingId || null,
         candidates,
         isOwnExecutor: false,
+        tiers,
+        diameterCm,
       });
 
       const executors = new Map<string, { conditer_id: string; name: string | null; recipe_title: string }>();
@@ -97,6 +116,9 @@ export async function POST(req: Request) {
       }
 
       const directPossible = evaluation.ok && evaluation.plan != null && executors.size > 0;
+      // §6: при параметрах без тарифного правила (диаметр/ярусы) тарифная сумма не выдаётся
+      // даже как «полная» — параметр влияет на реальную стоимость, цену согласует кондитер.
+      const unpricedParams = diameterCm != null || (tiers != null && tiers > 1);
       return {
         error: false,
         quote: {
@@ -104,7 +126,7 @@ export async function POST(req: Request) {
           estimate_minor: estimate,
           price_minor: directPossible && evaluation.plan
             ? evaluation.plan.priceMinor
-            : tariff.complete && hasExplicitWeight(body.weight_hint, body.guests ?? null) ? tariff.priceMinor : null,
+            : !unpricedParams && tariff.complete && hasExplicitWeight(body.weight_hint, body.guests ?? null) ? tariff.priceMinor : null,
           weight_kg: hasExplicitWeight(body.weight_hint, body.guests ?? null) ? kg : null,
           recipe_title: shortTitle((evaluation.plan?.recipe ?? candidates[0])?.title ?? '') || null,
           executors: [...executors.values()],

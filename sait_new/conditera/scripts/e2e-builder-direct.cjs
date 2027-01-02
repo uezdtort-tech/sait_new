@@ -6,9 +6,16 @@
 // отображение у покупателя/кондитера/организации, отказ при недопустимой комбинации,
 // отказ при подмене цены, чужой заказ, идемпотентность, отсутствие рецепта/тарифа,
 // исторический снимок после изменения каталога.
+// §3 (изоляция): cleanup НЕ мутирует библиотеку — удаляются только данные этого запуска
+// (пользователь, проект, заказ, уведомления, аудит). Тариф задаётся админ-API детерминированно
+// в каждом запуске и остаётся в библиотеке (восстановление руками SQL запрещено).
+// §6: диаметр/ярусы без тарифного правила → согласование, выдуманной цены нет.
+// §8: изменение тарифа/отвязка карты после заказа не меняют снимок существующего заказа.
 const { chromium } = require('playwright');
 const BASE = process.env.BASE || 'http://127.0.0.1:3000';
 const OUT = '/tmp/e2e-direct';
+const RUN_ID = Date.now().toString(36);
+const BUYER_EMAIL = `eva-direct-${RUN_ID}@conditera.ru`;
 require('fs').mkdirSync(OUT, { recursive: true });
 let failures = 0;
 const ok = (m) => console.log(`  ✓ ${m}`);
@@ -86,8 +93,11 @@ async function registerBuyer(page, email) {
 
 const FILL_SLUG = 'fill-01-molochnaya-devochka';
 
-async function cleanup() {
-  const uids = (await pgQuery(`select id from auth.users where email like 'eva-direct-%'`)).map((r) => r.id);
+// Данные одного запуска: пользователь по уникальному email с RUN_ID, его проект, заказ,
+// уведомления и аудит-строки. Библиотечные таблицы (cake_components, recipes, связи,
+// тарифы) НЕ трогаются: тариф задаётся админ-API в начале каждого запуска и сохраняется.
+async function cleanupRun(email) {
+  const uids = (await pgQuery(`select id from auth.users where email = $1`, [email])).map((r) => r.id);
   for (const uid of uids) {
     const orderIds = (await pgQuery(`select id from public.orders where client_id = $1`, [uid])).map((r) => r.id);
     for (const oid of orderIds) {
@@ -106,16 +116,17 @@ async function cleanup() {
     await pgQuery(`delete from public.audit_log where actor_user_id = $1`, [uid]);
     await pgQuery(`delete from auth.users where id = $1`, [uid]);
   }
-  // Гарантия чистоты тарифа/названия тестовой начинки после прошлых прогонов
-  await pgQuery(`update public.cake_components set price_minor = 0, name = 'Молочная девочка' where slug = $1`, [FILL_SLUG]);
   return uids.length;
 }
 
 async function main() {
-  const existed = await cleanup();
-  console.log(`cleanup: удалено прошлых тестовых покупателей: ${existed}`);
+  // Восстановление после прерванных прошлых прогонов: только namespace теста (eva-direct-*).
+  // Библиотека и тарифы не затрагиваются — см. cleanupRun.
+  const stale = (await pgQuery(`select email from auth.users where email like 'eva-direct-%'`)).map((r) => r.email);
+  for (const email of stale) await cleanupRun(email);
+  if (stale.length > 0) console.log(`cleanup: удалены данные прерванных прошлых прогонов: ${stale.length}`);
 
-  const buyerEmail = `eva-direct-${Date.now().toString(36)}@conditera.ru`;
+  const buyerEmail = BUYER_EMAIL;
   const browser = await chromium.launch();
 
   // ---------- 0. Справочники и тарифы ----------
@@ -132,13 +143,15 @@ async function main() {
   const studio = (await pgQuery(`select id from auth.users where email = 'studio@conditera.ru'`))[0];
   check(!!studio && studio.id === link.conditer_id, 'исполнитель прямой карты — студия (studio@conditera.ru)');
 
-  // Админ задаёт тариф на начинку (единственный отсутствующий тариф позитивной конфигурации)
   const adminCtx = await browser.newContext({ viewport: { width: 1360, height: 900 } });
   const admin = await adminCtx.newPage();
   await login(admin, 'admin@conditera.ru', 'Demo1234!');
+
+  // Тариф задаётся админ-API детерминированно в КАЖДОМ запуске (не SQL) и сохраняется в
+  // библиотеке после теста (§3): тест не сбрасывает чужие тарифы и не зависит от прошлого прогона.
   const setPrice = await api(admin, 'PATCH', `/api/admin/cake-components/${fill.id}`, { price_minor: 6500 });
   check(setPrice.status < 300, `тариф начинки задан админом: 6500 коп./кг (${fill.name})`);
-  check(shape.price_minor === 30000, `тариф формы уже задан: ${shape.price_minor} коп. (${shape.name})`);
+  check(shape.price_minor === 30000, `тариф формы соответствует сиду: ${shape.price_minor} коп. (${shape.name}) — иначе каталог изменён вне теста`);
 
   // Ожидаемая серверная цена: 6500×3 кг (per_kg) + 30000 (fixed)
   const expectedMinor = 6500 * 3 + 30000;
@@ -299,6 +312,33 @@ async function main() {
   check(incompat.status === 200 && incompat.json?.data?.mode === 'offer', 'основа вне производственной карты → согласование');
   check((incompat.json?.data?.reasons ?? []).join(' ').toLowerCase().includes('основа'), 'причина согласования называет несовместимую основу');
 
+  // §6: параметры без подтверждённых тарифных правил (диаметр, ярусы) не получают выдуманных сумм
+  const diamQuote = await api(buyer, 'POST', '/api/builder/quote', { weight_hint: '3 кг', filling_id: fill.id, diameter_cm: 24 });
+  check(diamQuote.status === 200 && diamQuote.json?.data?.mode === 'offer', 'диаметр без тарифного правила → согласование (mode=offer)');
+  check((diamQuote.json?.data?.reasons ?? []).join(' ').includes('Диаметр'), 'причина согласования называет диаметр без тарифного правила');
+  check(diamQuote.json?.data?.price_minor == null, 'финальная цена не выдаётся при диаметре без тарифа (price=null)');
+  const tiersQuote = await api(buyer, 'POST', '/api/builder/quote', { weight_hint: '3 кг', filling_id: fill.id, tiers: 2 });
+  check(tiersQuote.status === 200 && tiersQuote.json?.data?.mode === 'offer', 'ярусы без тарифного правила → согласование (mode=offer)');
+  check((tiersQuote.json?.data?.reasons ?? []).join(' ').includes('ярусов'), 'причина согласования называет число ярусов без тарифного правила');
+  const diamOrder = await api(buyer, 'POST', '/api/builder/projects', {
+    product_type: 'Торт', weight_hint: '3 кг', shape_id: shape.id, filling_id: fill.id, tiers: 1,
+    delivery_method: 'pickup', executor_id: studio.id, contact_name: 'Ева', contact_phone: '+7 900 000-00-02',
+    client_key: crypto.randomUUID(), diameter_cm: 24,
+  });
+  check(diamOrder.status === 400 && diamOrder.json?.error?.code === 'DIRECT_UNAVAILABLE', 'прямой заказ с диаметром без тарифа отклонён (DIRECT_UNAVAILABLE)');
+  check((diamOrder.json?.error?.details?.reasons ?? []).join(' ').includes('Диаметр'), 'сервер называет причину: диаметр требует согласования');
+  const tiersOrder = await api(buyer, 'POST', '/api/builder/projects', {
+    product_type: 'Торт', weight_hint: '3 кг', shape_id: shape.id, filling_id: fill.id, tiers: 2,
+    delivery_method: 'pickup', executor_id: studio.id, contact_name: 'Ева', contact_phone: '+7 900 000-00-02',
+    client_key: crypto.randomUUID(),
+  });
+  check(tiersOrder.status === 400 && tiersOrder.json?.error?.code === 'DIRECT_UNAVAILABLE', 'прямой заказ с ярусами без тарифа отклонён (DIRECT_UNAVAILABLE)');
+  // Некорректные значения параметров отклоняются валидацией (граничные значения)
+  const badDiam = await api(buyer, 'POST', '/api/builder/quote', { weight_hint: '3 кг', filling_id: fill.id, diameter_cm: 500 });
+  check(badDiam.status === 400 && badDiam.json?.error?.code === 'BAD_DIAMETER', 'некорректный диаметр отклонён (BAD_DIAMETER)');
+  const badTiers = await api(buyer, 'POST', '/api/builder/quote', { weight_hint: '3 кг', filling_id: fill.id, tiers: 9 });
+  check(badTiers.status === 400 && badTiers.json?.error?.code === 'BAD_TIERS', 'некорректное число ярусов отклонено (BAD_TIERS)');
+
   // ---------- 7. Гонка: конкурентная отправка одной формы ----------
   console.log('--- 7. Конкурентная отправка (гонка) ---');
   const raceKey = crypto.randomUUID();
@@ -328,6 +368,28 @@ async function main() {
   const quoteAfterRename = await api(buyer, 'POST', '/api/builder/quote', { weight_hint: '3 кг', filling_id: fill.id });
   check(quoteAfterRename.status === 200 && quoteAfterRename.json?.data?.mode === 'direct', 'котировка живая: имя каталога восстановлено');
 
+  // §8: изменение Тарифа после заказа не меняет снимок существующего заказа
+  await api(admin, 'PATCH', `/api/admin/cake-components/${fill.id}`, { price_minor: 9900 });
+  const priceAfter = (await pgQuery(`select total_minor, production_spec->'commercial'->>'price_minor' as spec_price from public.orders where id = $1`, [order.id]))[0];
+  check(Number(priceAfter.total_minor) === expectedMinor, `сумма заказа не изменилась после смены тарифа (${priceAfter.total_minor})`);
+  check(Number(priceAfter.spec_price) === expectedMinor, 'цена в снимке спецификации не изменилась после смены тарифа');
+  const liveQuote = await api(buyer, 'POST', '/api/builder/quote', { weight_hint: '3 кг', filling_id: fill.id });
+  check(Number(liveQuote.json?.data?.price_minor) === 9900 * 3, 'живая котировка использует новый тариф (начинка 9900 коп./кг × 3 кг, без формы в запросе)');
+  await api(admin, 'PATCH', `/api/admin/cake-components/${fill.id}`, { price_minor: 6500 });
+
+  // §8: отвязка карты не разрушает снимок существующего заказа; связь восстанавливается API
+  await api(admin, 'DELETE', `/api/admin/cake-components/${fill.id}/recipes?recipe_id=${link.recipe_id}`);
+  const unbound = await pgOne(`select count(*)::int as n from public.cake_component_recipes where component_id = $1 and recipe_id = $2`, [fill.id, link.recipe_id]);
+  check(unbound.n === 0, 'связь отключена через админ-API');
+  const specUnbound = (await pgQuery(`select production_spec->'tech'->'recipes'->0->>'recipe_id' as rid, total_minor from public.orders where id = $1`, [order.id]))[0];
+  check(specUnbound.rid === link.recipe_id && Number(specUnbound.total_minor) === expectedMinor, 'снимок заказа после отвязки карты прежний (рецепт и цена)');
+  const quoteUnbound = await api(buyer, 'POST', '/api/builder/quote', { weight_hint: '3 кг', filling_id: fill.id });
+  check(quoteUnbound.status === 200 && quoteUnbound.json?.data?.mode === 'offer', 'после отвязки новые заказы идут на согласование (mode=offer)');
+  const rebind = await api(admin, 'POST', `/api/admin/cake-components/${fill.id}/recipes`, { recipe_id: link.recipe_id });
+  check(rebind.status === 201, 'связь восстановлена через админ-API (история заказов не затронута)');
+  const rebindDup = await api(admin, 'POST', `/api/admin/cake-components/${fill.id}/recipes`, { recipe_id: link.recipe_id });
+  check(rebindDup.status === 400 && rebindDup.json?.error?.code === 'LINK_DUPLICATE', 'повторная привязка той же карты отклонена (LINK_DUPLICATE)');
+
   // ---------- 9. Скриншоты ----------
   await buyer.goto(`${BASE}/cabinet`, { waitUntil: 'networkidle' });
   await buyer.getByText('Производственная спецификация заказа', { exact: false }).first().click().catch(() => {});
@@ -338,8 +400,9 @@ async function main() {
   await browser.close();
 
   // ---------- 10. Очистка ----------
-  await cleanup();
-  console.log('cleanup: тестовые данные удалены, тариф и имя начинки восстановлены');
+  const removed = await cleanupRun(buyerEmail);
+  const fillFinal = (await pgQuery(`select price_minor, name from public.cake_components where slug = $1`, [FILL_SLUG]))[0];
+  console.log(`cleanup: данные запуска удалены (${removed} пользователь(ей)); тариф начинки в библиотеке: ${fillFinal?.price_minor} коп., название: «${fillFinal?.name}»`);
 
   console.log(failures === 0 ? '\n[e2e-builder-direct] всё ок' : `\n[e2e-builder-direct] ЕСТЬ ОШИБКИ: ${failures}`);
   process.exit(failures === 0 ? 0 : 1);

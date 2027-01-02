@@ -11,8 +11,14 @@ export async function GET(req: Request) {
     const user = await currentUser();
     if (!can(user, 'builder.manage')) return HTTP.forbidden();
     const { rows } = await withTransaction(async (c) =>
-      c.query(`select id, kind, slug, name, description, price_minor, price_unit, allergens, is_active, sort, updated_at
-               from public.cake_components order by kind, sort, name`)
+      c.query(`select id, kind, slug, name, description, price_minor, price_unit, allergens, is_active, sort, updated_at,
+                      -- Покрытие библиотеки для коммерческой эксплуатации:
+                      coalesce((select count(*)::int from public.cake_component_recipes m where m.component_id = cc.id), 0) as linked_cards,
+                      coalesce((select count(*)::int from public.cake_component_recipes m
+                                join public.recipes r on r.id = m.recipe_id
+                                where m.component_id = cc.id and r.moderation_state = 'approved' and r.is_public = true), 0) as linked_ready_cards,
+                      (price_minor > 0) as has_tariff
+               from public.cake_components cc order by kind, sort, name`)
     );
     return ok({ components: rows });
   });

@@ -12,7 +12,7 @@ import { money } from '@/lib/money';
 import { toast } from 'sonner';
 import { AlertTriangle, ClipboardList, FileText, Loader2 } from 'lucide-react';
 
-type TechRecipe = { recipe_id: string; title: string; output_g: number; target_g: number; factor: number };
+type TechRecipe = { recipe_id: string; title: string; output_g: number; target_g: number; factor: number; output_confirmed?: boolean };
 type TechIngredient = { name: string; amount: string; qty: number | null; unit: string | null; raw: string; by_recipe: { recipe_id: string; title: string; amount: string }[] };
 type TechStage = { n: number; text: string; minutes: number | null; recipe_title: string };
 type SpecTech = { recipes: TechRecipe[]; ingredients: TechIngredient[]; stages: TechStage[]; allergens: string[]; warnings: string[]; total_target_g: number; final_weight_g?: number } | null;
@@ -191,7 +191,7 @@ export function ProductionSpecPanel({ orderId }: { orderId: string }) {
             {tech.recipes.map((r) => (
               <li key={r.recipe_id} className="flex flex-wrap items-baseline justify-between gap-2 rounded-lg bg-white px-3 py-2">
                 <span className="min-w-0 text-graphite">{r.title}</span>
-                <span className="shrink-0 text-xs text-warmgray">партия {r.output_g} г → в изделии {r.target_g} г (×{r.factor})</span>
+                <span className="shrink-0 text-xs text-warmgray">{r.output_confirmed === false ? `базовая инструкция — объём партии требует уточнения (партия ${r.output_g} г, ×${r.factor})` : `партия ${r.output_g} г → в изделии ${r.target_g} г (×${r.factor})`}</span>
               </li>
             ))}
           </ul>

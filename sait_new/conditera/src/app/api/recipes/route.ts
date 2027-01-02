@@ -15,7 +15,7 @@ export async function GET(req: Request) {
     // Доступность: публичная одобренная | моя | купленная. Закрытые чужие — не попадают в выборку.
     const recipeRows = await query(
       `select r.id, r.title, r.description, r.allergens, r.is_public, r.price_minor,
-              r.conditer_id, pr.display_name as author,
+              r.conditer_id, pr.display_name as author, r.output_g,
               jsonb_array_length(r.ingredients) as ingredients_count,
               coalesce((select sum((s->>'minutes')::numeric) from jsonb_array_elements(r.steps) s), 0)::int as minutes_total
        from public.recipes r
@@ -39,6 +39,7 @@ export async function GET(req: Request) {
         is_public: r.is_public,
         ingredients_count: Number(r.ingredients_count ?? 0),
         minutes_total: Number(r.minutes_total ?? 0),
+        output_g: r.output_g == null ? null : Number(r.output_g),
       })),
     });
   });

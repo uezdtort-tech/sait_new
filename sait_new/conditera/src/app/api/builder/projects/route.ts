@@ -203,6 +203,8 @@ export async function POST(req: Request) {
           fillingId: body.filling_id ?? null,
           candidates,
           isOwnExecutor: executorId === user.id,
+          tiers: Math.min(5, Math.max(1, body.tiers ?? 1)),
+          diameterCm,
         });
         if (!evaluation.ok || !evaluation.plan) {
           return { kind: 'error', response: HTTP.badRequest('Прямой заказ недоступен — требуется согласование с кондитером', 'DIRECT_UNAVAILABLE', { reasons: evaluation.reasons }) };

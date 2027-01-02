@@ -13,7 +13,7 @@ import { Loader2 } from 'lucide-react';
 type Project = { id: string; status: string; product_type: string; occasion: string | null; event_date: string | null; guests: number | null; weight_hint: string | null; estimate_minor: number | null; budget_min_minor: number | null; budget_max_minor: number | null; created_at: string; offers_waiting: number; order_id?: string | null; order_number?: string | null };
 type TechSummary = {
   final_weight_g?: number | null;
-  recipes?: { recipe_id: string; title: string; output_g: number; target_g: number; factor: number }[] | null;
+  recipes?: { recipe_id: string; title: string; output_g: number; target_g: number; factor: number; output_confirmed?: boolean }[] | null;
   ingredients?: { name: string; amount: string }[] | null;
   stages_count?: number | null;
   allergens?: string[] | null;

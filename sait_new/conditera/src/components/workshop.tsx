@@ -203,9 +203,71 @@ function OfferForm({ projectId, onDone }: { projectId: string; onDone: () => voi
   );
 }
 
+// Ведение производственных параметров собственных карт (ТЗ §7): кондитер подтверждает
+// выход партии готового изделия. Значение подставляет только автор — платформа ничего
+// не придумывает; без подтверждённого выхода карта остаётся «базовой инструкцией»,
+// и прямой заказ честно фиксирует объём партии (factor=1) с предупреждением.
+function MyProductionCards() {
+  const qc = useQueryClient();
+  const recipesQ = useQuery({
+    queryKey: ['recipes-for-offer'],
+    queryFn: async () => {
+      const r = await apiGet<{ recipes: (RecipeItem & { output_g: number | null })[] }>('/api/recipes');
+      if (!r.ok) throw new Error(r.error.message);
+      return r.data.recipes;
+    },
+  });
+  const save = useMutation({
+    mutationFn: (a: { id: string; output_g: string }) =>
+      apiPost<{ message: string }>(`/api/recipes/${a.id}/ingredients`, { output_g: a.output_g.trim() === '' ? null : Number(a.output_g) }),
+    onSuccess: (res) => {
+      if (res.ok) { toast.success(res.data.message || 'Выход партии сохранён'); void qc.invalidateQueries({ queryKey: ['recipes-for-offer'] }); }
+      else toast.error(res.error.message);
+    },
+  });
+  const mine = (recipesQ.data ?? []).filter((r) => r.own);
+  return (
+    <div className="mt-4 space-y-2">
+      <p className="text-sm text-graphite-soft">
+        Выход партии — фактическая масса готового изделия по карте. Пока он не подтверждён, карта используется
+        как базовая инструкция: ингредиенты прямого заказа фиксируются в объёме партии, масштаб кондитер уточняет вручную.
+      </p>
+      {recipesQ.isLoading && <p className="flex items-center gap-2 text-sm text-warmgray"><Loader2 className="h-4 w-4 animate-spin" /> Загрузка карт…</p>}
+      {recipesQ.isError && <p className="text-sm text-red-600">Список карт недоступен</p>}
+      {mine.length === 0 && !recipesQ.isLoading && <p className="card p-6 text-center text-sm text-warmgray">У вас пока нет производственных карт.</p>}
+      {mine.map((r) => (
+        <div key={r.id} className="card flex flex-wrap items-center justify-between gap-3 p-3" aria-label={`Карта ${r.title}`}>
+          <div className="min-w-0">
+            <p className="text-sm font-semibold text-graphite">{r.title}</p>
+            <p className="text-xs text-warmgray">
+              {r.output_g != null ? `выход партии подтверждён: ${r.output_g} г` : 'выход партии не задан — базовая инструкция, требует ручного уточнения объёма'}
+              {' · '}ингредиентов: {r.ingredients_count}
+            </p>
+          </div>
+          <OutputEditor recipeId={r.id} initial={r.output_g} onSave={(v) => save.mutate({ id: r.id, output_g: v })} busy={save.isPending} />
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function OutputEditor({ recipeId, initial, onSave, busy }: { recipeId: string; initial: number | null; onSave: (v: string) => void; busy: boolean }) {
+  const [val, setVal] = useState(initial != null ? String(initial) : '');
+  return (
+    <label className="flex items-center gap-2 text-xs text-stone-600" aria-label={`Выход партии для карты ${recipeId}`}>
+      выход партии, г
+      <input type="number" min="50" max="20000" className="w-28 rounded-lg border border-line p-1.5 text-sm" value={val}
+        onChange={(e) => setVal(e.target.value)} placeholder="напр., 1200" />
+      <button onClick={() => onSave(val)} disabled={busy} className="rounded-lg border border-berry px-3 py-1.5 text-xs font-medium text-berry hover:bg-berry-tint disabled:opacity-40 touch-target">
+        Сохранить
+      </button>
+    </label>
+  );
+}
+
 export function Workshop() {
   const qc = useQueryClient();
-  const [tab, setTab] = useState<'inbox' | 'offers'>('inbox');
+  const [tab, setTab] = useState<'inbox' | 'offers' | 'cards'>('inbox');
   const [openId, setOpenId] = useState<string | null>(null);
 
   const inbox = useQuery({ queryKey: ['builder-inbox'], queryFn: () => apiGet<{ inbox: InboxItem[] }>('/api/builder/inbox') });
@@ -219,7 +281,7 @@ export function Workshop() {
   return (
     <div>
       <div className="flex gap-2" role="tablist" aria-label="Разделы мастерской">
-        {([['inbox', `Заявки (${items.length})`, Inbox], ['offers', 'Мои предложения', Send]] as const).map(([key, title, Icon]) => (
+        {([['inbox', `Заявки (${items.length})`, Inbox], ['offers', 'Мои предложения', Send], ['cards', 'Мои производственные карты', ChefHat]] as const).map(([key, title, Icon]) => (
           <button key={key} role="tab" aria-selected={tab === key} onClick={() => setTab(key)}
             className={`inline-flex items-center gap-2 rounded-full px-4 py-2 text-sm font-medium touch-target ${tab === key ? 'bg-berry text-white' : 'text-graphite-soft hover:bg-powder-soft'}`}>
             <Icon className="h-4 w-4" /> {title}
@@ -312,6 +374,8 @@ export function Workshop() {
           ))}
         </div>
       )}
+
+      {tab === 'cards' && <MyProductionCards />}
     </div>
   );
 }

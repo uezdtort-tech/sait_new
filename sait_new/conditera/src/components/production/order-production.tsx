@@ -46,7 +46,7 @@ type SpecData = {
   spec: {
     project?: Record<string, unknown>;
     commercial?: { price_minor: number; composition: string | null; lead_days: number | null; delivery_terms: string | null };
-    tech?: { recipes: { title: string; output_g: number; target_g: number }[]; ingredients: { name: string; amount: string; qty: number | null; unit: string | null }[]; stages: { n: number; text: string }[]; allergens: string[]; warnings: string[]; total_target_g: number };
+    tech?: { recipes: { title: string; output_g: number; target_g: number; output_confirmed?: boolean }[]; ingredients: { name: string; amount: string; qty: number | null; unit: string | null }[]; stages: { n: number; text: string }[]; allergens: string[]; warnings: string[]; total_target_g: number };
   } | null;
   stages: StageRow[];
 };
@@ -214,7 +214,11 @@ export function OrderProduction({ orderId }: { orderId: string }) {
           {specData?.tech?.recipes.map((r) => (
             <div key={r.title} className="rounded-xl border border-line bg-white p-3 text-sm">
               <p className="font-semibold text-graphite">{r.title}</p>
-              <p className="text-xs text-warmgray">выход партии {r.output_g} г → в изделии {r.target_g} г</p>
+              {r.output_confirmed === false ? (
+                <p className="text-xs text-amber-800">Базовая инструкция: выход партии не подтверждён автором карты — объём партии требует ручного уточнения (в снимке зафиксирован объём партии карты: {r.output_g} г)</p>
+              ) : (
+                <p className="text-xs text-warmgray">выход партии {r.output_g} г → в изделии {r.target_g} г</p>
+              )}
             </div>
           ))}
           {specData?.tech?.ingredients.map((i) => (

@@ -112,6 +112,10 @@ try {
   const rlsCcr = await one(`select relrowsecurity::text from pg_class where relname='cake_component_recipes' and relnamespace='public'::regnamespace`);
   rlsCcr === 'true' ? ok('RLS включён: cake_component_recipes') : fail('RLS не включён: cake_component_recipes');
 
+  // Административное управление связями (20270107000001): политика записи для runtime-роли
+  const rlsWriteCcr = await one(`select count(*)::text as n from pg_policies where tablename='cake_component_recipes' and policyname='rls_service_role_all'`);
+  rlsWriteCcr !== '0' ? ok('RLS-политика записи cake_component_recipes (админ-управление связями)') : fail('политика записи cake_component_recipes отсутствует');
+
   const projCols = await one(`select count(*)::text as n from information_schema.columns where table_name='cake_projects' and column_name in ('diameter_cm','client_key')`);
   projCols === '2' ? ok('cake_projects.diameter_cm + client_key (спецификация и идемпотентность формы)') : fail(`колонки cake_projects неполные (${projCols}/2)`);
 

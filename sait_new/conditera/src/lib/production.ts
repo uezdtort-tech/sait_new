@@ -17,6 +17,9 @@ export type SpecRecipeBinding = {
   output_g: number;   // выход партии по производственной карте (знает кондитер)
   target_g: number;   // сколько этой массы нужно в изделии
   factor: number;     // target_g / output_g
+  // Выход подтверждён автором карты (true) либо партия зафиксирована честно как
+  // «базовая инструкция» без подтверждённого выхода (false) — UI показывает это явно.
+  output_confirmed?: boolean;
 };
 
 export type SpecIngredientLine = {
@@ -104,7 +107,7 @@ export type RecipeRow = {
 };
 
 export type BuildTechInput = {
-  bindings: { recipe_id: string; output_g: number; target_g: number }[];
+  bindings: { recipe_id: string; output_g: number; target_g: number; output_confirmed?: boolean }[];
   recipes: RecipeRow[];               // строки из БД, уже отфильтрованные по доступу
   componentAllergens?: string[];      // аллергены выбранных компонентов конструктора
   finalWeightG?: number | null;
@@ -153,7 +156,7 @@ export function buildOfferTech(input: BuildTechInput): { tech: OfferTech; errors
       errors.push(`«${r.title}»: пересчёт в ${b.target_g} г из партии ${b.output_g} г выходит за разумные пределы — проверьте выход партии`);
       continue;
     }
-    recipes.push({ recipe_id: r.id, title: r.title, output_g: b.output_g, target_g: b.target_g, factor });
+    recipes.push({ recipe_id: r.id, title: r.title, output_g: b.output_g, target_g: b.target_g, factor, output_confirmed: b.output_confirmed ?? true });
     totalTargetG += b.target_g;
     for (const a of r.allergens ?? []) allergens.add(a);
 

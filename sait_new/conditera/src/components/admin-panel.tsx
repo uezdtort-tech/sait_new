@@ -4,7 +4,7 @@
 // Все действия — серверные API с правами admin.panel / users.grant_role / users.suspend / catalog.moderate / audit.read.
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { apiGet, apiPatch, apiPost } from '@/lib/api-client';
+import { apiDelete, apiGet, apiPatch, apiPost } from '@/lib/api-client';
 import { money } from '@/lib/money';
 import { toast } from 'sonner';
 import { Loader2 } from 'lucide-react';
@@ -12,7 +12,10 @@ import { DisputeResolveForm } from '@/components/dispute-resolve-form';
 
 type AdminUser = { id: string; display_name: string; city: string | null; account_state: string; active_role_context: string | null; created_at: string; roles: string[] };
 type Role = { slug: string; title: string };
-type Comp = { id: string; kind: string; slug: string; name: string; description: string | null; price_minor: number; price_unit: string; allergens: string[]; is_active: boolean; sort: number };
+type Comp = { id: string; kind: string; slug: string; name: string; description: string | null; price_minor: number; price_unit: string; allergens: string[]; is_active: boolean; sort: number; linked_cards?: number; linked_ready_cards?: number; has_tariff?: boolean };
+type LinkRow = { recipe_id: string; title: string; conditer_name: string | null; output_g: number | null; moderation_state: string; is_public: boolean; linked_at: string };
+type LinkCandidate = { recipe_id: string; title: string; conditer_name: string | null; output_g: number | null; moderation_state: string };
+type LinksPayload = { component: Comp; links: LinkRow[]; candidates: LinkCandidate[]; linkable: boolean };
 type AuditRow = { id: number; action: string; target_type: string | null; target_id: string | null; created_at: string; actor: string | null; meta: unknown };
 type Pending = { id: string; title: string; price_minor: number; conditer_name: string; created_at: string };
 type Dispute = { id: string; order_id: string; order_number: string; category: string; reason: string; status: string; resolution: string | null; created_at: string; opened_by_name: string; client_name: string; conditer_name: string; total_minor: number; order_status: string };
@@ -24,9 +27,17 @@ export function AdminPanel() {
   const [tab, setTab] = useState<'users' | 'dictionary' | 'moderation' | 'audit' | 'disputes' | 'health'>('users');
   const [q, setQ] = useState('');
   const [newComp, setNewComp] = useState({ kind: 'decor', name: '', slug: '', price: '', unit: 'fixed' });
+  const [dictFilter, setDictFilter] = useState<'all' | 'no_card' | 'no_tariff'>('all');
+  const [linksComp, setLinksComp] = useState<Comp | null>(null);
+  const [cardQuery, setCardQuery] = useState('');
 
   const users = useQuery({ queryKey: ['admin-users', q], queryFn: () => apiGet<{ users: AdminUser[]; all_roles: Role[] }>(`/api/admin/users?q=${encodeURIComponent(q)}`), enabled: tab === 'users' });
   const comps = useQuery({ queryKey: ['admin-comps'], queryFn: () => apiGet<{ components: Comp[] }>('/api/admin/cake-components'), enabled: tab === 'dictionary' });
+  const links = useQuery({
+    queryKey: ['admin-links', linksComp?.id, cardQuery],
+    queryFn: () => apiGet<LinksPayload>(`/api/admin/cake-components/${linksComp!.id}/recipes?q=${encodeURIComponent(cardQuery)}`),
+    enabled: tab === 'dictionary' && !!linksComp,
+  });
   const moderation = useQuery({ queryKey: ['admin-moderation'], queryFn: () => apiGet<{ pending: Pending[] }>('/api/admin/panel?kind=moderation'), enabled: tab === 'moderation' });
   const audit = useQuery({ queryKey: ['admin-audit'], queryFn: () => apiGet<{ audit: AuditRow[] }>('/api/admin/panel?kind=audit'), enabled: tab === 'audit' });
   const disputes = useQuery({ queryKey: ['admin-disputes'], queryFn: () => apiGet<{ disputes: Dispute[] }>('/api/admin/disputes?status=open'), enabled: tab === 'disputes' });
@@ -47,7 +58,7 @@ export function AdminPanel() {
     },
   });
   const compAction = useMutation({
-    mutationFn: (p: { type: 'create'; body: typeof newComp } | { type: 'toggle'; id: string; is_active: boolean } | { type: 'price'; id: string; price_minor: number }) =>
+    mutationFn: (p: { type: 'create'; body: typeof newComp } | { type: 'toggle'; id: string; is_active: boolean } | { type: 'price'; id: string; price_minor: number } | { type: 'link'; compId: string; recipeId: string; remove?: boolean }) =>
       p.type === 'create'
         ? apiPost<{ message: string }>('/api/admin/cake-components', {
             kind: p.body.kind, name: p.body.name, slug: p.body.slug || p.body.name,
@@ -55,9 +66,17 @@ export function AdminPanel() {
           })
         : p.type === 'toggle'
           ? apiPatch<{ message: string }>(`/api/admin/cake-components/${p.id}`, { is_active: p.is_active })
-          : apiPatch<{ message: string }>(`/api/admin/cake-components/${p.id}`, { price_rub: String(p.price_minor / 100) }),
+          : p.type === 'price'
+            ? apiPatch<{ message: string }>(`/api/admin/cake-components/${p.id}`, { price_rub: String(p.price_minor / 100) })
+            : p.remove
+              ? apiDelete<{ message: string }>(`/api/admin/cake-components/${p.compId}/recipes?recipe_id=${p.recipeId}`)
+              : apiPost<{ message: string }>(`/api/admin/cake-components/${p.compId}/recipes`, { recipe_id: p.recipeId }),
     onSuccess: (res: { ok: boolean; data?: { message?: string }; error?: { message: string } }) => {
-      if (res.ok) { toast.success(res.data?.message ?? 'Готово'); qc.invalidateQueries({ queryKey: ['admin-comps'] }); }
+      if (res.ok) {
+        toast.success(res.data?.message ?? 'Готово');
+        qc.invalidateQueries({ queryKey: ['admin-comps'] });
+        qc.invalidateQueries({ queryKey: ['admin-links'] });
+      }
       else toast.error(res.error?.message ?? 'Ошибка');
     },
   });
@@ -134,18 +153,43 @@ export function AdminPanel() {
             </select>
             <button onClick={() => compAction.mutate({ type: 'create', body: newComp })} disabled={!newComp.name.trim()} className="btn-primary !min-h-10">Добавить</button>
           </div>
+          {/* Покрытие библиотеки: компоненты без производственной карты / без коммерческого тарифа */}
+          <div className="mt-3 flex flex-wrap items-center gap-2" role="group" aria-label="Фильтры покрытия библиотеки">
+            {([['all', 'Все позиции'], ['no_card', 'Без карты (согласование)'], ['no_tariff', 'Без тарифа']] as const).map(([key, title]) => (
+              <button key={key} onClick={() => setDictFilter(key)}
+                className={`rounded-full px-3 py-1.5 text-xs font-medium touch-target ${dictFilter === key ? 'bg-berry text-white' : 'bg-powder text-graphite-soft hover:bg-powder-soft'}`}>
+                {title}
+              </button>
+            ))}
+            {comps.data?.ok && (
+              <span className="text-xs text-warmgray">
+                позиций: {comps.data.data.components.length} · без карты: {comps.data.data.components.filter((c) => c.kind === 'filling' && (c.linked_ready_cards ?? 0) === 0).length} · без тарифа: {comps.data.data.components.filter((c) => !c.has_tariff).length}
+              </span>
+            )}
+          </div>
           {comps.isLoading && <p className="mt-3 flex items-center gap-2 text-sm text-warmgray"><Loader2 className="h-4 w-4 animate-spin" /> Загрузка…</p>}
           <div className="mt-3 overflow-x-auto">
-            {comps.data?.ok && (
+            {comps.data?.ok && (() => {
+              const all = comps.data.data.components;
+              const visible = all.filter((c) => dictFilter === 'all' || (dictFilter === 'no_tariff' && !c.has_tariff) || (dictFilter === 'no_card' && c.kind === 'filling' && (c.linked_ready_cards ?? 0) === 0));
+              return (
               <table className="w-full min-w-160 text-sm" aria-label="Словарь конструктора">
                 <thead>
                   <tr className="text-left text-xs text-warmgray uppercase">
-                    <th className="p-2">Тип</th><th className="p-2">Название</th><th className="p-2">Цена</th><th className="p-2">Ед.</th><th className="p-2">Аллергены</th><th className="p-2">Активна</th>
+                    <th className="p-2">Тип</th><th className="p-2">Название</th><th className="p-2">Цена</th><th className="p-2">Ед.</th><th className="p-2">Карты</th><th className="p-2">Прямой заказ</th><th className="p-2">Активна</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {comps.data.data.components.map((c) => (
-                    <tr key={c.id} className="border-t border-line">
+                  {visible.map((c) => {
+                    const directStatus = c.kind !== 'filling'
+                      ? (c.has_tariff ? { label: 'тариф задан', cls: 'bg-berry-tint text-berry' } : { label: 'нет тарифа — согласование', cls: 'bg-amber-50 text-amber-800' })
+                      : (c.linked_ready_cards ?? 0) === 0
+                        ? { label: 'нет карты — согласование', cls: 'bg-amber-50 text-amber-800' }
+                        : !c.has_tariff
+                          ? { label: 'нет тарифа — согласование', cls: 'bg-amber-50 text-amber-800' }
+                          : { label: 'доступен', cls: 'bg-berry-tint text-berry' };
+                    return (
+                    <tr key={c.id} className={`border-t border-line ${linksComp?.id === c.id ? 'bg-berry-tint/30' : ''}`}>
                       <td className="p-2 text-warmgray">{KIND_RU[c.kind] ?? c.kind}</td>
                       <td className="p-2 font-medium text-graphite">{c.name}</td>
                       <td className="p-2">
@@ -153,7 +197,15 @@ export function AdminPanel() {
                           onBlur={(e) => { const v = Math.round(Number(e.target.value) * 100); if (v !== c.price_minor && v >= 0) compAction.mutate({ type: 'price', id: c.id, price_minor: v }); }} />
                       </td>
                       <td className="p-2 text-warmgray">{c.price_unit === 'per_kg' ? 'за кг' : 'за элемент'}</td>
-                      <td className="p-2 text-warmgray">{c.allergens.join(', ') || '—'}</td>
+                      <td className="p-2">
+                        {c.kind === 'filling' ? (
+                          <button aria-label={`Карты позиции ${c.name}`} onClick={() => { setLinksComp(linksComp?.id === c.id ? null : c); setCardQuery(''); }}
+                            className={`rounded-full px-3 py-1 text-xs font-medium ${linksComp?.id === c.id ? 'bg-berry text-white' : 'bg-powder text-graphite hover:bg-powder-soft'}`}>
+                            {(c.linked_ready_cards ?? 0) > 0 ? `${c.linked_ready_cards} привяз.` : 'привязать'}
+                          </button>
+                        ) : <span className="text-xs text-warmgray">—</span>}
+                      </td>
+                      <td className="p-2"><span className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${directStatus.cls}`}>{directStatus.label}</span></td>
                       <td className="p-2">
                         <button onClick={() => compAction.mutate({ type: 'toggle', id: c.id, is_active: !c.is_active })}
                           className={`rounded-full px-3 py-1 text-xs font-medium ${c.is_active ? 'bg-berry-tint text-berry' : 'bg-powder text-warmgray'}`}>
@@ -161,11 +213,84 @@ export function AdminPanel() {
                         </button>
                       </td>
                     </tr>
-                  ))}
+                    );
+                  })}
+                  {visible.length === 0 && <tr><td colSpan={7} className="p-4 text-center text-sm text-warmgray">Под фильтр не попало ни одной позиции.</td></tr>}
                 </tbody>
               </table>
-            )}
+              );
+            })()}
           </div>
+
+          {/* Управление связями компонента с производственными картами */}
+          {linksComp && (
+            <div className="card mt-4 p-4" aria-label={`Карты позиции ${linksComp.name}`}>
+              <div className="flex items-center justify-between gap-2">
+                <p className="font-display text-base font-semibold text-graphite">
+                  Производственные карты: «{linksComp.name}» <span className="text-xs font-normal text-warmgray">({KIND_RU[linksComp.kind] ?? linksComp.kind})</span>
+                </p>
+                <button onClick={() => setLinksComp(null)} className="text-sm text-warmgray underline hover:no-underline">Закрыть</button>
+              </div>
+              {linksComp.kind !== 'filling' && (
+                <p className="mt-2 text-sm text-warmgray">Связь с производственной картой применяется только к начинкам — прямой заказ подбирает карты именно по начинке.</p>
+              )}
+              {linksComp.kind === 'filling' && (
+                <>
+                  {links.isLoading && <p className="mt-3 flex items-center gap-2 text-sm text-warmgray"><Loader2 className="h-4 w-4 animate-spin" /> Загрузка…</p>}
+                  {links.data?.ok && (
+                    <>
+                      <div className="mt-3">
+                        <p className="text-xs font-medium text-warmgray uppercase">Связанные карты</p>
+                        {links.data.data.links.length === 0 && <p className="mt-1 text-sm text-warmgray">Карты не привязаны — покупателю будет предложено согласование с кондитером.</p>}
+                        <div className="mt-1.5 space-y-1.5">
+                          {links.data.data.links.map((l) => (
+                            <div key={l.recipe_id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-line px-3 py-2">
+                              <div>
+                                <p className="text-sm font-medium text-graphite">{l.title}</p>
+                                <p className="text-xs text-warmgray">
+                                  {l.conditer_name ?? 'автор не указан'} · выход партии: {l.output_g ? `${l.output_g} г` : 'не задан (базовая инструкция)'}
+                                  {!(l.moderation_state === 'approved' && l.is_public) && ' · карта не готова к прямому заказу'}
+                                </p>
+                              </div>
+                              <button aria-label={`Отвязать ${l.title}`}
+                                onClick={() => compAction.mutate({ type: 'link', compId: linksComp.id, recipeId: l.recipe_id, remove: true })}
+                                className="text-xs text-red-700 underline hover:no-underline">Отвязать</button>
+                            </div>
+                          ))}
+                        </div>
+                        <p className="mt-1.5 text-[11px] text-warmgray">Отвязка не затрагивает созданные заказы — их снимки спецификации сохраняются.</p>
+                      </div>
+                      <div className="mt-3">
+                        <p className="text-xs font-medium text-warmgray uppercase">Найти карту по названию</p>
+                        <input aria-label="Поиск производственной карты" placeholder="напр., Молочная девочка…" className="input-base mt-1 max-w-md"
+                          value={cardQuery} onChange={(e) => setCardQuery(e.target.value)} />
+                        {cardQuery.trim().length >= 2 && links.data.data.candidates.length === 0 && (
+                          <p className="mt-1.5 text-sm text-warmgray">Ничего не найдено (готовые и уже привязанные карты исключены).</p>
+                        )}
+                        <div className="mt-2 space-y-1.5">
+                          {links.data.data.candidates.map((cd) => (
+                            <div key={cd.recipe_id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-line px-3 py-2">
+                              <div>
+                                <p className="text-sm font-medium text-graphite">{cd.title}</p>
+                                <p className="text-xs text-warmgray">
+                                  {cd.conditer_name ?? 'автор не указан'} · выход партии: {cd.output_g ? `${cd.output_g} г` : 'не задан (базовая инструкция)'}
+                                  {cd.moderation_state !== 'approved' && ' · не одобрена модерацией'}
+                                </p>
+                              </div>
+                              <button aria-label={`Привязать ${cd.title}`}
+                                onClick={() => compAction.mutate({ type: 'link', compId: linksComp.id, recipeId: cd.recipe_id })}
+                                disabled={cd.moderation_state !== 'approved'}
+                                className="btn-primary !min-h-8 !px-3 text-xs disabled:opacity-40">Привязать</button>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    </>
+                  )}
+                </>
+              )}
+            </div>
+          )}
         </div>
       )}
 

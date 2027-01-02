@@ -138,7 +138,7 @@ export function buildDirectTech(
   };
   const outputG = recipe.output_g && recipe.output_g >= TECH_LIMITS.minOutputG ? recipe.output_g : targetG;
   const res = buildOfferTech({
-    bindings: [{ recipe_id: recipe.recipe_id, output_g: outputG, target_g: targetG }],
+    bindings: [{ recipe_id: recipe.recipe_id, output_g: outputG, target_g: targetG, output_confirmed: !!recipe.output_g }],
     recipes: [row],
     componentAllergens,
     finalWeightG: targetG,
@@ -161,6 +161,8 @@ export type DirectPlan = {
 
 // Оценка возможности прямого заказа. reasons — человеческие причины невозможности
 // (показываются покупателю как «требуется согласование с кондитером»).
+// Параметры без подтверждённых тарифных правил (диаметр, число ярусов > 1) не получают
+// выдуманных сумм: они сохраняются в спецификации, но цену нужно согласовать с кондитером.
 export function evaluateDirectOrder(input: {
   compMap: Map<string, ComponentRow>;
   selectedIds: string[];
@@ -172,11 +174,23 @@ export function evaluateDirectOrder(input: {
   fillingId?: string | null;
   candidates: FillingRecipeCandidate[];
   isOwnExecutor?: boolean;
+  tiers?: number | null;
+  diameterCm?: number | null;
 }): { ok: boolean; reasons: string[]; plan: DirectPlan | null } {
   const reasons: string[] = [];
 
   if (input.isOwnExecutor) {
     reasons.push('Нельзя оформить прямой заказ самому себе — выберите исполнителя');
+  }
+  // Тарифные правила действуют только на позиции словаря (fixed / per_kg × кг).
+  // Диаметр и многоярустность в подтверждённой модели тарифов не имеют: прямой расчёт
+  // был бы неполным, поэтому конфигурация уходит на согласование (параметр всё равно
+  // сохраняется в снимке спецификации заказа).
+  if (input.diameterCm != null) {
+    reasons.push(`Диаметр изделия (${input.diameterCm} см) не имеет тарифного правила — стоимость требует согласования`);
+  }
+  if (input.tiers != null && input.tiers > 1) {
+    reasons.push(`Число ярусов (${input.tiers}) не имеет тарифного правила — стоимость требует согласования`);
   }
   if (input.candidates.length === 0) {
     reasons.push('Для выбранной начинки у исполнителя нет производственной карты — требуется согласование состава');
