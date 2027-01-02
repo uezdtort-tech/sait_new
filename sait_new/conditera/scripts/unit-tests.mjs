@@ -95,6 +95,28 @@ try {
 
   const invCheck = await one(`select count(*)::text as n from pg_constraint where conname='inventory_confirmed_fields_check'`);
   invCheck === '1' ? ok('inventory: подтверждение фиксирует confirmed_by/confirmed_at') : fail('inventory_confirmed_fields_check отсутствует');
+
+  // Прямой заказ из конструктора: связь словарь ↔ производственные карты + идемпотентность формы
+  const ccrTable = await one(`select count(*)::text as n from information_schema.tables where table_name='cake_component_recipes'`);
+  ccrTable === '1' ? ok('cake_component_recipes (связь компонент → производственная карта)') : fail('cake_component_recipes отсутствует');
+
+  const links = await one(`select count(*)::text as n from public.cake_component_recipes`);
+  Number(links) >= 40 ? ok(`бэкфилл связей начинок с картами (${links} связей)`) : fail(`связей карта↔начинка слишком мало: ${links}`);
+
+  const orphanLinks = await one(`select count(*)::text as n from public.cake_component_recipes m
+     left join public.cake_components c on c.id = m.component_id
+     left join public.recipes r on r.id = m.recipe_id
+     where c.id is null or r.id is null or r.moderation_state <> 'approved'`);
+  orphanLinks === '0' ? ok('связи карта↔начинка консистентны (approved-рецепты)') : fail(`неконсистентные связи: ${orphanLinks}`);
+
+  const rlsCcr = await one(`select relrowsecurity::text from pg_class where relname='cake_component_recipes' and relnamespace='public'::regnamespace`);
+  rlsCcr === 'true' ? ok('RLS включён: cake_component_recipes') : fail('RLS не включён: cake_component_recipes');
+
+  const projCols = await one(`select count(*)::text as n from information_schema.columns where table_name='cake_projects' and column_name in ('diameter_cm','client_key')`);
+  projCols === '2' ? ok('cake_projects.diameter_cm + client_key (спецификация и идемпотентность формы)') : fail(`колонки cake_projects неполные (${projCols}/2)`);
+
+  const ckIdx = await one(`select count(*)::text as n from pg_indexes where indexname='cake_projects_client_key_key'`);
+  ckIdx === '1' ? ok('уникальный индекс cake_projects.client_key (идемпотентность отправки)') : fail('уникальный индекс client_key отсутствует');
 } catch (e) {
   fail(`инфраструктура: ${e.message}`);
 } finally {

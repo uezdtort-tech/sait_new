@@ -23,6 +23,7 @@ const scenarios = [
   'e2e-order-negative.mjs',
   'e2e-security.cjs',
   'e2e-production-spec.cjs',
+  'e2e-builder-direct.cjs',
   'e2e-builder.cjs',
   'e2e-features.cjs',
   'e2e-mobile.cjs',

@@ -6,7 +6,7 @@
 // пищевые ограничения, бюджетный диапазон, город/адрес/способ/окно получения, референсы, комментарий.
 // Ориентировочная стоимость помечена как ОРИЕНТИР — не финальная цена (ТЗ §3.3).
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { apiGet, apiPost } from '@/lib/api-client';
@@ -16,6 +16,17 @@ import { Cake, ClipboardList, Palette, Ruler, Truck, Sparkles, Loader2 } from 'l
 
 type Comp = { id: string; kind: string; slug: string; name: string; description: string | null; price_minor: number; price_unit: string; allergens: string[] };
 type Decoration = { component_id: string; position: string; scale: string; rotation: number; description: string };
+type Quote = {
+  mode: 'direct' | 'offer';
+  estimate_minor: number;
+  price_minor: number | null;
+  weight_kg: number | null;
+  recipe_title: string | null;
+  executors: { conditer_id: string; name: string | null; recipe_title: string }[];
+  reasons: string[];
+  warnings: string[];
+  allergens: string[];
+};
 
 const POSITIONS = ['центр верха', 'сбоку', 'по краю', 'на ярусе', 'рядом с надписью'];
 const SCALES = ['мелкий', 'средний', 'крупный'];
@@ -46,11 +57,21 @@ export function CakeBuilder({ authorized }: { authorized: boolean }) {
   const [form, setForm] = useState({
     product_type: 'Торт', occasion: '', event_date: '', guests: '', tiers: 1, weight_hint: '',
     base_id: '', filling_id: '', soaking_id: '', coating_id: '', style_id: '', shape_id: '',
+    diameter: '',
     palette: PALETTES[0], inscription: '', dietary: '', budget_min: '', budget_max: '',
     city: '', address: '', delivery_method: 'courier' as 'courier' | 'pickup' | 'pickup_point', delivery_window: '',
     ref_urls: '', comment: '',
   });
   const [decorations, setDecorations] = useState<Decoration[]>([]);
+  const [contacts, setContacts] = useState({ name: '', phone: '' });
+  const [executorId, setExecutorId] = useState('');
+  const clientKeyRef = useRef('');
+  useEffect(() => {
+    // ключ идемпотентности отправки формы — один на время жизни формы (не при рендере)
+    if (!clientKeyRef.current) {
+      clientKeyRef.current = typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : `${Date.now()}-${Math.random()}`;
+    }
+  }, []);
   const set = (k: keyof typeof form, v: string | number) => setForm((p) => ({ ...p, [k]: v }));
 
   // Контекст желания из панели (ТЗ §6.8): подставляем описание, бюджет, дату, город и референсы
@@ -93,6 +114,40 @@ export function CakeBuilder({ authorized }: { authorized: boolean }) {
     return Math.max(0, sum);
   }, [form, decorations, comps]);
 
+  // Котировка прямого заказа (серверная): подбор карты начинки, совместимость,
+  // цена по тарифам. Обновляется с задержкой после правок формы (без записи в БД).
+  const quoteBody = useMemo(() => JSON.stringify({
+    guests: form.guests ? Number(form.guests) : null,
+    weight_hint: form.weight_hint || null,
+    shape_id: form.shape_id || null,
+    base_id: form.base_id || null,
+    filling_id: form.filling_id || null,
+    soaking_id: form.soaking_id || null,
+    coating_id: form.coating_id || null,
+    style_id: form.style_id || null,
+    decorations: decorations.map((d) => ({ component_id: d.component_id || null })),
+  }), [form.guests, form.weight_hint, form.shape_id, form.base_id, form.filling_id, form.soaking_id, form.coating_id, form.style_id, decorations]);
+  const [debouncedQuoteBody, setDebouncedQuoteBody] = useState(quoteBody);
+  useEffect(() => {
+    const t = setTimeout(() => setDebouncedQuoteBody(quoteBody), 700);
+    return () => clearTimeout(t);
+  }, [quoteBody]);
+  const quote = useQuery({
+    queryKey: ['builder-quote', debouncedQuoteBody],
+    queryFn: () => apiPost<Quote>('/api/builder/quote', JSON.parse(debouncedQuoteBody)),
+    enabled: authorized && dictionaryOk && !!form.filling_id,
+    staleTime: 30_000,
+  });
+  const quoteData = quote.data?.ok ? quote.data.data : null;
+  const directAvailable = !!quoteData && quoteData.mode === 'direct';
+  useEffect(() => {
+    // сброс выбранного исполнителя, если он исчез из списка доступных
+    if (executorId && quoteData && !quoteData.executors.some((e) => e.conditer_id === executorId)) {
+      setExecutorId('');
+    }
+  }, [quoteData, executorId]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+
   // Клиентская валидация полей перед отправкой (зеркало серверных правил)
   function validateBeforeSubmit(): string | null {
     if (!dictionaryOk) return 'Словарь конструктора недоступен — отправка заявки невозможна';
@@ -100,16 +155,21 @@ export function CakeBuilder({ authorized }: { authorized: boolean }) {
     if (form.delivery_method === 'courier' && (!form.city.trim() || !form.address.trim())) {
       return 'Для доставки курьером укажите город и адрес';
     }
+    const dcm = form.diameter.trim() === '' ? null : Number(form.diameter);
+    if (dcm != null && (!Number.isFinite(dcm) || dcm < 4 || dcm > 200)) return 'Диаметр: ожидается значение от 4 до 200 см';
     const bmin = form.budget_min.trim() === '' ? null : Number(form.budget_min);
     const bmax = form.budget_max.trim() === '' ? null : Number(form.budget_max);
     if (bmin != null && (!Number.isFinite(bmin) || bmin < 0)) return 'Бюджет «от»: некорректная сумма';
     if (bmax != null && (!Number.isFinite(bmax) || bmax < 0)) return 'Бюджет «до»: некорректная сумма';
     if (bmin != null && bmax != null && bmin > bmax) return 'Бюджет: минимум не может быть больше максимума';
+    if (executorId && (!contacts.name.trim() || !contacts.phone.trim())) {
+      return 'Для прямого заказа заполните контактное имя и телефон';
+    }
     return null;
   }
 
   const submit = useMutation({
-    mutationFn: () => apiPost<{ project_id: string; estimate_minor: number }>('/api/builder/projects', {
+    mutationFn: () => apiPost<{ project_id: string; estimate_minor: number; mode?: 'direct' | 'offer'; order_id?: string | null; idempotent?: boolean }>('/api/builder/projects', {
       product_type: form.product_type, occasion: form.occasion || null,
       event_date: form.event_date || null, guests: form.guests ? Number(form.guests) : null,
       shape_id: form.shape_id || null, tiers: Number(form.tiers) || 1, weight_hint: form.weight_hint || null,
@@ -123,14 +183,27 @@ export function CakeBuilder({ authorized }: { authorized: boolean }) {
       delivery_method: form.delivery_method, delivery_window: form.delivery_window || null,
       ref_urls: form.ref_urls.split(/[\n,]+/).map((s) => s.trim()).filter((s) => s.startsWith('http')).slice(0, 5),
       comment: form.comment || null,
+      diameter_cm: form.diameter.trim() === '' ? null : Number(form.diameter),
+      executor_id: executorId || null,
+      contact_name: contacts.name.trim() || null,
+      contact_phone: contacts.phone.trim() || null,
+      client_key: clientKeyRef.current,
     }),
     onSuccess: (res) => {
       if (res.ok) {
-        toast.success('Проект отправлен кондитерам!');
-        qc.invalidateQueries({ queryKey: ['my-projects'] });
-        router.push('/my-projects');
+        if (res.data.mode === 'direct' && res.data.order_id) {
+          toast.success('Заказ создан! Состав и цена зафиксированы — детали в кабинете.');
+          qc.invalidateQueries({ queryKey: ['my-projects'] });
+          qc.invalidateQueries({ queryKey: ['orders'] });
+          router.push('/cabinet');
+        } else {
+          toast.success(res.data.idempotent ? 'Эта конфигурация уже отправлена.' : 'Проект отправлен кондитерам!');
+          qc.invalidateQueries({ queryKey: ['my-projects'] });
+          router.push('/my-projects');
+        }
       } else {
-        toast.error(res.error.message);
+        const reasons = (res.error.details as { reasons?: string[] } | undefined)?.reasons;
+        toast.error(reasons?.length ? reasons.join(' · ') : res.error.message);
       }
     },
     onError: () => toast.error('Сеть недоступна'),
@@ -207,6 +280,8 @@ export function CakeBuilder({ authorized }: { authorized: boolean }) {
               </select></div>
             <div><label className={field} htmlFor="cb-weight">Весовой ориентир</label>
               <input id="cb-weight" className="input-base" placeholder="напр., 3 кг" value={form.weight_hint} onChange={(e) => set('weight_hint', e.target.value)} /></div>
+            <div><label className={field} htmlFor="cb-diameter">Диаметр, см <span className="text-warmgray font-normal">(по желанию)</span></label>
+              <input id="cb-diameter" type="number" min="4" max="200" className="input-base" placeholder="напр., 18" value={form.diameter} onChange={(e) => set('diameter', e.target.value)} /></div>
           </div>
         </section>
 
@@ -337,6 +412,7 @@ export function CakeBuilder({ authorized }: { authorized: boolean }) {
           {form.event_date && <div className="flex justify-between gap-2"><dt>Дата</dt><dd className="text-graphite">{form.event_date}</dd></div>}
           {form.guests && <div className="flex justify-between gap-2"><dt>Гостей</dt><dd className="text-graphite">{form.guests}</dd></div>}
           <div className="flex justify-between gap-2"><dt>Ярусов</dt><dd className="text-graphite">{form.tiers}</dd></div>
+          {form.diameter && <div className="flex justify-between gap-2"><dt>Диаметр</dt><dd className="text-graphite">{form.diameter} см</dd></div>}
           {form.weight_hint && <div className="flex justify-between gap-2"><dt>Вес</dt><dd className="text-graphite">{form.weight_hint}</dd></div>}
           {form.inscription && <div className="flex justify-between gap-2"><dt>Надпись</dt><dd className="text-graphite text-right">{form.inscription}</dd></div>}
           <div className="flex justify-between gap-2"><dt>Элементов декора</dt><dd className="text-graphite">{decorations.length} / 5</dd></div>
@@ -344,8 +420,70 @@ export function CakeBuilder({ authorized }: { authorized: boolean }) {
         <div className="mt-4 rounded-xl bg-berry-tint p-3">
           <p className="text-xs text-graphite-soft">Ориентировочная стоимость компонентов:</p>
           <p className="font-display text-2xl font-semibold text-berry">{money(estimate)}</p>
-          <p className="mt-1 text-[11px] text-warmgray">Это ориентир, а не финальная цена. Каждый кондитер пришлёт собственное предложение с точной ценой, составом и сроком.</p>
+          <p className="mt-1 text-[11px] text-warmgray">Это ориентир, а не финальная цена. Точную стоимость покажет сервер: по тарифам конструктора — при прямом заказе, или предложением кондитера.</p>
         </div>
+
+        {/* Котировка прямого заказа: подберётся производственная карта и посчитается цена */}
+        {authorized && form.filling_id && (
+          <div className="mt-3 rounded-xl border border-line bg-milk p-3" aria-live="polite">
+            {quote.isFetching && !quoteData && (
+              <p className="flex items-center gap-2 text-sm text-warmgray"><Loader2 className="h-4 w-4 animate-spin" /> Проверяем возможность прямого заказа…</p>
+            )}
+            {quote.data && !quote.data.ok && (
+              <p className="text-xs text-warmgray">Котировка недоступна — заявку можно отправить кондитерам, они предложат цену и состав.</p>
+            )}
+            {quoteData && (
+              directAvailable ? (
+                <div>
+                  <p className="text-sm font-semibold text-graphite">Прямой заказ доступен</p>
+                  {quoteData.recipe_title && <p className="mt-0.5 text-xs text-graphite-soft">Производственная карта: «{quoteData.recipe_title}»</p>}
+                  {quoteData.price_minor != null && (
+                    <p className="mt-1 font-display text-xl font-semibold text-berry">{money(quoteData.price_minor)}
+                      <span className="ml-1 text-xs font-normal text-warmgray">— стоимость по тарифам конструктора{quoteData.weight_kg ? `, вес ${quoteData.weight_kg.toLocaleString('ru-RU')} кг` : ''}</span></p>
+                  )}
+                  {quoteData.allergens.length > 0 && (
+                    <p className="mt-1 text-xs"><span className="text-warmgray">Аллергены: </span>{quoteData.allergens.map((a) => (
+                      <span key={a} className="mr-1 inline-block rounded-full bg-red-50 px-2 py-0.5 text-red-800">{a}</span>
+                    ))}</p>
+                  )}
+                  {quoteData.warnings.length > 0 && (
+                    <div className="mt-1.5 rounded-lg bg-amber-50 p-2 text-xs text-graphite-soft" role="note">
+                      {quoteData.warnings.map((w, i) => <p key={i}>{w}</p>)}
+                    </div>
+                  )}
+                  <div className="mt-2">
+                    <p className="text-xs font-medium text-graphite">Исполнитель</p>
+                    <div className="mt-1 space-y-1">
+                      {quoteData.executors.map((e) => (
+                        <label key={e.conditer_id} className={`flex cursor-pointer items-center gap-2 rounded-lg border px-3 py-2 text-sm ${executorId === e.conditer_id ? 'border-berry bg-berry-tint/50' : 'border-line'}`}>
+                          <input type="radio" name="executor" className="accent-berry" checked={executorId === e.conditer_id} onChange={() => setExecutorId(e.conditer_id)} />
+                          <span className="text-graphite">{e.name ?? 'Кондитер'}</span>
+                        </label>
+                      ))}
+                    </div>
+                  </div>
+                  {executorId && (
+                    <div className="mt-2 space-y-1.5">
+                      <input aria-label="Контактное имя для заказа" placeholder="Ваше имя для заказа" className="input-base" value={contacts.name} onChange={(e) => setContacts((c) => ({ ...c, name: e.target.value }))} />
+                      <input aria-label="Контактный телефон" placeholder="Телефон для связи" className="input-base" value={contacts.phone} onChange={(e) => setContacts((c) => ({ ...c, phone: e.target.value }))} />
+                    </div>
+                  )}
+                </div>
+              ) : (
+                <div>
+                  <p className="text-sm font-semibold text-graphite">Оформление через согласование</p>
+                  {quoteData.recipe_title && <p className="mt-0.5 text-xs text-graphite-soft">Ближайшая производственная карта: «{quoteData.recipe_title}»</p>}
+                  {quoteData.reasons.length > 0 && (
+                    <ul className="mt-1.5 space-y-1 text-xs text-graphite-soft" role="note">
+                      {quoteData.reasons.map((r, i) => <li key={i}>• {r}</li>)}
+                    </ul>
+                  )}
+                  <p className="mt-1.5 text-xs text-warmgray">Отправьте заявку — исполнители пришлют предложение с точной ценой и составом, вы подтвердите или отклоните.</p>
+                </div>
+              )
+            )}
+          </div>
+        )}
         {!authorized ? (
           <div className="mt-4 space-y-2">
             <p className="text-sm text-graphite-soft">Чтобы отправить проект, войдите или зарегистрируйтесь — переписка и предложения сохранятся в кабинете.</p>
@@ -358,12 +496,14 @@ export function CakeBuilder({ authorized }: { authorized: boolean }) {
               disabled={submit.isPending || !form.product_type || !dictionaryOk}
               className="btn-primary mt-4 w-full"
             >
-              {submit.isPending ? 'Отправляем…' : 'Отправить кондитерам'}
+              {submit.isPending ? 'Отправляем…' : executorId ? 'Оформить заказ' : 'Отправить кондитерам'}
             </button>
             {!dictionaryOk && <p className="mt-2 text-xs text-red-600">Отправка недоступна: словарь конструктора не загружен.</p>}
           </>
         )}
-        <p className="mt-3 text-xs text-warmgray">Отправив проект, вы получите до 5 независимых предложений. Предложения нельзя менять задним числом — история переговоров сохраняется.</p>
+        <p className="mt-3 text-xs text-warmgray">{executorId
+          ? 'Прямой заказ: состав и цена фиксируются сервером при оформлении; любое изменение состава или цены — только через согласование с вами.'
+          : 'Отправив проект, вы получите до 5 независимых предложений. Предложения нельзя менять задним числом — история переговоров сохраняется.'}</p>
       </aside>
     </div>
   );

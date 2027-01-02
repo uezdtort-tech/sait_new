@@ -10,7 +10,7 @@ import { money } from '@/lib/money';
 import { toast } from 'sonner';
 import { Loader2 } from 'lucide-react';
 
-type Project = { id: string; status: string; product_type: string; occasion: string | null; event_date: string | null; guests: number | null; weight_hint: string | null; estimate_minor: number | null; budget_min_minor: number | null; budget_max_minor: number | null; created_at: string; offers_waiting: number };
+type Project = { id: string; status: string; product_type: string; occasion: string | null; event_date: string | null; guests: number | null; weight_hint: string | null; estimate_minor: number | null; budget_min_minor: number | null; budget_max_minor: number | null; created_at: string; offers_waiting: number; order_id?: string | null; order_number?: string | null };
 type TechSummary = {
   final_weight_g?: number | null;
   recipes?: { recipe_id: string; title: string; output_g: number; target_g: number; factor: number }[] | null;
@@ -83,6 +83,7 @@ export function MyProjects() {
               <h3 className="font-display text-lg font-semibold text-graphite">{p.product_type}{p.occasion ? ` · ${p.occasion}` : ''}</h3>
               <span className="rounded-full px-3 py-1 text-xs font-medium bg-berry-tint text-berry">{STATUS_RU[p.status] ?? p.status}</span>
               {p.offers_waiting > 0 && <span className="rounded-full px-3 py-1 text-xs font-semibold bg-berry text-white">предложений: {p.offers_waiting}</span>}
+              {p.order_id && <span className="rounded-full px-3 py-1 text-xs font-medium bg-powder-soft text-graphite">заказ {p.order_number ?? ''} — в кабинете</span>}
             </div>
             <p className="mt-1 text-sm text-warmgray">
               {p.event_date ? `к ${fmtDate(p.event_date)} · ` : ''}{p.guests ? `${p.guests} гостей · ` : ''}{p.weight_hint ? `${p.weight_hint} · ` : ''}

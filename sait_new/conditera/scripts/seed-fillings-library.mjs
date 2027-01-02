@@ -88,10 +88,21 @@ if (studio.rows.length === 0) {
 }
 
 const { rows } = await c.query(
-  `select
+  `with linked as (
+     insert into public.cake_component_recipes(component_id, recipe_id)
+     select c.id, r.id
+     from public.cake_components c
+     join public.recipes r
+       on r.title = '«' || c.name || '» — производственная карта'
+     where c.kind = 'filling'
+     on conflict do nothing
+     returning recipe_id
+   )
+   select
      (select count(*)::int from public.cake_components where kind='filling') fillings,
      (select count(*)::int from public.cake_components) comps,
-     (select count(*)::int from public.recipes) recipes`
+     (select count(*)::int from public.recipes) recipes,
+     (select count(*)::int from public.cake_component_recipes) links`
 );
-console.log(`[seed-library] OK: вставлено/обновлено компонентов=${comps}, рецептур=${recs}; итого в БД: fillings=${rows[0].fillings}, components=${rows[0].comps}, recipes=${rows[0].recipes}`);
+console.log(`[seed-library] OK: вставлено/обновлено компонентов=${comps}, рецептур=${recs}; итого в БД: fillings=${rows[0].fillings}, components=${rows[0].comps}, recipes=${rows[0].recipes}, карт-связей=${rows[0].links}`);
 await c.end();

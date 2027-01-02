@@ -14,71 +14,9 @@
 // (builder_offer:<id>) и защищён уникальным индексом orders_idempotency_key_key.
 import { withTransaction, queryOne } from '@/lib/db';
 import { apiHandler, currentUser, HTTP, ok } from '@/lib/http';
+import { buildProductionSpec, type SpecProject } from '@/lib/builder-quote';
 
 type DecisionBody = { action?: 'accept' | 'decline'; contact_name?: string; contact_phone?: string };
-
-// Собирает неизменяемый снимок производственной спецификации заказа.
-// Разделение сущностей: project — конфигурация, commercial — цена/условия,
-// tech — технологическая карта, contacts — кому передавать изделие.
-function buildProductionSpec(
-  proj: {
-    id: string; product_type: string; occasion: string | null; event_date: string | null; guests: number | null;
-    shape_id: string | null; tiers: number; weight_hint: string | null; base_id: string | null;
-    filling_id: string | null; soaking_id: string | null; coating_id: string | null; style_id: string | null;
-    palette: string | null; inscription: string | null; decorations: unknown; dietary: string | null;
-    budget_min_minor: number | null; budget_max_minor: number | null; city: string | null; address: string | null;
-    delivery_method: string; delivery_window: string | null; ref_urls: string[] | null; comment: string | null;
-  },
-  compNames: { id: string; kind: string; name: string }[],
-  offer: { id: string; price_minor: number; composition: string | null; lead_days: number | null; delivery_terms: string | null; notes: string | null },
-  tech: unknown,
-  contacts: { contact_name: string; contact_phone: string }
-) {
-  const compById = new Map(compNames.map((c) => [c.id, c]));
-  const kindName = (id: string | null) => (id ? compById.get(id)?.name ?? null : null);
-  const decors = Array.isArray(proj.decorations) ? proj.decorations : [];
-  return {
-    version: 1,
-    fixed_at: new Date().toISOString(),
-    project: {
-      project_id: proj.id,
-      product_type: proj.product_type,
-      occasion: proj.occasion,
-      event_date: proj.event_date,
-      guests: proj.guests,
-      shape: kindName(proj.shape_id),
-      tiers: proj.tiers,
-      weight_hint: proj.weight_hint,
-      base: kindName(proj.base_id),
-      filling: kindName(proj.filling_id),
-      soaking: kindName(proj.soaking_id),
-      coating: kindName(proj.coating_id),
-      style: kindName(proj.style_id),
-      palette: proj.palette,
-      inscription: proj.inscription,
-      decorations: decors,
-      dietary: proj.dietary,
-      budget_min_minor: proj.budget_min_minor,
-      budget_max_minor: proj.budget_max_minor,
-      city: proj.city,
-      address: proj.address,
-      delivery_method: proj.delivery_method,
-      delivery_window: proj.delivery_window,
-      ref_urls: proj.ref_urls ?? [],
-      buyer_comment: proj.comment,
-    },
-    commercial: {
-      offer_id: offer.id,
-      price_minor: offer.price_minor,
-      composition: offer.composition,
-      lead_days: offer.lead_days,
-      delivery_terms: offer.delivery_terms,
-      notes: offer.notes,
-    },
-    tech: tech ?? null,
-    contacts,
-  };
-}
 
 export async function POST(req: Request, { params }: { params: Promise<{ id: string }> }) {
   return apiHandler(req, { mutate: true }, async () => {
@@ -135,10 +73,11 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
         palette: string | null; inscription: string | null; decorations: unknown; dietary: string | null;
         budget_min_minor: number | null; budget_max_minor: number | null; city: string | null; address: string | null;
         delivery_method: string; delivery_window: string | null; ref_urls: string[] | null; comment: string | null;
+        diameter_cm: number | null;
       }>(
         `select id, user_id, status, order_id, product_type, occasion, event_date, guests, shape_id, tiers, weight_hint,
                 base_id, filling_id, soaking_id, coating_id, style_id, palette, inscription, decorations, dietary,
-                budget_min_minor, budget_max_minor, city, address, delivery_method, delivery_window, ref_urls, comment
+                budget_min_minor, budget_max_minor, city, address, delivery_method, delivery_window, ref_urls, comment, diameter_cm
          from public.cake_projects where id = $1 for update`, [offer.project_id]
       )).rows[0];
       if (!proj) return HTTP.notFound('Проект не найден');
@@ -173,7 +112,17 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
         [proj.id]
       )).rows;
       const productionSpec = buildProductionSpec(
-        proj, compRows, offer, specRow?.tech ?? null,
+        proj, compRows,
+        {
+          offer_id: offer.id,
+          pricing_source: 'offer',
+          price_minor: offer.price_minor,
+          composition: offer.composition,
+          lead_days: offer.lead_days,
+          delivery_terms: offer.delivery_terms,
+          notes: offer.notes,
+        },
+        specRow?.tech ?? null,
         { contact_name: body.contact_name!.trim(), contact_phone: body.contact_phone!.trim() }
       );
 
