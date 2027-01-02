@@ -1,8 +1,13 @@
 // E2E «новый кондитер с нуля» (§18 критерии 2-4): самостоятельная регистрация кондитером,
 // создание карточки товара → модерация админом → публикация → товар в публичном каталоге
 // → покупатель заказывает новый товар → кондитер видит и принимает заказ. Без сид-аккаунтов кондитера.
+// §3 изоляция: и продавец, и покупатель — уникальные пользователи прогона (e2e-selfstart-*);
+// после прогона удаляются вместе с товаром и заказом.
 import { chromium } from 'playwright';
 import { mkdirSync } from 'node:fs';
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
+const { RUN_ID, testEmail, cleanupTestUsers, cleanupStale } = require('./e2e-lib.cjs');
 
 const BASE = process.env.BASE || 'http://127.0.0.1:3000';
 const OUT = 'runtime/logs/seller-flow';
@@ -12,9 +17,12 @@ const ok = (cond, label) => { console.log(`${cond ? '  ✓' : '  ✗'} ${label}`
 
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
 const stamp = Date.now().toString(36);
-const shopEmail = `seller-${stamp}@conditera.ru`;
+const shopEmail = testEmail('selfstart-seller');
+const buyerEmail = testEmail('selfstart-buyer');
 const shopName = `Кондитер Ева ${stamp}`;
 const productTitle = `Медовик «Слобода» ${stamp}`;
+
+await cleanupStale('selfstart');
 
 const browser = await chromium.launch();
 
@@ -106,9 +114,9 @@ await gp.waitForTimeout(800);
 const inCatalog = await gp.getByText(productTitle).first().isVisible().catch(() => false);
 ok(inCatalog, 'новый товар реален в публичном каталоге');
 
-// --- 8. Покупатель заказывает новый товар → кондитер принимает ---
+// --- 8. Покупатель запуска заказывает новый товар → кондитер принимает ---
 await gp.context().clearCookies();
-await login(gp, 'client@conditera.ru', 'Demo1234!');
+await registerBuyer(gp, buyerEmail);
 await gp.goto(`${BASE}/catalog`, { waitUntil: 'networkidle' });
 await gp.getByText(productTitle).first().click();
 await gp.waitForURL(/\/product\//, { timeout: 8000 }).catch(() => {});
@@ -132,6 +140,11 @@ await sp.screenshot({ path: `${OUT}/02-seller-new-order.png`, fullPage: true });
 await gp.screenshot({ path: `${OUT}/03-client-ordered.png`, fullPage: true });
 
 await browser.close();
+
+// §3: очистка данных запуска — продавец, покупатель, товар, заказ, уведомления
+const removed = await cleanupTestUsers(`e2e-selfstart-%${RUN_ID}%`);
+console.log(`  [cleanup] данные запуска удалены (пользователей: ${removed})`);
+
 console.log(failed === 0 ? '[seller-e2e] всё ок' : `[seller-e2e] ЕСТЬ ОШИБКИ: ${failed}`);
 process.exit(failed === 0 ? 0 : 1);
 
@@ -144,4 +157,18 @@ async function login(page, email, password) {
   await dlg.locator('#auth-password').fill(password);
   await dlg.getByRole('button', { name: 'Войти', exact: true }).click();
   await page.waitForURL(/\/cabinet/, { timeout: 15000 });
+}
+
+async function registerBuyer(page, email) {
+  await page.goto(`${BASE}/`, { waitUntil: 'networkidle' });
+  await page.getByRole('button', { name: 'Войти' }).first().click();
+  const dlg = page.getByRole('dialog');
+  await dlg.waitFor({ state: 'visible', timeout: 8000 });
+  await dlg.getByRole('tab', { name: 'Регистрация' }).click();
+  await dlg.locator('#auth-name').fill('Покупатель Самозапуск');
+  await dlg.locator('#auth-reg-phone').fill('+7 900 000-00-47');
+  await dlg.locator('#auth-reg-email').fill(email);
+  await dlg.locator('#auth-reg-password').fill('EvaE2E2027!');
+  await dlg.getByRole('button', { name: 'Зарегистрироваться' }).click();
+  await page.waitForURL('**/cabinet', { timeout: 20000 });
 }

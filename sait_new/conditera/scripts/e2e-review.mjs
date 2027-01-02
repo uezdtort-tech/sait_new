@@ -1,6 +1,10 @@
 // E2E отзыв покупателя (§4): completed-заказ → «Оставить отзыв» → рейтинг+текст →
 // отзыв реально сохранён и виден на /reviews. Проверка повторной отправки не создаёт дубль.
+// §3 изоляция: уникальный покупатель на прогон (e2e-review-*) + очистка данных запуска.
 import { chromium } from 'playwright';
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
+const { RUN_ID, cleanupTestUsers, cleanupStale, cleanupSellerNotifications } = require('./e2e-lib.cjs');
 import { mkdirSync } from 'node:fs';
 
 const BASE = process.env.BASE || 'http://127.0.0.1:3000';
@@ -22,11 +26,22 @@ page.on('response', async (r) => {
 });
 const TEXT = `Торт приехал целым, крем нежный. Проверка отзыва ${Date.now().toString(36)}.`;
 
-// Полный цикл нового товарного заказа до completed (сид-кондитер Анна)
-await login(page, 'client2@conditera.ru', 'Demo1234!');
-await page.goto(`${BASE}/conditers`, { waitUntil: 'networkidle' });
-await page.locator('a', { hasText: 'Студия «Сладкий уезд»' }).first().click();
-await page.waitForLoadState('networkidle');
+const buyerEmail = `e2e-review-${RUN_ID}@conditera.ru`;
+const runStartedAt = new Date().toISOString();
+await cleanupStale('review');
+
+// Полный цикл нового товарного заказа до completed (сид-кондитер студия).
+// Детерминированный ТОВАР из БД (kind='good'): первая карточка страницы студии может
+// быть услугой — у услуги нет «В корзину».
+const { pg } = require('./e2e-lib.cjs');
+const targetGood = (await pg(
+  `select p.slug from public.products p join public.profiles pr on pr.id = p.conditer_id
+   join auth.users u on u.id = pr.id where u.email = 'studio@conditera.ru'
+     and p.kind = 'good' and p.is_active and p.moderation_state = 'approved'
+   order by p.created_at desc limit 1`))[0];
+if (!targetGood) { console.error('  ✗ у студии нет одобренного товара'); process.exit(1); }
+await registerBuyer(page, buyerEmail);
+await page.goto(`${BASE}/product/${encodeURIComponent(targetGood.slug)}`, { waitUntil: 'networkidle' });
 await page.getByRole('button', { name: /В корзину/i }).first().click();
 await page.goto(`${BASE}/checkout`, { waitUntil: 'networkidle' });
 await page.locator('#cn').fill('Иван Смирнов');
@@ -108,8 +123,27 @@ console.log('db rows:', r.rows[0].n, '| distinct orders:', r.rows[0].d);
 ok(r.rows[0].n >= 1, 'отзыв реально записан в БД и привязан к заказу');
 await c.end();
 
+// §3: очистка данных запуска (заказ, отзыв каскадом, уведомления продавца, пользователь)
+const removed = await cleanupTestUsers(`e2e-review-${RUN_ID}%`);
+await cleanupSellerNotifications(['studio@conditera.ru'], runStartedAt);
+console.log(`  [cleanup] данные запуска удалены (пользователей: ${removed})`);
+
 console.log(failed === 0 ? '[review-e2e] всё ок' : `[review-e2e] ЕСТЬ ОШИБКИ: ${failed}`);
 process.exit(failed === 0 ? 0 : 1);
+
+async function registerBuyer(page, email) {
+  await page.goto(`${BASE}/`, { waitUntil: 'networkidle' });
+  await page.getByRole('button', { name: 'Войти' }).first().click();
+  const dlg = page.getByRole('dialog');
+  await dlg.waitFor({ state: 'visible', timeout: 8000 });
+  await dlg.getByRole('tab', { name: 'Регистрация' }).click();
+  await dlg.locator('#auth-name').fill('Покупатель Отзыв');
+  await dlg.locator('#auth-reg-phone').fill('+7 900 000-00-45');
+  await dlg.locator('#auth-reg-email').fill(email);
+  await dlg.locator('#auth-reg-password').fill('EvaE2E2027!');
+  await dlg.getByRole('button', { name: 'Зарегистрироваться' }).click();
+  await page.waitForURL('**/cabinet', { timeout: 20000 });
+}
 
 async function login(page, email, password) {
   await page.goto(`${BASE}/`, { waitUntil: 'networkidle' });

@@ -88,6 +88,13 @@ async function main() {
   check(adminRead.status === 200 && adminRead.json?.data?.linkable === true, 'админ читает связи начинки');
   check(adminRead.json?.data?.links?.length === baseLinks, `базовые связи на месте (${baseLinks})`);
 
+  // Тариф начинки задаётся админ-API детерминированно (тот же паттерн, что в e2e-builder-direct):
+  // на свежем сиде у «Молочная девочка» тарифа нет и прямой заказ честно недоступен —
+  // состояние «доступен» проверяем при полном наборе (карта + тариф). Тариф сохраняется в
+  // библиотеке как административные данные (SQL-восстановление запрещено политикой изоляции).
+  const setTariff = await api(admin, 'PATCH', `/api/admin/cake-components/${fill.id}`, { price_minor: 6500 });
+  check(setTariff.status === 200, `тариф начинки задан админ-API (${setTariff.status})`);
+
   // ---------- 2. UI: список словаря, покрытие, панель карт ----------
   console.log('--- 2. UI словаря: колонки покрытия и панель карт ---');
   await admin.goto(`${BASE}/admin`, { waitUntil: 'networkidle' });
@@ -190,6 +197,15 @@ async function main() {
   check(studioOut.status === 200, `кондитер подтверждает выход партии карты (1200 г)`);
   const outDb = (await pgQuery(`select output_g from public.recipes where id = $1`, [cardRecipe.id]))[0].output_g;
   check(Number(outDb) === 1200, `выход партии записан в PostgreSQL (${outDb})`);
+  // ЧУЖОЙ кондитер (не автор карты, не админ) не может менять выход партии
+  const annaCtx = await browser.newContext({ viewport: { width: 1360, height: 900 } });
+  const annaPage = await annaCtx.newPage();
+  await login(annaPage, 'anna@conditera.ru', 'Demo1234!');
+  const foreignOut = await api(annaPage, 'POST', `/api/recipes/${cardRecipe.id}/ingredients`, { output_g: 999 });
+  check(foreignOut.status === 403, `чужой кондитер не меняет карту (${foreignOut.status})`);
+  const outStill = (await pgQuery(`select output_g from public.recipes where id = $1`, [cardRecipe.id]))[0].output_g;
+  check(Number(outStill) === 1200, `выход партии не изменён чужим кондитером (${outStill})`);
+  await annaCtx.close();
   // Прямой заказ теперь использует подтверждённый выход (фактор считается честно)
   const evaCtx = await browser.newContext({ viewport: { width: 1360, height: 900 } });
   const eva = await evaCtx.newPage();

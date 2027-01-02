@@ -15,6 +15,14 @@ async function pgCleanup() {
   await c.connect();
   const uids = (await c.query(`select id from auth.users where email like 'eva-%'`)).rows.map(r => r.id);
   for (const uid of uids) {
+    // расчеты и некаскадные ссылки на заказы (ledger/chat SET NULL, уведомления продавцов)
+    await c.query(`delete from public.financial_ledger_entries where order_id in (select id from public.orders where client_id = $1)`, [uid]);
+    await c.query(`delete from public.chat_threads where order_id in (select id from public.orders where client_id = $1)`, [uid]);
+    await c.query(`delete from public.event_plan_items where order_id in (select id from public.orders where client_id = $1)`, [uid]);
+    await c.query(`delete from public.warehouse_ops where order_id in (select id from public.orders where client_id = $1)`, [uid]);
+    await c.query(`delete from public.escrow_holds where order_id in (select id from public.orders where client_id = $1)`, [uid]);
+    await c.query(`delete from public.in_app_notifications where link like '%/orders/%' and link in (select '/orders/'||id::text from public.orders where client_id = $1)`, [uid]);
+    await c.query(`delete from public.audit_log where target_id in (select id::text from public.orders where client_id = $1)`, [uid]);
     await c.query(`delete from public.cake_offers where project_id in (select id from public.cake_projects where user_id = $1)`, [uid]);
     await c.query(`delete from public.cake_projects where user_id = $1`, [uid]);
     await c.query(`delete from public.order_items where order_id in (select id from public.orders where client_id = $1)`, [uid]);
@@ -174,7 +182,7 @@ async function main() {
   await cond.getByLabel('Условия доставки').fill('Доставка курьером включена, самовывоз — скидка 300 ₽');
   await cond.getByRole('button', { name: 'Отправить предложение' }).click();
   check(await cond.waitForSelector('text=Предложение отправлено', { timeout: 8000 }).then(() => true).catch(() => false), 'предложение отправлено (snapshot)');
-  check(await cond.locator('text=ваше предложение отправлено').first().isVisible().catch(() => false), 'статус заявки в инбоксе обновлён');
+  check(await cond.locator('text=ваше предложение отправлено').first().waitFor({ state: 'visible', timeout: 10000 }).then(() => true).catch(() => false), 'статус заявки в инбоксе обновлён');
   // Проверка неизменности предложения задним числом (триггер БД) + лимит 5
   const immut = await cond.evaluate(async () => {
     const r = await fetch('/api/builder/inbox', { credentials: 'same-origin' });

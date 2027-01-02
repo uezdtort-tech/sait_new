@@ -1,6 +1,11 @@
 // E2E: сквозной заказ покупателя — каталог → карточка → корзина → оформление → заказ в кабинете (ТЗ §1.1-8)
+// §3 изоляция: уникальный покупатель на прогон (e2e-order-client-*) + очистка после прогона.
+// Демо-пользователи и их сид-заказы не затрагиваются.
 import { chromium } from 'playwright';
 import { mkdirSync } from 'node:fs';
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
+const { RUN_ID, cleanupTestUsers, cleanupStale, cleanupSellerNotifications } = require('./e2e-lib.cjs');
 
 const BASE = process.env.BASE || 'http://127.0.0.1:3000';
 const OUT = 'runtime/logs/order-flow';
@@ -8,11 +13,18 @@ mkdirSync(OUT, { recursive: true });
 let failed = 0;
 const ok = (cond, label) => { console.log(`${cond ? '  ✓' : '  ✗'} ${label}`); if (!cond) failed++; };
 
+const buyerEmail = `e2e-order-client-${RUN_ID}@conditera.ru`;
+const BUYER_PASS = 'EvaE2E2027!';
+const runStartedAt = new Date().toISOString();
+
 const browser = await chromium.launch();
 const page = await browser.newPage({ viewport: { width: 1360, height: 900 } });
 
-// 1. Вход покупателя
-await login(page, 'client@conditera.ru', 'Demo1234!');
+// Данные прерванных прошлых прогонов этого сценария — наружу
+await cleanupStale('order-client');
+
+// 1. Регистрация и вход покупателя запуска
+await registerBuyer(page, buyerEmail);
 ok(page.url().includes('/cabinet'), 'покупатель вошёл → /cabinet');
 
 // 2. Каталог: открываем первый товар изделия
@@ -68,17 +80,31 @@ ok(orderCard, 'заказ виден в кабинете покупателя');
 const status = orderCard ? await page.locator('article').filter({ hasText: 'вы покупатель' }).first().locator('span.rounded-full').first().textContent() : null;
 ok(!!status, `статус заказа: ${status?.trim()}`);
 
+// маркировка заказа прогона (комментарий — маркер очистки) уже не нужна: очистка
+// по уникальному покупателю, но комментарий оставляем для прослеживаемости
+// заказа в журнале до конца прогона.
+
 await browser.close();
+
+// §3: очистка данных запуска (заказ, уведомления, аудит, пользователь). Товар и
+// демо-пользователи остаются — удаляется только то, что создано этим прогоном.
+const removed = await cleanupTestUsers(`e2e-order-client-${RUN_ID}%`);
+await cleanupSellerNotifications(['anna@conditera.ru', 'studio@conditera.ru'], runStartedAt);
+console.log(`  [cleanup] данные запуска удалены (пользователей: ${removed})`);
+
 console.log(failed === 0 ? '[order-client] всё ок' : `[order-client] ЕСТЬ ОШИБКИ: ${failed}`);
 process.exit(failed === 0 ? 0 : 1);
 
-async function login(page, email, password) {
+async function registerBuyer(page, email) {
   await page.goto(`${BASE}/`, { waitUntil: 'networkidle' });
-  await page.getByRole('button', { name: 'Войти', exact: true }).first().click();
+  await page.getByRole('button', { name: 'Войти' }).first().click();
   const dlg = page.getByRole('dialog');
   await dlg.waitFor({ state: 'visible', timeout: 8000 });
-  await dlg.locator('#auth-email').fill(email);
-  await dlg.locator('#auth-password').fill(password);
-  await dlg.getByRole('button', { name: 'Войти', exact: true }).click();
-  await page.waitForURL(/\/cabinet/, { timeout: 15000 });
+  await dlg.getByRole('tab', { name: 'Регистрация' }).click();
+  await dlg.locator('#auth-name').fill('Покупатель Е2Е');
+  await dlg.locator('#auth-reg-phone').fill('+7 900 000-00-42');
+  await dlg.locator('#auth-reg-email').fill(email);
+  await dlg.locator('#auth-reg-password').fill(BUYER_PASS);
+  await dlg.getByRole('button', { name: 'Зарегистрироваться' }).click();
+  await page.waitForURL('**/cabinet', { timeout: 20000 });
 }

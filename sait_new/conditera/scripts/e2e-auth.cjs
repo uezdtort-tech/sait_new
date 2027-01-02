@@ -5,7 +5,10 @@ const { chromium } = require('playwright');
 const { Client } = require('pg');
 
 const BASE = process.env.BASE || 'http://127.0.0.1:3000';
-const OUT = '/home/z/my-project/download/preview';
+// Скриншоты прогона — в runtime-логи (не в git-отслеживаемый download/preview: §10 — временные
+// результаты тестов не должны перезаписывать отслеживаемые файлы)
+const OUT = 'runtime/logs/auth-flow';
+require('fs').mkdirSync(OUT, { recursive: true });
 const fail = (m) => { console.error(`[FAIL] ${m}`); process.exitCode = 1; };
 
 async function pgCleanup() {

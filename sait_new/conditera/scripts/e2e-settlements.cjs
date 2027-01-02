@@ -59,6 +59,11 @@ function api(auth, method, path, body) {
   const pg = new Client({ connectionString: adminConnString() });
   await pg.connect();
 
+  // §3: данные прерванных прошлых прогонов (пользователи settle-*) — наружу до начала сценария
+  const { cleanupTestUsers } = require('./e2e-lib.cjs');
+  const staleN = await cleanupTestUsers('settle-%');
+  if (staleN > 0) console.log(`  [cleanup] данные прерванных прошлых прогонов удалены: ${staleN} пользоват.`);
+
   // 1. Заказ
   const client = await registerApi(clientEmail);
   const product = (await pg.query(`select id, conditer_id from public.products where conditer_id = '11111111-1111-4111-8111-111111111111' limit 1`)).rows[0];

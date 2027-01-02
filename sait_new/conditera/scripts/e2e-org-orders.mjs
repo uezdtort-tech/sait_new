@@ -8,12 +8,33 @@
 // 7) проверка истории действий и фактов в БД (actor_id, assigned_user_id, org_id).
 import { chromium } from 'playwright';
 import { mkdirSync } from 'node:fs';
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
+const { RUN_ID, pg: pgLib, pgClose, deleteOrderCascade, cleanupSellerNotifications } = require('./e2e-lib.cjs');
+const runStartedAt = new Date().toISOString();
 
 const BASE = process.env.BASE || 'http://127.0.0.1:3000';
 const OUT = 'runtime/logs/org-flow';
 mkdirSync(OUT, { recursive: true });
 let failed = 0;
 const ok = (cond, label) => { console.log(`${cond ? '  ✓' : '  ✗'} ${label}`); if (!cond) failed++; };
+
+// Очистка тестовых организаций по маркеру имени: заказы (org-скоупед) → товары → org.
+// Демо-пользователи и их сид-организации с другим именем не затрагиваются.
+async function cleanupOrgs(nameLike) {
+  const orgs = (await pgLib(`select id from public.organizations where display_name like $1`, [nameLike])).map((r) => r.id);
+  for (const oid of orgs) {
+    const orders = (await pgLib(`select id from public.orders where org_id = $1`, [oid])).map((r) => r.id);
+    for (const orid of orders) await deleteOrderCascade(orid);
+    await pgLib(`delete from public.product_ratings where product_id in (select id from public.products where org_id = $1)`, [oid]);
+    await pgLib(`delete from public.product_fillings where product_id in (select id from public.products where org_id = $1)`, [oid]);
+    await pgLib(`delete from public.products where org_id = $1`, [oid]);
+    await pgLib(`delete from public.audit_log where target_id in (select id::text from public.products where org_id = $1)`, [oid]);
+    await pgLib(`delete from public.organizations where id = $1`, [oid]);
+  }
+  await pgClose();
+  return orgs.length;
+}
 
 const browser = await chromium.launch();
 const owner = await browser.newPage({ viewport: { width: 1360, height: 900 } });
@@ -24,8 +45,9 @@ const admin = await browser.newPage({ viewport: { width: 1360, height: 900 } });
 await login(owner, 'anna@conditera.ru', 'Demo1234!');
 await owner.goto(`${BASE}/cabinet`, { waitUntil: 'networkidle' });
 
-// 1. Создание организации через панель кабинета
-const ORG_NAME = `Мастерская Анны ${Date.now().toString(36)}`;
+// 1. Создание организации через панель кабинета (маркер прогона в имени — ключ очистки)
+const ORG_NAME = `Мастерская Анны e2e-${RUN_ID}`;
+await cleanupOrgs('Мастерская Анны e2e-%'); // данные прерванных прошлых прогонов
 await owner.getByLabel('Название организации').fill(ORG_NAME);
 await owner.getByRole('button', { name: 'Создать', exact: true }).first().click();
 await owner.getByText(ORG_NAME).first().waitFor({ state: 'visible', timeout: 15000 });
@@ -207,6 +229,13 @@ await member.screenshot({ path: `${OUT}/A-workshop-orders.png`, fullPage: false 
 await c.end();
 
 await browser.close();
+
+// §3: очистка данных запуска — организация этого прогона (заказ, товар, участники) удалена,
+// демо-пользователи (Анна, модератор, клиент, админ) и их данные не затронуты
+const removedOrgs = await cleanupOrgs(ORG_NAME.replace(/[%_]/g, '\\$&'));
+await cleanupSellerNotifications(['anna@conditera.ru', 'moderator@conditera.ru', 'client2@conditera.ru'], runStartedAt);
+console.log(`  [cleanup] тестовых организаций удалено: ${removedOrgs}`);
+
 console.log(failed === 0 ? '[org-A] всё ок' : `[org-A] ЕСТЬ ОШИБКИ: ${failed}`);
 process.exit(failed === 0 ? 0 : 1);
 

@@ -1,11 +1,18 @@
 // E2E: отрицательные кейсы заказа (ТЗ §5) — чужой заказ, идемпотентность,
 // недопустимый статус, отсутствие товара, серверная цена (клиент не может её подделать)
+// §3 изоляция: заказы создаёт уникальный покупатель прогона (e2e-neg-*) + очистка.
 import { chromium } from 'playwright';
 import { Client } from 'pg';
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
+const { RUN_ID, cleanupTestUsers, cleanupStale } = require('./e2e-lib.cjs');
 
 const BASE = process.env.BASE || 'http://127.0.0.1:3000';
 let failed = 0;
 const ok = (cond, label) => { console.log(`${cond ? '  ✓' : '  ✗'} ${label}`); if (!cond) failed++; };
+
+const buyerEmail = `e2e-neg-${RUN_ID}@conditera.ru`;
+await cleanupStale('neg');
 
 const browser = await chromium.launch();
 const page = await browser.newPage();
@@ -57,7 +64,7 @@ ok(alien.status === 403, `отмена чужого заказа отвергн�
 await page.context().clearCookies();
 
 // --- 2. Идемпотентность: повторный POST не создаёт дубль ---
-await login('client@conditera.ru', 'Demo1234!');
+await registerBuyer(buyerEmail);
 // реальный товар из каталога (первая карточка)
 await page.goto(`${BASE}/catalog`, { waitUntil: 'networkidle' });
 const productHref = await page.locator('a[href^="/product/"]').first().getAttribute('href');
@@ -118,5 +125,25 @@ for (const r of db.rows) {
   ok(r.unit === r.product_price, `заказ ${r.id}: цена позиции = цена товара в БД (${r.unit}), подделка игнорирована`);
 }
 await dbc.end();
+
+// §3: очистка данных запуска (оба заказа: идемпотентный + «подделка цены»)
+const removed = await cleanupTestUsers(`e2e-neg-${RUN_ID}%`);
+console.log(`  [cleanup] данные запуска удалены (пользователей: ${removed})`);
+
 console.log(failed === 0 ? '[order-negative] всё ок' : `[order-negative] ЕСТЬ ОШИБКИ: ${failed}`);
 process.exit(failed === 0 ? 0 : 1);
+
+async function registerBuyer(email) {
+  await page.goto(`${BASE}/`, { waitUntil: 'networkidle' });
+  await page.getByRole('button', { name: 'Войти' }).first().click();
+  const dlg = page.getByRole('dialog');
+  await dlg.waitFor({ state: 'visible', timeout: 8000 });
+  await dlg.getByRole('tab', { name: 'Регистрация' }).click();
+  await dlg.locator('#auth-name').fill('Покупатель Негатив');
+  await dlg.locator('#auth-reg-phone').fill('+7 900 000-00-46');
+  await dlg.locator('#auth-reg-email').fill(email);
+  await dlg.locator('#auth-reg-password').fill('EvaE2E2027!');
+  await dlg.getByRole('button', { name: 'Зарегистрироваться' }).click();
+  await page.waitForURL('**/cabinet', { timeout: 20000 });
+  await page.waitForTimeout(400);
+}

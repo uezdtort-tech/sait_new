@@ -8,6 +8,10 @@
 // 7) история его прежних действий сохранена; SQL-полномочия проверяются в БД.
 import { chromium } from 'playwright';
 import { mkdirSync } from 'node:fs';
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
+const { RUN_ID, cleanupSellerNotifications } = require('./e2e-lib.cjs');
+const runStartedAt = new Date().toISOString();
 
 const BASE = process.env.BASE || 'http://127.0.0.1:3000';
 const OUT = 'runtime/logs/org-flow';
@@ -27,6 +31,32 @@ const d = await browser.newPage({ viewport: { width: 1360, height: 900 } }); // 
 const buyer = await browser.newPage({ viewport: { width: 1360, height: 900 } }); // client2 — покупатель
 const adm = await browser.newPage({ viewport: { width: 1360, height: 900 } }); // платформенный админ (модерация)
 
+// Очистка тестовых организаций по маркеру имени (§3): заказы → товары → org.
+// Приглашения/членства демо-пользователей снимаются каскадом с организацией.
+async function cleanupOrgs(nameLike) {
+  const orgs = (await pg.query(`select id from public.organizations where display_name like $1`, [nameLike])).rows.map((r) => r.id);
+  for (const oid of orgs) {
+    const orders = (await pg.query(`select id from public.orders where org_id = $1`, [oid])).rows.map((r) => r.id);
+    for (const orid of orders) {
+      await pg.query(`delete from public.financial_ledger_entries where order_id = $1`, [orid]);
+      await pg.query(`delete from public.chat_threads where order_id = $1`, [orid]);
+      await pg.query(`delete from public.event_plan_items where order_id = $1`, [orid]);
+      await pg.query(`delete from public.warehouse_ops where order_id = $1`, [orid]);
+      await pg.query(`delete from public.escrow_holds where order_id = $1`, [orid]);
+      await pg.query(`delete from public.in_app_notifications where link like $1`, [`%/orders/${orid}%`]);
+      await pg.query(`delete from public.outbox_events where payload->>'order_id' = $1`, [orid]);
+      await pg.query(`delete from public.audit_log where target_id = $1`, [orid]);
+      await pg.query(`delete from public.orders where id = $1`, [orid]);
+    }
+    await pg.query(`delete from public.product_ratings where product_id in (select id from public.products where org_id = $1)`, [oid]);
+    await pg.query(`delete from public.products where org_id = $1`, [oid]);
+    await pg.query(`delete from public.organizations where id = $1`, [oid]);
+  }
+  return orgs.length;
+}
+await cleanupOrgs('Студия Б e2e-%'); // данные прерванных прошлых прогонов
+await cleanupOrgs('Организация В e2e-%');
+
 // 1. OrgB (студия) и OrgC (партнёр) — через API их владельцев
 await login(b, 'studio@conditera.ru', 'Demo1234!');
 await login(c, 'support@conditera.ru', 'Demo1234!');
@@ -34,8 +64,8 @@ await login(d, 'client@conditera.ru', 'Demo1234!');
 await login(buyer, 'client2@conditera.ru', 'Demo1234!');
 await login(adm, 'admin@conditera.ru', 'Demo1234!');
 
-const orgB = await apiCreateOrg(b, `Студия Б ${Date.now().toString(36)}`);
-const orgC = await apiCreateOrg(d, `Организация В ${Date.now().toString(36)}`);
+const orgB = await apiCreateOrg(b, `Студия Б e2e-${RUN_ID}`);
+const orgC = await apiCreateOrg(d, `Организация В e2e-${RUN_ID}`);
 ok(Boolean(orgB) && Boolean(orgC) && orgB !== orgC, 'две независимые организации созданы');
 
 // 2. Приглашения: support → executor OrgB; client → observer OrgB
@@ -92,6 +122,12 @@ const dbOrder = (await pg.query('select org_id::text, client_id = (select id fro
 ok(dbOrder?.org_id === orgB && dbOrder.client_ok, 'orders.org_id = OrgB, покупатель сохранён');
 
 await browser.close();
+
+// §3: очистка данных запуска — обе тестовые организации (заказ, товар, членства) удалены
+const cleaned = (await cleanupOrgs(`Студия Б e2e-${RUN_ID}`)) + (await cleanupOrgs(`Организация В e2e-${RUN_ID}`));
+await cleanupSellerNotifications(['studio@conditera.ru', 'support@conditera.ru', 'client@conditera.ru', 'client2@conditera.ru'], runStartedAt);
+console.log(`  [cleanup] тестовых организаций удалено: ${cleaned}`);
+
 await pg.end();
 console.log(failed === 0 ? '[org-B] всё ок' : `[org-B] ЕСТЬ ОШИБКИ: ${failed}`);
 process.exit(failed === 0 ? 0 : 1);

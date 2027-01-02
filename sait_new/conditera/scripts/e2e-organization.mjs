@@ -1,6 +1,11 @@
 // E2E организация/мастерская (§3): создание, приглашение сотрудника, изоляция (чужая org).
+// §3 изоляция: владелец — уникальный пользователь прогона (e2e-org-owner-*);
+// после прогона удаляются организация и владелец, членство demo-клиента снимается каскадом.
 import { chromium } from 'playwright';
 import { mkdirSync } from 'node:fs';
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
+const { RUN_ID, cleanupTestUsers } = require('./e2e-lib.cjs');
 
 const BASE = process.env.BASE || 'http://127.0.0.1:3000';
 const OUT = 'runtime/logs/seller-flow';
@@ -18,7 +23,7 @@ const ORG_NAME = `Мастерская «Тесто и Слобода ${Date.now
 // Самодостаточность: владелец организации регистрируется ЗДЕСЬ (уникальный email на прогон).
 // Прежний вход под захардкоженным email старого прогона зависел от накопленных данных
 // и падал на чистой БД (staging): пользователь не существовал.
-const OWNER_EMAIL = `org-owner-${Date.now().toString(36)}@conditera.ru`;
+const OWNER_EMAIL = `e2e-org-owner-${RUN_ID}@conditera.ru`;
 const OWNER_PASS = 'SellerPass2026!';
 {
   const reg = await browser.newPage({ viewport: { width: 1360, height: 900 } });
@@ -95,6 +100,11 @@ ok(acceptOk.s === 200, `приглашение принято (${acceptOk.s})`);
 await p2.close();
 
 await browser.close();
+
+// §3: очистка данных запуска — владелец (и его организация с членством приглашённого) удалены
+const removed = await cleanupTestUsers(`e2e-org-owner-${RUN_ID}%`);
+console.log(`  [cleanup] данные запуска удалены (пользователей: ${removed})`);
+
 console.log(failed === 0 ? '[org-e2e] всё ок' : `[org-e2e] ЕСТЬ ОШИБКИ: ${failed}`);
 process.exit(failed === 0 ? 0 : 1);
 

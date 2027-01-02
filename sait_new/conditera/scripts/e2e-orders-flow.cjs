@@ -39,6 +39,8 @@ async function login(page, email) {
 async function main() {
   // Чистим следы прошлых прогонов сценария (идемпотентность)
   await pg(`delete from public.reviews where order_id in (select id from public.orders where comment like '%e2e-flow%')`);
+  await pg(`delete from public.financial_ledger_entries where order_id in (select id from public.orders where comment like '%e2e-flow%')`);
+  await pg(`delete from public.in_app_notifications where link like '%/orders/%' and link in (select '/orders/'||id::text from public.orders where comment like '%e2e-flow%')`);
   await pg(`delete from public.order_status_history where order_id in (select id from public.orders where comment like '%e2e-flow%')`);
   await pg(`delete from public.order_items where order_id in (select id from public.orders where comment like '%e2e-flow%')`);
   await pg(`delete from public.outbox_events where event_type='order.status_changed' and payload->>'order_id' in (select id::text from public.orders where comment like '%e2e-flow%')`);
@@ -163,6 +165,12 @@ async function main() {
 
   console.log('--- cleanup ---');
   await pg(`delete from public.reviews where order_id = $1`, [dbOrder.id]);
+  await pg(`delete from public.financial_ledger_entries where order_id = $1`, [dbOrder.id]);
+  await pg(`delete from public.chat_threads where order_id = $1`, [dbOrder.id]);
+  await pg(`delete from public.event_plan_items where order_id = $1`, [dbOrder.id]);
+  await pg(`delete from public.warehouse_ops where order_id = $1`, [dbOrder.id]);
+  await pg(`delete from public.escrow_holds where order_id = $1`, [dbOrder.id]);
+  await pg(`delete from public.in_app_notifications where link like $1`, [`%/orders/${dbOrder.id}%`]);
   await pg(`delete from public.order_status_history where order_id = $1`, [dbOrder.id]);
   await pg(`delete from public.outbox_events where event_type='order.status_changed' and payload->>'order_id' = $1`, [dbOrder.id]);
   await pg(`delete from public.audit_log where target_id = $1`, [dbOrder.id]);
