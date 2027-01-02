@@ -27,18 +27,16 @@ await cleanupStale('order-client');
 await registerBuyer(page, buyerEmail);
 ok(page.url().includes('/cabinet'), 'покупатель вошёл → /cabinet');
 
-// 2. Каталог: открываем первый товар изделия
-await page.goto(`${BASE}/catalog`, { waitUntil: 'networkidle' });
-const card = page.locator('a[href^="/product/"]').first();
-const cardVisible = await card.isVisible({ timeout: 10000 }).catch(() => false);
-ok(cardVisible, 'каталог показывает товары');
-if (!cardVisible) { await page.screenshot({ path: `${OUT}/01-catalog-empty.png`, fullPage: true }); process.exit(1); }
-await card.click();
-// Гидрация каталога может съесть первый клик: ждём URL, при необходимости второй клик
-await page.waitForURL(/\/product\//, { timeout: 8000 }).catch(async () => {
-  await card.click();
-  await page.waitForURL(/\/product\//, { timeout: 8000 });
-});
+// 2. Каталог: детерминированный ТОВАР из БД (kind='good') — первая карточка каталога
+// может быть услугой, у услуги нет «В корзину» (сортировка каталога не гарантирует тип)
+const { pg: pgSel } = require('./e2e-lib.cjs');
+const targetGood = (await pgSel(
+  `select p.slug, p.title from public.products p
+    where p.kind = 'good' and p.is_active and p.moderation_state = 'approved'
+    order by p.created_at desc limit 1`))[0];
+if (!targetGood) { console.error('  ✗ в каталоге нет одобренных товаров'); process.exit(1); }
+ok(true, `товар прогона: ${targetGood.title}`);
+await page.goto(`${BASE}/product/${encodeURIComponent(targetGood.slug)}`, { waitUntil: 'networkidle' });
 await page.waitForLoadState('networkidle');
 const productUrl = page.url();
 ok(/\/product\//.test(productUrl), `карточка товара открыта: ${productUrl}`);

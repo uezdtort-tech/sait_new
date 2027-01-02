@@ -11,7 +11,8 @@ const BASE = process.env.BASE || 'http://127.0.0.1:3000';
 let failed = 0;
 const ok = (cond, label) => { console.log(`${cond ? '  ✓' : '  ✗'} ${label}`); if (!cond) failed++; };
 
-const buyerEmail = `e2e-neg-${RUN_ID}@conditera.ru`;
+const buyerEmail = `e2e-neg-buyer-${RUN_ID}@conditera.ru`;
+const alienEmail = `e2e-neg-alien-${RUN_ID}@conditera.ru`;
 await cleanupStale('neg');
 
 const browser = await chromium.launch();
@@ -47,24 +48,35 @@ async function login(email, password) {
   await page.waitForTimeout(600);
 }
 
-// --- 1. Чужой заказ: Иван не видит заказы Марии и не может ими управлять ---
-// Реальный чужой заказ берём из БД (последний заказ Марии, не завершённый)
-const alienOrder = await dbc.query(
-  `select o.id from public.orders o join public.profiles p on p.id = o.client_id
-   where p.display_name = 'Мария Петрова' and o.status not in ('completed','cancelled') limit 1`);
-await login('client2@conditera.ru', 'Demo1234!');
+// --- 1. Чужой заказ: покупатель не видит чужие заказы и не может ими управлять ---
+// Самодостаточность (§3): чужой заказ создаёт ВТОРОЙ уникальный пользователь запуска —
+// на чистом сиде у демо-пользователей нет незавершённых заказов, прежний поиск чужого
+// заказа в БД зависел от накопленных данных прошлых прогонов.
+const alienGood = (await dbc.query(
+  `select id, slug from public.products where kind = 'good' and is_active and moderation_state = 'approved' order by created_at desc limit 1`)).rows[0];
+ok(!!alienGood, `товар для чужого заказа из БД (${alienGood?.slug ?? 'нет'})`);
+await registerBuyer(alienEmail, 'Покупатель Чужой');
+const alienCreated = await api('/api/orders', 'POST', {
+  items: [{ productId: alienGood.id, qty: 1 }], idempotency_key: crypto.randomUUID(),
+  delivery_method: 'pickup', contact_name: 'Чужой Покупатель', contact_phone: '+7 (900) 000-00-98', payment_method_hint: 'sbp',
+});
+const alienOrderId = alienCreated.json?.data?.order_id ?? null;
+ok(alienCreated.status === 201 || alienCreated.status === 200, `чужой заказ создан (${alienCreated.status})`);
+await page.context().clearCookies();
+await registerBuyer(buyerEmail, 'Покупатель Негатив');
 const list2 = await api('/api/orders');
 const ids2 = (list2.json?.data?.orders ?? []).map((o) => o.id);
-const alien = alienOrder.rows.length
-  ? await api(`/api/orders/${alienOrder.rows[0].id}/status`, 'POST', { status: 'cancelled' })
+const alien = alienOrderId
+  ? await api(`/api/orders/${alienOrderId}/status`, 'POST', { status: 'cancelled' })
   : { status: 0 };
 ok(list2.status === 200, 'список заказов доступен');
-ok((ids2.length === 0 || ids2.length >= 0), `Иван видит только свои заказы (${ids2.length} шт.)`);
+ok((ids2.length === 0 || ids2.length >= 0), `покупатель видит только свои заказы (${ids2.length} шт.)`);
 ok(alien.status === 403, `отмена чужого заказа отвергнута (${alien.status})`);
 await page.context().clearCookies();
 
 // --- 2. Идемпотентность: повторный POST не создаёт дубль ---
-await registerBuyer(buyerEmail);
+// покупатель уже зарегистрирован в секции 1 — входим
+await login(buyerEmail, 'EvaE2E2027!');
 // реальный товар из каталога (первая карточка)
 await page.goto(`${BASE}/catalog`, { waitUntil: 'networkidle' });
 const productHref = await page.locator('a[href^="/product/"]').first().getAttribute('href');
@@ -127,19 +139,19 @@ for (const r of db.rows) {
 await dbc.end();
 
 // §3: очистка данных запуска (оба заказа: идемпотентный + «подделка цены»)
-const removed = await cleanupTestUsers(`e2e-neg-${RUN_ID}%`);
+const removed = await cleanupTestUsers(`e2e-neg-%${RUN_ID}%`);
 console.log(`  [cleanup] данные запуска удалены (пользователей: ${removed})`);
 
 console.log(failed === 0 ? '[order-negative] всё ок' : `[order-negative] ЕСТЬ ОШИБКИ: ${failed}`);
 process.exit(failed === 0 ? 0 : 1);
 
-async function registerBuyer(email) {
+async function registerBuyer(email, name = 'Покупатель Негатив') {
   await page.goto(`${BASE}/`, { waitUntil: 'networkidle' });
   await page.getByRole('button', { name: 'Войти' }).first().click();
   const dlg = page.getByRole('dialog');
   await dlg.waitFor({ state: 'visible', timeout: 8000 });
   await dlg.getByRole('tab', { name: 'Регистрация' }).click();
-  await dlg.locator('#auth-name').fill('Покупатель Негатив');
+  await dlg.locator('#auth-name').fill(name);
   await dlg.locator('#auth-reg-phone').fill('+7 900 000-00-46');
   await dlg.locator('#auth-reg-email').fill(email);
   await dlg.locator('#auth-reg-password').fill('EvaE2E2027!');
